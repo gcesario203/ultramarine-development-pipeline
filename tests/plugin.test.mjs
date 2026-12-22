@@ -33,9 +33,30 @@ for (const { name, text, front } of skills) {
   });
 }
 
-test(`no paragraph of ${REPEATED_WORDS} words or more is repeated across skills`, () => {
+const AGENTS = { marine: 'sonnet', reviewer: 'opus', 'security-reviewer': 'opus' };
+const REVIEW_TOOLS = ['Read', 'Grep', 'Glob', 'Bash'];
+const agentsDir = join(ROOT, 'agents');
+const agents = (existsSync(agentsDir) ? readdirSync(agentsDir) : []).map((file) => {
+  const text = readFileSync(join(agentsDir, file), 'utf8').replace(/\r\n/g, '\n');
+  return { name: file.replace(/\.md$/, ''), text, front: text.match(/^---\n([\s\S]*?)\n---\n/)?.[1] ?? '' };
+});
+
+test('the agents are the ones execution dispatches', () => {
+  assert.deepEqual(agents.map(({ name }) => name).sort(), Object.keys(AGENTS));
+});
+
+for (const { name, front } of agents)
+  test(`agent ${name}: name, description, model and tools`, () => {
+    const field = (key) => front.match(new RegExp(`^${key}: *(.+)$`, 'm'))?.[1].trim();
+    assert.equal(field('name'), name);
+    assert.ok(field('description'), 'no description');
+    assert.equal(field('model'), AGENTS[name]);
+    if (name.endsWith('reviewer')) assert.deepEqual(field('tools')?.split(/, */), REVIEW_TOOLS);
+  });
+
+test(`no paragraph of ${REPEATED_WORDS} words or more is repeated across skills and agents`, () => {
   const seen = new Map();
-  for (const { name, text } of skills)
+  for (const { name, text } of [...skills, ...agents])
     for (const paragraph of text.split(/\n\s*\n/)) {
       const key = words(paragraph).join(' ');
       if (words(key).length < REPEATED_WORDS) continue;

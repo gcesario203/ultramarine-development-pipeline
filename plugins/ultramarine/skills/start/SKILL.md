@@ -30,12 +30,13 @@ Ask at most one question, and only if the answer changes what you do. Create no 
 
 ## 3. Before a new Mission or Campaign
 
-Read the frontmatter of `docs/ultramarine/missions/*.md`. If a Mission is in `draft`, `approved` or `executing`, tell the user its title and state, offer to resume it, and wait for the choice. Two half-finished Missions are worse than one.
+Read the frontmatter of `docs/ultramarine/missions/*.md`. If a Mission is in `draft`, `approved`, `executing` or `stopped`, tell the user its title and state, offer to resume it, and wait for the choice. Two half-finished Missions are worse than one.
 
 To resume, continue from what the file shows:
 
 - `draft`: `ultramarine:define` if the criteria are incomplete, otherwise `ultramarine:plan`
 - `approved` or `executing`: `ultramarine:execute`, or `ultramarine:finish` if every criterion already has a result
+- `stopped`: `ultramarine:plan`, since what was approved did not work
 
 ## 4. Mission
 

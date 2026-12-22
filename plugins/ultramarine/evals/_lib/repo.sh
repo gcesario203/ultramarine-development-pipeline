@@ -12,7 +12,7 @@ shop() {
 {
   "name": "shop",
   "type": "module",
-  "scripts": { "check:unit": "node --test test/", "serve": "node src/server.mjs" }
+  "scripts": { "check:unit": "node --test", "serve": "node src/server.mjs" }
 }
 JSON
   cat > README.md <<'MD'

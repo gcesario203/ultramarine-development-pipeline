@@ -130,8 +130,8 @@ function withRepo(check) {
     writeFileSync(join(dir, DIR, name), TEMPLATE.replace('state: draft', `state: ${state}`).replace('<title>', title));
   };
   const commit = () => { git('add', '-A'); git('commit', '-qm', 'x'); };
-  const list = (cwd = dir) => {
-    const { status, stdout, stderr } = spawnSync(process.execPath, [SCRIPT, 'list'], { cwd, encoding: 'utf8' });
+  const list = (cwd = dir, ...flags) => {
+    const { status, stdout, stderr } = spawnSync(process.execPath, [SCRIPT, 'list', ...flags], { cwd, encoding: 'utf8' });
     assert.deepEqual([status, stderr], [0, ''], stdout);
     return stdout.split('\n').filter(Boolean).map((line) => line.split('\t'));
   };
@@ -222,4 +222,64 @@ test('list: from a subfolder, with accents in the path and CRLF', () => withRepo
   git('checkout', '-q', 'master');
   mkdirSync(join(dir, 'src'));
   assert.deepEqual(list(join(dir, 'src')), [['draft', 'feat/relatório', `${DIR}/${name}`, 'Relatório']]);
+}));
+const states = (lines) => lines.map(([state, where]) => [state, where]);
+test('list: the slug must end the branch name, after a separator', () => withRepo(({ git, save, commit, list }) => {
+  git('checkout', '-q', '-b', 'feat/JIRA-12-reports');
+  save(A, 'executing');
+  commit();
+  assert.deepEqual(states(list()), [['executing', 'feat/JIRA-12-reports']]);
+  git('checkout', '-q', 'master');
+  assert.deepEqual(states(list()), [['executing', 'feat/JIRA-12-reports']]);
+}));
+test('list: done and merged, with the old copy still on a longer name', () => withRepo(({ git, save, commit, list }) => {
+  save(A, 'executing');
+  commit();
+  git('branch', 'feat/reports-pdf');
+  save(A, 'done');
+  commit();
+  assert.deepEqual(list(), []);
+}));
+test('list: a longer name does not hide the copy of the working tree', () => withRepo(({ git, save, commit, list }) => {
+  git('checkout', '-q', '-b', 'feat/reports-pdf');
+  save(A, 'draft');
+  commit();
+  git('checkout', '-q', 'master');
+  save(A, 'approved');
+  assert.deepEqual(states(list()), [['approved', 'working tree']]);
+}));
+test('list: monthly-reports counts for reports only without an exact name and without a copy here', () => withRepo(({ git, save, commit, list }) => {
+  git('checkout', '-q', '-b', 'feat/monthly-reports');
+  save(A, 'draft');
+  commit();
+  git('checkout', '-q', 'master');
+  assert.deepEqual(states(list()), [['draft', 'feat/monthly-reports']]);
+  save(A, 'approved');
+  assert.deepEqual(states(list()), [['approved', 'working tree']]);
+  git('checkout', '-q', '-b', 'feat/reports');
+  save(A, 'executing');
+  commit();
+  git('checkout', '-q', 'feat/monthly-reports');
+  assert.deepEqual(states(list()), [['executing', 'feat/reports']]);
+}));
+test('list --all: closed Missions too, with what is missing in their delivery', () => withRepo(({ dir, git, save, commit, list }) => {
+  const all = () => list(dir, '--all').map(([state, where, , , missing]) => [state, where, missing]);
+  git('checkout', '-q', '-b', 'feat/reports');
+  save(A, 'executing');
+  commit();
+  save(A, 'done');
+  assert.deepEqual(all(), [['done', 'feat/reports', 'uncommitted']]);
+  commit();
+  // Without a remote there is nothing to push.
+  assert.deepEqual(all(), [['done', 'feat/reports', undefined]]);
+  git('init', '-q', '--bare', join(dir, '.git', 'remote.git'));
+  git('remote', 'add', 'origin', join(dir, '.git', 'remote.git'));
+  git('checkout', '-q', 'master');
+  assert.deepEqual(all(), [['done', 'feat/reports', 'not pushed']]);
+  assert.deepEqual(list(), []);
+  git('push', '-q', 'origin', 'feat/reports');
+  assert.deepEqual(all(), [['done', 'feat/reports', undefined]]);
+  // An open Mission is never marked.
+  save('2026-12-21-login.md', 'draft');
+  assert.deepEqual(all().at(-1), ['draft', 'working tree', undefined]);
 }));

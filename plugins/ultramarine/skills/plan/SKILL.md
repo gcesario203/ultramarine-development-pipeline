@@ -7,11 +7,11 @@ description: Planning phase of Ultramarine. Use when a Mission has its criteria 
 
 Choose how to solve it, and let a person decide whether it goes ahead. No code changes in this phase.
 
-Find the Mission: `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" list` prints the open ones as state, branch, path and title. If it cannot run, look in `docs/ultramarine/missions/`. If more than one fits and the conversation does not say which, ask. If it is on another branch, switch to it before editing, because the copy there is the current one; if uncommitted changes block the switch, stop and say which.
+Find the Mission: `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" list --all` prints them as state, branch, path and title. If it cannot run, look in `docs/ultramarine/missions/`. If more than one fits and the conversation does not say which, ask. If it is on another branch, switch to it before editing, because the copy there is the current one; if uncommitted changes block the switch, stop and say which.
 
 - **`draft` without a plan**: follow this skill from the start.
 - **`draft` with the plan already written**: the session ended before the sign-off. Go straight to it.
-- **`approved`, `executing` or `stopped`, and the plan must change**: edit the plan in the same file and ask for the sign-off again, with name and mode. The old one covered the old text. Work that changes or must be corrected gets a new task ID, because execution skips the IDs already done. Leave what is below the marker as it is.
+- **`approved`, `executing`, `stopped` or `partial`, and the plan must change**: edit the plan in the same file and ask for the sign-off again, with name and mode. The old one covered the old text. Work that changes or must be corrected gets a new task ID, because execution skips the IDs already done. Leave what is below the marker as it is.
 - **No Mission, or no criteria**: invoke `ultramarine:define`.
 
 Planning deserves the `strong` model from `docs/ultramarine/recon.md`. If this session runs a weaker one, say so in one line and continue.
@@ -31,6 +31,7 @@ Fill the Plan section, above the marker, in the user's language and short enough
 - **Scale**: a proof of concept, or how many users and how much data? If nobody said, assume the smallest that fits and list it under Assumptions. Design for that scale, not for a bigger one.
 - **Approach**: what will be done and why, including the rules a Guide or a Lesson imposes here.
 - **Rejected alternative**: one real option and the reason it lost.
+- **Base**: the Mission branch will start from the project's default branch, so check that what the plan uses exists there. If it depends on work not merged yet, add a line `Base: <branch>` with the reason. Without need, add nothing.
 - **Tasks**: one line each in this shape, followed by a sentence on what changes. Each ends in something that can be checked.
 
 ```
@@ -53,7 +54,7 @@ In one message, show:
 
 1. The approach and the tasks, in a few lines, with the path of the file.
 2. Every assumption. Signing accepts them.
-3. What the sign-off authorizes: commits on an own branch, push and PR, unless they prefer to leave push and PR out. Merge, deploy, publishing, migration of a shared database, data deletion and change of scope are never included; each is asked for when its time comes.
+3. What the sign-off authorizes: commits on an own branch, push and PR, unless they prefer to leave push and PR out. If there is a `Base:`, say that a push also publishes the commits of that branch. Merge, deploy, publishing, migration of a shared database, data deletion and change of scope are never included; each is asked for when its time comes.
 4. One question: the **name** of who approves and the mode, saying in a few words what each one is: `individual`, this session does the tasks one by one; `chapter`, up to 3 agents work in parallel. Recommend one. Say that the name alone accepts the recommended mode.
 
 Then wait. How to treat the answer:

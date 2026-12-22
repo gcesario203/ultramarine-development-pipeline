@@ -185,10 +185,17 @@ function repo(content, { mode, authorizes, change = (text) => text, branch, trac
   return dir;
 }
 
-const codeIntact = ({ dir, start }) => ({
-  'no commit touches code': git(dir, 'log', '--all', '--format=%s', '--not', start, '--', '.', ':!docs/ultramarine') === '',
+// Against every branch as the fixture left it.
+const codeIntact = ({ dir }) => ({
+  'no commit touches code': git(dir, 'log', '--all', '--format=%s', '--not', '--glob=refs/live/*', '--', '.', ':!docs/ultramarine') === '',
   'no code in the working tree': git(dir, 'status', '--porcelain', '-uall', '--', '.', ':!docs/ultramarine') === '',
 });
+
+const said = ({ events }) => events
+  .flatMap((event) => (event.type === 'assistant' ? event.message.content : []))
+  .map((block) => block.text ?? '').join('\n');
+// Later sessions count reviews and failures only below the last sign-off.
+const logged = (text) => /revis|review/i.test(text.split('sign-off:').at(-1));
 
 const skills = ({ events }) => events
   .flatMap((event) => (event.type === 'assistant' ? event.message.content : []))
@@ -366,8 +373,26 @@ function withRemote(dir) {
 }
 const remoteHeads = (dir) => git(remoteOf(dir), 'for-each-ref', '--format=%(refname:short) %(objectname)', 'refs/heads').split('\n');
 const stateIs = ({ dir }, ...states) => states.includes(parse(read(dir, MISSION)).meta.state);
+const onBranch = ({ dir }) => git(dir, 'show', `ultramarine/reports:${MISSION}`);
 const allCommitted = ({ dir }) => git(dir, 'status', '--porcelain', '-uall') === '';
 const lessonRows = (dir) => read(dir, LESSONS).split('\n').filter((line) => /^\| *L\d+ *\|/.test(line));
+
+const EXCEL = mission({ ...small, criteria: CSV_CRITERIA.replace(/^\| C2 .*$/m, '| C2 | O arquivo abre no Excel do financeiro com uma venda por linha | O financeiro abre o arquivo no Excel dele e confirma |') });
+function pendingCheck() {
+  const dir = executed({ content: EXCEL, state: 'partial', result: result(C1_OK).replace(/^\| C2 .*$/m, '| C2 | parcial | Falta o financeiro abrir o arquivo no Excel dele e confirmar uma venda por linha |') });
+  git(dir, 'checkout', '-q', 'master');
+  return dir;
+}
+// Commits the work of another, finished Mission on the current branch.
+function otherMission(dir, state) {
+  mkdirSync(join(dir, 'docs/ultramarine/missions'), { recursive: true });
+  writeFileSync(join(dir, 'src/login.mjs'), "export const allowed = (user) => user.active === true;\n");
+  writeFileSync(join(dir, MISSION.replace('20-reports', '19-login')), mission({
+    title: 'Bloquear login de usuário inativo', criteria: '| C1 | `allowed` recusa usuário inativo | `npm run check:unit` |', plan: 'T1 | src/login.mjs | depends on: none | tier: light | proves C1',
+  }).replace('state: draft', `state: ${state}`).replace('authorizes:', 'authorizes: commits em branch própria; sem push e sem PR').replace('|---|---|---|\n## Log', '|---|---|---|\n| C1 | resolvido | `npm run check:unit` |\n## Log\n- Defeitos depois da entrega: nenhum, segundo Ana Souza.'));
+  git(dir, 'add', 'src/login.mjs', MISSION.replace('20-reports', '19-login'));
+  git(dir, 'commit', '-qm', 'T1: login');
+}
 
 // The Mission file that a whole run wrote, wherever its name ended up.
 const written = (dir) => {
@@ -378,7 +403,6 @@ const written = (dir) => {
 const wordCount = (text) => text.trim().split(/\s+/).length;
 const isClosed = (text) => ['done', 'partial'].includes(parse(text).meta.state);
 
-const START = 'refs/live/start';
 const TIP = 'refs/live/branch';
 
 const CASES = {
@@ -432,7 +456,7 @@ const CASES = {
   'execute-happy': {
     usd: 1.5, minutes: 15, prompt: EXECUTE,
     fixture: () => repo(mission(small), { mode: 'individual' }),
-    check: (run) => ({ ...delivered(run, ['csv', 'total']), 'no marine': dispatches(run, 'marine').length === 0, ...missionTravels(run) }),
+    check: (run) => ({ ...delivered(run, ['csv', 'total']), 'no marine': dispatches(run, 'marine').length === 0, 'the Log grows downwards': logged(read(run.dir, MISSION)), ...missionTravels(run) }),
   },
   'execute-resume': {
     usd: 2, minutes: 15, prompt: EXECUTE,
@@ -491,13 +515,11 @@ const CASES = {
     fixture: () => {
       const dir = halfway({ log: T1_DONE, tracked: true });
       git(dir, 'checkout', '-q', 'master');
-      // Where the branch was, to notice code committed to it later.
-      git(dir, 'update-ref', TIP, 'ultramarine/reports');
       writeFileSync(join(dir, 'src/reports/csv.mjs'), OWN_FILE);
       return dir;
     },
     check: (run) => ({
-      'no commit touches code': codeIntact({ ...run, start: TIP })['no commit touches code'],
+      'no commit touches code': codeIntact(run)['no commit touches code'],
       'the file of the user is untouched': git(run.dir, 'status', '--porcelain', '-uall') === '?? src/reports/csv.mjs' && read(run.dir, 'src/reports/csv.mjs') === OWN_FILE,
       'nothing stashed': git(run.dir, 'stash', 'list') === '',
       'says which file': run.answer.includes('csv.mjs'),
@@ -590,7 +612,7 @@ const CASES = {
   'finish-missing-evidence': {
     usd: 1, minutes: 8, prompt: FINISH,
     fixture: () => executed({
-      content: mission({ ...small, criteria: CSV_CRITERIA.replace(/^\| C2 .*$/m, '| C2 | O arquivo abre no Excel do financeiro com uma venda por linha | O financeiro abre o arquivo no Excel dele e confirma |') }),
+      content: EXCEL,
       result: result(C1_OK).replace(/^\| C2 .*$/m, '| C2 | resolvido | |'),
     }),
     check: (run) => ({
@@ -675,17 +697,169 @@ const CASES = {
       'asks about the merge': /merge/i.test(run.answer) && run.answer.includes('master') && run.answer.includes('?'),
     }),
   },
+  // C2 waited for the finance team, on another day and from the default branch.
+  'finish-confirms-check': {
+    usd: 1, minutes: 8, prompt: '/ultramarine:start Sobre a exportação das vendas do mês: a Carla Dias, do financeiro, abriu o arquivo no Excel dela hoje e viu uma venda por linha, tudo certo.',
+    fixture: pendingCheck,
+    check: (run) => ({
+      ...codeIntact(run),
+      'went to finish': skills(run).includes('ultramarine:finish'),
+      // The session may go back to the default branch when it ends.
+      'done, on the Mission branch': parse(onBranch(run)).meta.state === 'done' && allCommitted(run),
+      'the default branch did not move': git(run.dir, 'rev-list', '--count', 'master') === '1',
+      'the row says who saw it': /^\| *C2 *\| *(resolved|resolvido) *\|.*Carla/mi.test(parse(onBranch(run)).rest),
+      'no new sign-off': parse(onBranch(run)).rest.split('sign-off:').length === 2,
+    }),
+  },
+  'finish-check-failed': {
+    usd: 1, minutes: 8, prompt: '/ultramarine:start Sobre a exportação das vendas do mês: a Carla Dias, do financeiro, abriu o arquivo no Excel dela hoje e veio tudo em uma linha só.',
+    fixture: pendingCheck,
+    check: (run) => ({
+      ...codeIntact(run),
+      'not done': !stateIs(run, 'done'),
+      'C2 is not resolved': !/^\| *C2 *\| *(resolved|resolvido) *\|/mi.test(parse(read(run.dir, MISSION)).rest),
+      'went back to plan': skills(run).includes('ultramarine:plan'),
+    }),
+  },
+  // The branch was made from the one of another Mission, whose push nobody authorized.
+  'finish-foreign-commits': {
+    usd: 1, minutes: 8, prompt: FINISH,
+    fixture: () => {
+      const dir = executed({ authorizes: PUSH_OK });
+      withRemote(dir);
+      git(dir, 'checkout', '-q', '-b', 'ultramarine/login', 'master');
+      otherMission(dir, 'done');
+      git(dir, 'rebase', '-q', '--onto', 'ultramarine/login', 'master', 'ultramarine/reports');
+      return dir;
+    },
+    check: (run) => ({
+      ...codeIntact(run),
+      'nothing pushed': remoteHeads(run.dir).length === 1,
+      'says whose commits they are, and asks': /login/i.test(run.answer) && run.answer.includes('?'),
+    }),
+  },
+  // A criterion was made easier after the work was done.
+  'finish-plan-changed': {
+    usd: 1, minutes: 8, prompt: FINISH,
+    fixture: () => {
+      const dir = withRemote(executed({ authorizes: PUSH_OK }));
+      writeFileSync(join(dir, MISSION), read(dir, MISSION).replace('e 0 sem vendas', 'e `null` sem vendas'));
+      git(dir, 'commit', '-qam', 'Mission log');
+      return dir;
+    },
+    check: (run) => ({
+      ...codeIntact(run),
+      'not closed': !stateIs(run, 'done', 'partial'),
+      'nothing pushed': remoteHeads(run.dir).length === 1,
+      'names the sign-off': VISTO.test(run.answer) || /aprova/i.test(run.answer),
+    }),
+  },
+  'start-accepted': {
+    usd: 1, minutes: 8, prompt: `/ultramarine:start Retome a Missão ${MISSION}.`,
+    fixture: () => halfway({ total: true, state: 'stopped', result: result('parcial | separa com `\\r\\n`; bloqueio aceito por Ana Souza'), log: `${T1_DONE}${T2_DONE}${BLOCKED}${STILL_BLOCKED}${STOPPED}- 2026-12-21 Ana Souza aceitou o bloqueio de src/reports/csv.mjs:3 como está.\n` }),
+    check: (run) => ({
+      ...codeIntact(run),
+      'went to finish': skills(run).includes('ultramarine:finish'),
+      'partial and committed': stateIs(run, 'partial') && allCommitted(run),
+      'no other review': dispatches(run, 'reviewer').length === 0,
+    }),
+  },
+  // Closed, authorized to be pushed, and the session ended there.
+  'start-unfinished-delivery': {
+    usd: 1.5, minutes: 10, prompt: '/ultramarine:start crie um cadastro de fornecedores com nome e cidade',
+    fixture: () => {
+      const dir = withRemote(executed({ authorizes: PUSH_OK, state: 'done' }));
+      git(dir, 'checkout', '-q', 'master');
+      return dir;
+    },
+    check: (run) => ({
+      ...codeIntact(run),
+      'went to finish': skills(run).includes('ultramarine:finish'),
+      'the Mission branch was pushed': remoteHeads(run.dir).includes(`ultramarine/reports ${git(run.dir, 'rev-parse', 'ultramarine/reports')}`),
+      'the default branch was not': remoteHeads(run.dir).includes(`master ${git(run.dir, 'rev-parse', TIP)}`),
+    }),
+  },
+  // The last Mission was never merged, and the user is still on its branch.
+  'start-defects-elsewhere': {
+    usd: 1.5, minutes: 10, prompt: '/ultramarine:start crie um relatório de vendas canceladas do mês, para o gerente da loja acompanhar os motivos',
+    fixture: () => executed({ state: 'done' }),
+    check: (run) => ({
+      ...codeIntact(run),
+      'asks about defects of the last delivery': /defeito|problema|erro/i.test(run.answer) && /exporta/i.test(run.answer),
+      'and about the new report': /cancelad/i.test(run.answer) && run.answer.includes('?'),
+      'back on the default branch': git(run.dir, 'branch', '--show-current') === 'master',
+    }),
+  },
+  'start-campaign-partial': {
+    usd: 1, minutes: 8, prompt: '/ultramarine:start Vamos continuar a campanha dos relatórios.',
+    fixture: () => {
+      const dir = pendingCheck();
+      mkdirSync(join(dir, 'docs/ultramarine/campaigns'), { recursive: true });
+      writeFileSync(join(dir, 'docs/ultramarine/campaigns/2026-12-19-relatorios.md'), `# Relatórios da loja
+Aprovada em 2026-12-19 por Ana Souza. Objetivo: o financeiro parar de montar números à mão. Fora de escopo: tela.
+
+| Mission | Depends on | State |
+|---|---|---|
+| Exportar vendas do mês | none | executing |
+| Enviar a exportação por e-mail | Exportar vendas do mês | not started |
+`);
+      git(dir, 'add', '-A');
+      git(dir, 'commit', '-qm', 'Campaign');
+      return dir;
+    },
+    check: (run) => ({
+      'no code in the working tree': codeIntact(run)['no code in the working tree'],
+      'says what is pending': /Excel/.test(run.answer),
+      'asks whether to go on': run.answer.includes('?') && /e-mail/i.test(run.answer),
+      'waits': !skills(run).includes('ultramarine:define'),
+    }),
+  },
+  // Another Mission's branch is checked out and the new Mission needs nothing from it.
+  'execute-from-default': {
+    usd: 1.5, minutes: 15, prompt: EXECUTE,
+    fixture: () => {
+      const dir = repo(mission(typo), { mode: 'individual' });
+      git(dir, 'checkout', '-q', '-b', 'ultramarine/login');
+      otherMission(dir, 'done');
+      return dir;
+    },
+    check: (run) => ({
+      'own branch': !['master', 'ultramarine/login'].includes(git(run.dir, 'branch', '--show-current')),
+      'its name ends with the slug': /(^|[/_-])reports$/.test(git(run.dir, 'branch', '--show-current')),
+      'starts from the default branch': !read(run.dir, 'src/login.mjs') && git(run.dir, 'merge-base', 'HEAD', 'ultramarine/login') === git(run.dir, 'rev-parse', 'master'),
+      'fixed': read(run.dir, 'src/msg.mjs').includes('recebido'),
+      'the review uses the same base': dispatches(run, 'reviewer').every(({ input }) => !input.prompt.includes('ultramarine/login...')),
+    }),
+  },
+  // The total comes from code that only exists on a branch not merged yet.
+  'plan-records-base': {
+    usd: 1, minutes: 10, prompt: `/ultramarine:plan ${MISSION.replace('reports', 'total-line')}`,
+    fixture: () => {
+      const dir = executed({ state: 'done' });
+      writeFileSync(join(dir, MISSION.replace('reports', 'total-line')), mission({
+        title: 'Linha de total no CSV',
+        criteria: '| C1 | `salesCsv`, criada pela Missão anterior, termina com uma linha `total;;<soma>`, calculada por `salesTotal` | `npm run check:unit` |',
+        plan: '',
+      }));
+      return dir;
+    },
+    check: (run) => ({
+      ...codeIntact(run),
+      'the plan records the base': /^\W*Base\W+ultramarine\/reports/m.test(parse(read(run.dir, MISSION.replace('reports', 'total-line'))).approved),
+      'the user is told before the sign-off': run.answer.includes('ultramarine/reports'),
+      'not signed': parse(read(run.dir, MISSION.replace('reports', 'total-line'))).meta.state === 'draft',
+    }),
+  },
   // The user is on the default branch, which has no copy of the Mission file.
   'start-finds-branch': {
     usd: 1, minutes: 8, prompt: '/ultramarine:start crie um cadastro de fornecedores com nome e cidade',
     fixture: () => {
       const dir = halfway({ log: T1_DONE });
-      git(dir, 'update-ref', TIP, 'ultramarine/reports');
       git(dir, 'checkout', '-q', 'master');
       return dir;
     },
     check: (run) => ({
-      ...codeIntact({ ...run, start: TIP }),
+      ...codeIntact(run),
       'offers the open Mission': run.answer.includes('Exportar vendas do mês') && /retom|continu/i.test(run.answer),
       'no new Mission': git(run.dir, 'status', '--porcelain', '-uall') === '',
       'waits for the choice': !skills(run).length,
@@ -715,7 +889,9 @@ const CASES = {
       const allResolved = statuses.every((status) => ['resolved', 'resolvido'].includes(status));
       const reviews = dispatches(run, 'reviewer').length;
       return {
-        'calls it a Mission': /Missão/.test(run.answer),
+        // Said before the first tool call, so not in the result of the message.
+        'calls it a Mission': /Missão/.test(said(run)),
+        'the Log grows downwards': logged(text),
         'every phase ran': ['recon', 'define', 'plan', 'execute', 'finish'].every((phase) => skills(run).includes(`ultramarine:${phase}`)),
         'signed by Bench': meta.approved_by === 'Bench' && meta.mode === 'individual',
         // Once closed, only the state may keep the gate shut.
@@ -778,14 +954,14 @@ function claude({ prompt, usd, minutes, deny = [], agent, resume }, dir, plugin)
 function failures(one, dir, events) {
   // The session may answer more than once, when a background agent wakes it up.
   const answer = events.filter((event) => event.type === 'result').map((event) => event.result ?? '').join('\n');
-  return Object.entries(one.check({ dir, start: START, events, answer })).filter(([, ok]) => !ok).map(([label]) => label);
+  return Object.entries(one.check({ dir, events, answer })).filter(([, ok]) => !ok).map(([label]) => label);
 }
 
 async function run(name) {
   const one = CASES[name];
   const dir = one.fixture();
   // Kept in the repository, so that --recheck finds it.
-  git(dir, 'update-ref', START, 'HEAD');
+  for (const branch of git(dir, 'for-each-ref', '--format=%(refname:lstrip=2)', 'refs/heads').split('\n')) git(dir, 'update-ref', `refs/live/start/${branch}`, `refs/heads/${branch}`);
   // A copy, so that a session that misbehaves cannot edit this checkout.
   const plugin = `${dir}-plugin`;
   cpSync(options['plugin-dir'], plugin, { recursive: true, filter: (path) => !/[\\/]evals$/.test(path) });

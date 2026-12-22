@@ -14,6 +14,7 @@ const STATUSES = ['resolved', 'partial', 'failed', 'resolvido', 'parcial', 'falh
 const MAX_LESSONS = 30;
 const MISSIONS = 'docs/ultramarine/missions';
 const UNFINISHED = ['draft', 'approved', 'executing', 'stopped'];
+const CLOSED = ['done', 'partial'];
 
 export function parse(text) {
   const front = text.match(FRONTMATTER);
@@ -104,7 +105,8 @@ export function lessonsCheck(text) {
 }
 
 // One line per open Mission: state, branch or "working tree", path from the root of the repository, title.
-export function listMissions(cwd) {
+// With `all`, closed ones too, and a fifth column if the final file is `uncommitted` or `not pushed`.
+export function listMissions(cwd, all = false) {
   let root = cwd;
   const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: 'pipe', env: { ...process.env, LC_ALL: 'C' } });
   try {
@@ -132,17 +134,28 @@ export function listMissions(cwd) {
 
   const paths = [...new Set([...here, ...copies.map(({ path }) => path)])].filter((path) => path.endsWith('.md')).sort();
   return paths.flatMap((path) => {
-    const all = copies.filter((copy) => copy.path === path);
-    // The Mission branch has the slug in its name; one named exactly after it wins over `<slug>-more`.
+    const found = copies.filter((copy) => copy.path === path);
+    // The Mission branch ends with the slug. `feat/JIRA-12-reports` may be the one of `reports`, but so may
+    // `monthly-reports`: a name that is not exact counts only if it is checked out or there is no copy here.
     const slug = basename(path, '.md').replace(/^\d{4}-\d{2}-\d{2}-/, '');
-    const exact = all.filter(({ branch }) => branch.split('/').pop() === slug);
-    const own = newest(path, exact.length ? exact : all.filter(({ branch }) => branch.includes(slug)));
-    const copy = own ?? (here.has(path) ? undefined : newest(path, all));
-    const text = here.has(path) && (!copy || copy.current) ? readFileSync(join(root, path), 'utf8') : git('show', copy.blob);
-    const { meta, approved } = parse(text);
-    if (!UNFINISHED.includes(meta.state)) return [];
+    const ending = found.filter(({ branch }) => branch.endsWith(slug) && /^$|[/_-]$/.test(branch.slice(0, -slug.length)));
+    const exact = ending.filter(({ branch }) => branch.split('/').pop() === slug);
+    const own = exact.length ? newest(path, exact)
+      : here.has(path) ? ending.find(({ current }) => current) : newest(path, ending);
+    const copy = own ?? (here.has(path) ? undefined : newest(path, found));
+    const fromDisk = here.has(path) && (!copy || copy.current);
+    const { meta, approved } = parse(fromDisk ? readFileSync(join(root, path), 'utf8') : git('show', copy.blob));
+    const closed = CLOSED.includes(meta.state);
+    if (!UNFINISHED.includes(meta.state) && !(all && closed)) return [];
     const title = approved.match(/^# +(.+)$/m)?.[1].replace(/\s+/g, ' ').trim() ?? '';
-    return [[meta.state, copy?.branch ?? 'working tree', path, title].join('\t')];
+    const line = [meta.state, copy?.branch ?? 'working tree', path, title];
+    if (closed) {
+      const blob = fromDisk ? git('hash-object', '--', path).trim() : copy.blob;
+      // Every version of the file that a remote branch has had, so that a squash merge also counts.
+      if (fromDisk && !git('ls-tree', '--full-tree', 'HEAD', '--', path).includes(blob)) line.push('uncommitted');
+      else if (git('remote').trim() && !git('log', '--remotes', '-m', '--format=', '--raw', '--no-abbrev', '--', path).includes(blob)) line.push('not pushed');
+    }
+    return [line.join('\t')];
   });
 }
 
@@ -156,15 +169,15 @@ function main(args) {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
-    options: { name: { type: 'string' }, mode: { type: 'string' }, authorizes: { type: 'string' } },
+    options: { name: { type: 'string' }, mode: { type: 'string' }, authorizes: { type: 'string' }, all: { type: 'boolean' } },
   });
   const [command, file] = positionals;
   if (command === 'list') {
-    for (const line of listMissions(process.cwd())) console.log(line);
+    for (const line of listMissions(process.cwd(), values.all)) console.log(line);
     return [];
   }
   if (!['approve', 'gate', 'close', 'lessons'].includes(command) || !file)
-    throw new Error('usage: mission.mjs approve <file> --name <n> --mode individual|chapter --authorizes <text> | gate|close|lessons <file> | list');
+    throw new Error('usage: mission.mjs approve <file> --name <n> --mode individual|chapter --authorizes <text> | gate|close|lessons <file> | list [--all]');
   const text = readFileSync(file, 'utf8');
   if (command === 'approve') {
     writeFileSync(file, approve(text, { ...values, date: today() }));

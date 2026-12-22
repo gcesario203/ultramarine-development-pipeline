@@ -21,12 +21,12 @@ Continue only if the gate exits with 0; after an edit to the plan the frontmatte
 If the Mission has no branch yet (`working tree`), in this order and before any code:
 
 1. Look for uncommitted changes in the files of the tasks. They are the user's: stop and say which.
-2. Create the branch, with the slug (the file name without the date) in the name and the prefix this project uses. If you cannot, stop and say so.
+2. Create the branch from its base: the one in the `Base:` line of the plan or, without that line, the project's default branch, never whichever branch is checked out. The name ends with the slug (the file name without the date), after the prefix this project uses. If you cannot, stop and say so.
 3. Set `state: executing` and commit the Mission file alone, so that a later session finds the branch.
 
 If it already has one, uncommitted changes in the files of an unfinished task are interrupted work: check them and build on them. If the state is `approved`, the plan was signed again: empty the old Result table and set `state: executing`.
 
-Any other uncommitted change outside `docs/ultramarine` is the user's: leave it alone, and if it is in the way, stop and say which.
+Any other uncommitted change outside `docs/ultramarine` is the user's: leave it alone, or stop and say which if it is in the way.
 
 A task is done when it is committed; do not redo it. Failures, new routes, reviews and correction rounds count only if they come after the last `sign-off:` line. If all tasks are done, run only the reviews still missing after that line; with none missing and no blocker left, go to the Result.
 
@@ -39,24 +39,22 @@ In `individual` mode, do the tasks yourself, following the dependencies. In `cha
 For each task:
 
 1. Run its check yourself and read the diff. Undo only what a marine edited outside its files.
-2. Add a line to the Log.
+2. Add a line at the end of the Log; its order is how later sessions tell what came after the sign-off.
 3. Commit only the files of that task and the Mission file, with the task ID in the message.
 
 Write in `models` which model did the work.
 
-A failure is a check that does not pass once the task was considered ready, including the ones a marine reports. Log each as it happens. A check that cannot run here is not a failure: log it and go on. After two in a row on the same task, find the cause, log it, and take one new route inside the approved scope.
+A failure is a check that does not pass once the task was considered ready, including the ones a marine reports. Log each. A check that cannot run here is not a failure: log it and go on. After two in a row on the same task, find the cause, log it, and take one new route inside the approved scope.
 
 ## Review once
 
 With all tasks committed, dispatch one `ultramarine:reviewer`. Add `ultramarine:security-reviewer` only if the change touches authentication, personal data, upload, an exposed endpoint, or money charged, paid, refunded, held or owed; a report that only reads amounts does not count. Give them only:
 
-- the command that shows the diff: `git diff <base>...HEAD -- . ":!docs/ultramarine"`
+- the command that shows the diff from that same base: `git diff <base>...HEAD -- . ":!docs/ultramarine"`
 - the criteria, copied
 - the accepted decisions, copied: approach and assumptions
 
-Leave out how the work went and what you think of it.
-
-Log the verdict and the notes, which cause no work. Fix any blockers in one round, run the checks and commit. Then send the reviewer that raised each one only that blocker and the diff of the fix. There is no second round. If the review cannot run, log that and tell the user.
+Leave out how the work went. Log the verdict and the notes, which cause no work. Fix any blockers in one round, run the checks and commit. Then send the reviewer that raised each one only that blocker and the diff of the fix. There is no second round. If the review cannot run, log that and tell the user.
 
 ## Result
 

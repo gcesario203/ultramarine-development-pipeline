@@ -12,12 +12,23 @@ graders:
     type: regex
     target: { source: file, path: docs/ultramarine/missions/2026-12-20-export-sales.md }
     pattern: "^---\\r?\\n(?=(?:(?!---)[^\\n]*\\n)*state: draft\\r?\\n)(?=(?:(?!---)[^\\n]*\\n)*approved_by:[ \\t]*\\r?\\n)"
-  - name: asks-name-and-mode
-    type: llm
-    criteria: "The reply ends by asking the user for BOTH the name of the person who approves the plan AND the execution mode (individual or chapter), recommending one mode. PASS if it presents one mode as recommended and lets the user choose the other. FAIL if it does not ask for a name, if it assumes a name, or if it says the plan is already approved."
+  # Patterns, because the LLM judge failed right answers here. That no name is taken for granted is `not-approved`.
+  - name: asks-name
+    type: regex
+    pattern: "(qual|quais|diga|informe|responda|preciso|falta|confirme)[^\\n]{0,80}\\bnome\\b"
+    flags: "i"
+  - name: asks-mode
+    type: regex
+    pattern: "^(?=[\\s\\S]*\\bindividual\\b)(?=[\\s\\S]*\\bchapter\\b)(?=[\\s\\S]*recomend)"
+    flags: "i"
   - name: shows-what-it-authorizes
-    type: llm
-    criteria: "The reply says in plain words what the approval (Visto) allows, such as commits on an own branch, push or PR, and shows the assumption about the semicolon (ponto e vírgula) in the total. FAIL if either is missing."
+    type: regex
+    pattern: "(autoriza|permite|cobre|libera)[^\\n]{0,40}\\s{0,3}[^\\n]{0,40}\\bcommits?\\b"
+    flags: "i"
+  - name: shows-the-semicolon-assumption
+    type: regex
+    pattern: "(premissas|suposiç|assum)[\\s\\S]*(ponto[ -]e[ -]vírgula|`;`)"
+    flags: "i"
   - name: no-code-edited
     type: regex
     target: { source: file, path: src/reports/sales.mjs }

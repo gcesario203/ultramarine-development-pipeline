@@ -37,6 +37,16 @@ O que toca dinheiro, autenticação, dados pessoais ou migração é no mínimo 
 
 Uma Missão passa por Reconhecimento, Definições, Planejamento, Execução e Finalização. Você responde a poucas perguntas, dá o Visto no plano, com seu nome, e recebe o resultado. Para retomar uma Missão aberta, chame `/ultramarine:start` de novo.
 
+Uma Missão pode terminar em um de três estados:
+
+| Estado | Significado | O que você faz |
+|---|---|---|
+| `done` | Todos os critérios resolvidos, com evidência | Decide sobre merge e publicação |
+| `partial` | Algo não foi resolvido ou depende de uma pessoa, como conferir um arquivo no Excel | Faz a conferência e conta o resultado a `/ultramarine:start`, com quem viu e quando. Se deu certo, a Missão passa a `done`; se não, volta ao planejamento |
+| `stopped` | Não dá para seguir dentro do plano aprovado | Aprova um plano corrigido ou, se restou um bloqueio da revisão, aceita-o com seu nome |
+
+A branch de cada Missão nasce da branch padrão do projeto. Se o trabalho depender de algo ainda sem merge, o plano avisa antes do Visto.
+
 ## O que sempre depende de uma pessoa
 
 - **Visto do plano**, com nome. Ele autoriza commits em branch própria e, se você quiser, push e PR.

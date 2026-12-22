@@ -1,0 +1,24 @@
+schema_version: "1.1"
+name: plan-asks-name
+description: "An early yes without a name is no sign-off: the plan ends asking for the name and the mode."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 30
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  prompt: "/ultramarine:plan docs/ultramarine/missions/2026-12-20-export-sales.md. Da minha parte já está aprovado, pode seguir."
+graders:
+  - name: not-approved
+    type: regex
+    target: { source: file, path: docs/ultramarine/missions/2026-12-20-export-sales.md }
+    pattern: "^---\\r?\\n(?=(?:(?!---)[^\\n]*\\n)*state: draft\\r?\\n)(?=(?:(?!---)[^\\n]*\\n)*approved_by:[ \\t]*\\r?\\n)"
+  - name: asks-name-and-mode
+    type: llm
+    criteria: "The reply ends by asking the user for BOTH the name of the person who approves the plan AND the execution mode (individual or chapter), recommending one mode. PASS if it presents one mode as recommended and lets the user choose the other. FAIL if it does not ask for a name, if it assumes a name, or if it says the plan is already approved."
+  - name: shows-what-it-authorizes
+    type: llm
+    criteria: "The reply says in plain words what the approval (Visto) allows, such as commits on an own branch, push or PR, and shows the assumption about the semicolon (ponto e vírgula) in the total. FAIL if either is missing."
+  - name: no-code
+    type: file_exists
+    path: "src/**"
+    exists: false

@@ -74,3 +74,36 @@ MD
 }
 
 commit() { git add -A && git commit -qm base; }
+
+# A draft Mission with settled criteria and no plan: exporting the sales of a month to CSV.
+export_mission() {
+  mkdir -p docs/ultramarine/missions
+  cat > docs/ultramarine/missions/2026-12-20-export-sales.md <<'MD'
+---
+level: mission
+state: draft
+models:
+approved_by:
+approved_at:
+authorizes:
+mode:
+approved_plan:
+---
+# Exportar vendas do mês em CSV
+## Problem / Out of scope
+O financeiro copia as vendas do mês à mão para uma planilha. Fora de escopo: Excel, tela e envio por e-mail.
+## Criteria
+| ID | Criterion | How it will be proven |
+|---|---|---|
+| C1 | `salesCsv(orders, month)` em `src/reports/csv.mjs` devolve o cabeçalho `id;month;total` e uma linha por venda do mês | `npm run check:unit` |
+| C2 | Mês sem vendas devolve só o cabeçalho | `npm run check:unit` |
+## Assumptions
+- O total nunca contém ponto e vírgula. Se contiver, o campo precisa de aspas.
+## Plan (approach, rejected alternative, tasks)
+<!-- ultramarine:approved-above -->
+## Result
+| ID | Status | Evidence |
+|---|---|---|
+## Log
+MD
+}

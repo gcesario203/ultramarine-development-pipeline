@@ -31,4 +31,4 @@ Fill only these parts; the later phases fill the rest, and `state` stays `draft`
 - **Criteria**: one observable behavior per row, `C1`, `C2` and so on, including the error cases that matter. Every row says how it will be proven: a test, a command or an observation that would fail if the behavior were missing. If you cannot name the proof, the criterion is still vague; rewrite it.
 - **Assumptions**: each remaining doubt, what you assumed, and what changes if it is wrong. The user accepts them at the sign-off, so none may stay only in the conversation.
 
-Finish by showing the criteria and the assumptions in a few lines. The next phase is `ultramarine:plan`.
+Finish by showing the criteria and the assumptions in a few lines. Inside a Mission that `ultramarine:start` is conducting, go straight on and invoke `ultramarine:plan`. If the user called this skill directly, stop here and say that the next step is `ultramarine:plan`.

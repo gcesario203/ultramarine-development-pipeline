@@ -49,3 +49,25 @@ test('start cites every phase skill that exists', () => {
   for (const { name } of skills.filter(({ name }) => PHASES.includes(name)))
     assert.ok(start.includes(`ultramarine:${name}`), `start does not cite ultramarine:${name}`);
 });
+
+const GUIDE_SECTIONS = ['Use when', 'Do not use when', 'Rules', 'How to prove it'];
+const MAX_GUIDE_WORDS = 700;
+const guidesDir = join(ROOT, 'references', 'guides');
+const guideFiles = existsSync(guidesDir) ? readdirSync(guidesDir).filter((file) => file !== 'INDEX.md') : [];
+const guideText = (file) => readFileSync(join(guidesDir, file), 'utf8').replace(/\r\n/g, '\n');
+
+test('the guide index has exactly one row, with a trigger, per guide', () => {
+  assert.ok(guideFiles.length, 'no guides');
+  const rows = guideText('INDEX.md').split('\n')
+    .map((line) => line.match(/^\| *(.*?) *\| *([\w-]+\.md) *\|$/))
+    .filter(Boolean);
+  assert.deepEqual(rows.map(([, , file]) => file).sort(), [...guideFiles].sort());
+  for (const [, trigger, file] of rows) assert.ok(trigger, `${file} has no trigger`);
+});
+
+for (const file of guideFiles)
+  test(`guide ${file}: sections and size`, () => {
+    const text = guideText(file);
+    assert.deepEqual([...text.matchAll(/^## (.+)$/gm)].map(([, title]) => title.trim()), GUIDE_SECTIONS);
+    assert.ok(words(text).length <= MAX_GUIDE_WORDS, `${words(text).length} words: the limit is ${MAX_GUIDE_WORDS}`);
+  });

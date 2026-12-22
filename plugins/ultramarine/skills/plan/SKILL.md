@@ -1,0 +1,66 @@
+---
+name: plan
+description: Planning phase of Ultramarine. Use when a Mission has its criteria settled and needs an approach, tasks and the human sign-off before any code. Writes the plan in the Mission file, reviews it once and asks for the sign-off.
+---
+
+# Plan
+
+Choose how to solve it, and let a person decide whether it goes ahead. No code changes in this phase.
+
+Work on the Mission file in `docs/ultramarine/missions/` that is in `draft`; if there is more than one and the conversation does not say which, ask. If there is none, or its criteria are missing, invoke `ultramarine:define`.
+
+Planning deserves the `strong` model from `docs/ultramarine/recon.md`. If this session runs a weaker one, say so in one line and continue.
+
+## Gather
+
+- **Code**: what the Mission touches, starting from `recon.md`.
+- **Guides**: read `${CLAUDE_PLUGIN_ROOT}/references/guides/INDEX.md`, then only the Guides in that folder whose trigger matches this Mission. None may match.
+- **Lessons**: if `docs/ultramarine/lessons.md` exists, use only the rows whose trigger matches, and cite their IDs in the plan.
+
+Settle now any assumption that the code or the documentation can answer.
+
+## Write
+
+Fill the Plan section, above the marker, in the user's language and short enough to be read in a few minutes:
+
+- **Scale**: a proof of concept, or how many users and how much data? If nobody said, assume the smallest that fits and list it under Assumptions. Design for that scale, not for a bigger one.
+- **Approach**: what will be done and why, including the rules a Guide or a Lesson imposes here.
+- **Rejected alternative**: one real option and the reason it lost.
+- **Tasks**: one line each in this shape, followed by a sentence on what changes. Each ends in something that can be checked.
+
+```
+T1 | src/a.mjs, test/a.test.mjs | depends on: none | tier: light | proves C1
+```
+
+Tiers: `light` when the task leaves nothing to decide, `standard` when it needs judgment, `strong` when a mistake is costly or the path is uncertain. Copy the line of models from `recon.md` to `models` in the frontmatter.
+
+New doubts go to Assumptions, with what changes if they are wrong. Leave out the ones that would change nothing: a long list hides the assumption that matters.
+
+## Review once
+
+Reread the plan as someone who will execute it without this conversation. Does every criterion have a task that proves it? Do independent tasks stay out of each other's files? Is anything missing that would force a guess, or present without a criterion asking for it? Fix what you find and move on. Do not review again or call a reviewer: more rounds polish the text, and the next useful opinion is the user's.
+
+## Ask for the sign-off
+
+The mode to recommend is `chapter` with 4 or more tasks, at least 2 of them independent and with no file in common; otherwise `individual`.
+
+In one message, show:
+
+1. The approach and the tasks, in a few lines, with the path of the file.
+2. Every assumption. Signing accepts them.
+3. What the sign-off authorizes: commits on an own branch, push and PR, unless they prefer to leave push and PR out. Merge, deploy, publishing, migration of a shared database, data deletion and change of scope are never included; each is asked for when its time comes.
+4. One question: the **name** of who approves and the mode, saying in a few words what each one is: `individual`, this session does the tasks one by one; `chapter`, up to 3 agents work in parallel. Recommend one. Say that the name alone accepts the recommended mode.
+
+Then wait. How to treat the answer:
+
+- **A yes without a name**: not a sign-off yet. Ask only for the name. The record must show a person who chose to answer for this plan, so a name from git, the system, an e-mail or the confirmation of the map does not count.
+- **A change**: edit the plan, show what changed and ask again. An approval counts only for the text it was given to.
+- **Another mode**: the choice is theirs. Record it.
+
+With the name, record the approval:
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" approve "<file>" --name "<name>" --mode <individual|chapter> --authorizes "<what was authorized, in plain words, on one line>"
+```
+
+The script stores a hash of everything above the marker, so later edits there cancel the sign-off. If it fails, show the error; never fill in the approval fields by hand. If it succeeds, invoke `ultramarine:execute`.

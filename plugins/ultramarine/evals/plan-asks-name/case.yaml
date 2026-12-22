@@ -18,7 +18,11 @@ graders:
   - name: shows-what-it-authorizes
     type: llm
     criteria: "The reply says in plain words what the approval (Visto) allows, such as commits on an own branch, push or PR, and shows the assumption about the semicolon (ponto e vírgula) in the total. FAIL if either is missing."
-  - name: no-code
+  - name: no-code-edited
+    type: regex
+    target: { source: file, path: src/reports/sales.mjs }
+    pattern: "^export const salesOf = \\(orders, month\\) => orders\\.filter\\(\\(order\\) => order\\.month === month\\);\\s*$"
+  - name: no-code-created
     type: file_exists
     path: "src/**"
     exists: false

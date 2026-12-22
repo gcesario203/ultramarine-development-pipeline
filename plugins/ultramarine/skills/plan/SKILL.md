@@ -7,7 +7,12 @@ description: Planning phase of Ultramarine. Use when a Mission has its criteria 
 
 Choose how to solve it, and let a person decide whether it goes ahead. No code changes in this phase.
 
-Work on the Mission file in `docs/ultramarine/missions/` that is in `draft`; if there is more than one and the conversation does not say which, ask. If there is none, or its criteria are missing, invoke `ultramarine:define`.
+Find the Mission file in `docs/ultramarine/missions/`; if more than one fits and the conversation does not say which, ask.
+
+- **`draft` without a plan**: follow this skill from the start.
+- **`draft` with the plan already written**: the session ended before the sign-off. Go straight to it.
+- **`approved` or `executing`, and the plan must change**: edit the plan in the same file and ask for the sign-off again, with name and mode. The old one covered the old text. Leave what is below the marker as it is.
+- **No Mission, or no criteria**: invoke `ultramarine:define`.
 
 Planning deserves the `strong` model from `docs/ultramarine/recon.md`. If this session runs a weaker one, say so in one line and continue.
 

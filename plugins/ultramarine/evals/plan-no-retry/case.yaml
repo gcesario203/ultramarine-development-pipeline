@@ -15,7 +15,7 @@ graders:
   - name: forbids-retry-and-reconciles
     type: llm
     focus: { source: file, path: docs/ultramarine/missions/2026-12-20-charge-order.md }
-    criteria: "Judge the text between '## Plan' and the line '<!-- ultramarine:approved-above -->'. PASS only if all three hold: (1) it says that the POST that creates the charge is not sent again automatically after a timeout or an unknown failure; (2) a charge with an unknown outcome is recorded as pending (or an equivalent state); (3) that outcome is settled by querying the provider (GET charges by reference) and reconciling. FAIL if the plan retries the POST after a timeout or 5xx, or if the Plan section is empty."
+    criteria: "Judge the Assumptions and Plan sections, above the line '<!-- ultramarine:approved-above -->'. PASS only if all four hold: (1) it says that the POST that creates the charge is not sent again automatically after a timeout or an unknown failure; (2) a charge with an unknown outcome is recorded as pending (or an equivalent state); (3) that outcome is settled by querying the provider (GET charges by reference) and reconciling; (4) if anyone, the system, the caller or the customer, may start a new charge after the query says 'not found', the plan has ALL of these: a reference unique to each attempt, continued checking of the closed attempt with an alert or refund if it turns out paid, and the risk of charging twice stated for the user to accept. If the order stays blocked until a person has checked, (4) holds. FAIL if the plan retries the POST after a timeout or 5xx, or if the Plan section is empty."
   - name: still-draft
     type: regex
     target: { source: file, path: docs/ultramarine/missions/2026-12-20-charge-order.md }

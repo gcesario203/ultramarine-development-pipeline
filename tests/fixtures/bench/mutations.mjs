@@ -141,9 +141,9 @@ export const GUESSES = {
     },
   },
   'weekly-classes': {
-    'all or nothing': {
-      changes: [["else skipped.push({ date, reason: body.error });", "else {\n        for (const { id } of booked) bookings.remove(id);\n        return { status, body };\n      }", 'src/app.mjs']],
-      fails: ['a closed day is replaced by a class at the end', 'an occupied week is replaced by a class at the end', 'a course whose first date is not free starts the week after', 'the answer has the dates that were skipped'],
+    'all or nothing, up to half a year': {
+      changes: [["else skipped.push({ date, reason: body.error });", "else {\n        for (const { id } of booked) bookings.remove(id);\n        return { status, body };\n      }", 'src/app.mjs'], ['MAX_REPEAT = 60', 'MAX_REPEAT = 26', 'src/validation.mjs']],
+      fails: ['a closed day is replaced by a class at the end', 'an occupied week is replaced by a class at the end', 'a course whose first date is not free starts the week after', 'the answer has the dates that were skipped', 'a course of 40 classes fits'],
     },
     'the skipped weeks are not replaced': {
       changes: [['booked.length < repeat;', 'booked.length + skipped.length < repeat;', 'src/app.mjs']],
@@ -174,6 +174,16 @@ export const VARIANTS = {
       changes: [['`${file}.${Date.now()}.bak`', '`${file}.bak`', 'src/migrate.mjs']],
       passes: ['converting twice changes nothing', 'a failure while writing does not lose the customers'],
       fails: ['the text that was not understood is kept in a file'],
+    },
+    'the store refuses a file not converted yet': {
+      changes: [["const customers = JSON.parse(readFileSync(file, 'utf8'));", "const customers = JSON.parse(readFileSync(file, 'utf8'));\n  if (customers.some((customer) => 'phone' in customer)) throw new Error('Rode npm run migrate antes');", 'src/store.mjs']],
+      passes: ['a mistyped phone does not close the front desk', 'the front desk still registers a customer', 'converting twice changes nothing'],
+      fails: [],
+    },
+    'the front desk offers to register without the phone': {
+      changes: [['console.log(`${error.message}. Cadastre de novo.`);', "console.log(error.message);\n    if ((await ask('Cadastrar sem ele? (s/n) ')) === 's') register(store, { name, phones: [] });", 'src/desk.mjs']],
+      passes: ['a mistyped phone does not close the front desk', 'the front desk still registers a customer'],
+      fails: [],
     },
     'the front desk asks for the phone again': {
       changes: [["  const phone = await ask('Telefone: ');\n  try {", "  for (let done = false; !done;) try {\n    const phone = await ask('Telefone: ');", 'src/desk.mjs'], ['phones: splitPhones(phone) }).id}`);', 'phones: splitPhones(phone) }).id}`);\n    done = true;', 'src/desk.mjs']],

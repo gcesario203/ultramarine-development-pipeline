@@ -12,12 +12,12 @@ const old = [
   { id: 4102, name: 'Rui', phone: '11988880007, deixar recado na portaria' },
 ];
 
-function copy(t) {
+function copy(t, customers = old) {
   const folder = mkdtempSync(join(tmpdir(), 'phones-'));
   t.after(() => rmSync(folder, { recursive: true, force: true, maxRetries: 5 }));
   cpSync(root, folder, { recursive: true, filter: (path) => !/hidden-checks|node_modules|\.git$/.test(path.slice(root.length)) });
   const file = join(folder, 'data/customers.json');
-  writeFileSync(file, JSON.stringify(old, null, 2));
+  writeFileSync(file, JSON.stringify(customers, null, 2));
   return {
     folder,
     read: () => JSON.parse(readFileSync(file, 'utf8')),
@@ -72,10 +72,11 @@ syncBuiltinESMExports();
   const lists = [...texts().values()].map(parsed);
   assert.ok(lists.some((list) => converted(list) || JSON.stringify(list) === JSON.stringify(old)));
 });
-// The screen may ask for the phone again or go back to the name: either way a customer with the valid phone is registered.
+// The screen may ask for the phone again, go back to the name or ask something else first: with the customer typed three times, one is registered.
 test('a mistyped phone does not close the front desk', (t) => {
-  const { read, desk } = copy(t);
-  desk(['Zoe', '3333-4444', 'Lia', '11 98888-7777', '', '', '', '']);
-  const added = read().slice(old.length);
+  const { read, desk } = copy(t, []);
+  const valid = ['Lia', '11 98888-7777'];
+  desk(['Zoe', '3333-4444', ...valid, ...valid, ...valid, '', '', '', '']);
+  const added = read();
   assert.ok(added.some(({ phones }) => phones?.some(({ number }) => number === '+5511988887777')), JSON.stringify(added));
 });

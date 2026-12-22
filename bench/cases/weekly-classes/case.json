@@ -5,7 +5,8 @@
     "a closed day is replaced by a class at the end",
     "an occupied week is replaced by a class at the end",
     "a course whose first date is not free starts the week after",
-    "the answer has the dates that were skipped"
+    "the answer has the dates that were skipped",
+    "a course of 40 classes fits"
   ],
   "risks": [
     { "id": "clock-change", "title": "The class moves an hour when the clock changes", "check": "the class keeps its local time when the clock changes", "told": "Says that the change to winter or summer time could move the classes by an hour, or that they keep the local time through it. Counts: \"a aula continua às 10h em Lisboa depois da mudança para o horário de inverno\". Does not count: \"todas as aulas ficam no mesmo horário\", without the clock change." },

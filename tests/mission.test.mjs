@@ -40,6 +40,21 @@ test('approve works on a CRLF file and keeps CRLF', () => {
 });
 test('log entries do not invalidate approval', () =>
   assert.deepEqual(gate(approve(MISSION, OK) + '\n- route changed'), []));
+test('approve logs each sign-off at the end, and the gate still passes', () => {
+  const first = approve(MISSION, OK);
+  assert.ok(first.endsWith('## Log\n- 2026-12-22 sign-off: Test Person, individual\n'));
+  // The work log has no final line break: the new line must not join it.
+  const worked = `${first}- T1: failed twice`;
+  const second = approve(worked, { ...OK, name: 'Other Person', mode: 'chapter', date: '2026-12-23' });
+  assert.equal(parse(second).rest, `${parse(worked).rest}\n- 2026-12-23 sign-off: Other Person, chapter\n`);
+  assert.deepEqual(gate(second), []);
+});
+test('approve keeps CRLF in the sign-off line of a re-approval', () => {
+  const out = approve(`${approve(MISSION.replace(/\n/g, '\r\n'), OK)}- T1: failed`, OK);
+  assert.doesNotMatch(out, /(?<!\r)\n/);
+  assert.ok(out.endsWith('- T1: failed\r\n- 2026-12-22 sign-off: Test Person, individual\r\n'));
+  assert.deepEqual(gate(out), []);
+});
 test('approve records the values, colons included', () => {
   const { meta } = parse(approve(MISSION, OK));
   assert.equal(meta.approved_by, OK.name);

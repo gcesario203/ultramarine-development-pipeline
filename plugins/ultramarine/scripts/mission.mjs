@@ -49,7 +49,10 @@ export function approve(text, { name, mode, authorizes, date }) {
   const eol = front.includes('\r\n') ? '\r\n' : '\n';
   const kept = block.split(/\r?\n/).filter((line) => !Object.hasOwn(values, line.split(':')[0]));
   const lines = [...kept, ...Object.entries(values).map(([key, value]) => `${key}: ${value.trim()}`)];
-  return ['---', ...lines, '---', ''].join(eol) + text.slice(front.length);
+  // The Log is the last section. Execution counts failures and reviews only after the last of these lines.
+  const signOff = `- ${date.trim()} sign-off: ${name.trim()}, ${mode}${eol}`;
+  const body = text.slice(front.length);
+  return ['---', ...lines, '---', ''].join(eol) + body + (body.endsWith('\n') ? '' : eol) + signOff;
 }
 
 export function gate(text) {

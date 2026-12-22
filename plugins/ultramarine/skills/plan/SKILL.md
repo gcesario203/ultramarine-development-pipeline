@@ -68,4 +68,4 @@ With the name, record the approval:
 node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" approve "<file>" --name "<name>" --mode <individual|chapter> --authorizes "<what was authorized, in plain words, on one line>"
 ```
 
-The script stores a hash of everything above the marker, so later edits there cancel the sign-off. If it fails, show the error; never fill in the approval fields by hand. If it succeeds, invoke `ultramarine:execute`.
+The script stores a hash of everything above the marker, so later edits there cancel the sign-off, and adds a `sign-off:` line to the Log, from which failures and reviews are counted again. If it fails, show the error; never fill in the approval fields by hand. If it succeeds, invoke `ultramarine:execute`.

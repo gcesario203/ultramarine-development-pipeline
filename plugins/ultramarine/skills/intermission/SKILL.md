@@ -5,11 +5,11 @@ description: Triage phase of Ultramarine. Use at the start of every new Mission,
 
 # Intermission
 
-Find out whether the request still hides a decision. If it does not, one sign-off is enough and the review at the end does the rest. No code changes here.
+Find out whether the request still hides a decision. If it does not, one sign-off is enough. No code changes here.
 
 ## Read
 
-Read the code that the request touches and whoever uses it, `docs/ultramarine/recon.md` if it exists, and only the Guides whose trigger in `${CLAUDE_PLUGIN_ROOT}/references/guides/INDEX.md` applies. Create no map, and ask nobody to confirm one.
+Read the code that the request touches and whoever uses it, `docs/ultramarine/recon.md` if it exists, the rows of `docs/ultramarine/lessons.md` whose trigger matches, and only the Guides whose trigger in `${CLAUDE_PLUGIN_ROOT}/references/guides/INDEX.md` applies. Create no map, and ask nobody to confirm one.
 
 ## Is it clear?
 
@@ -18,9 +18,9 @@ It is when all four hold. Check each against the request and the code:
 1. The request says the expected result, so you can write the criteria without inventing a rule.
 2. The request says, or the code shows, what must not change.
 3. You know where the change goes, and it is one area.
-4. No doubt is left with two reasonable answers that lead to different code, or to behavior the user would notice.
+4. No decision is left for a person to make.
 
-A doubt with one sensible default is an assumption, not a doubt. Size and risk are other questions: a one-line request can be vague, and one about passwords can be clear.
+A default is an assumption only if the request, the code or the project's documents point to it, or if it is a technical choice that the people who use the system would not notice. Any other rule that nobody stated is a decision, however sensible your answer looks. Size and risk are other questions: a one-line request can be vague, and one about passwords can be clear.
 
 ## Clear: the direct route
 
@@ -31,8 +31,8 @@ Copy `${CLAUDE_PLUGIN_ROOT}/references/mission-template.md` to `docs/ultramarine
 - `route: direct` in the frontmatter
 - the problem and what stays out
 - criteria `C1`, `C2`..., one observable behavior per row, each with the test or command that would fail without it
-- under Assumptions, each default you chose, and each risk with what the plan does about it, even if that is nothing
-- a plan of a few lines: the approach and the tasks, as `T1 | <files> | depends on: none | tier: light | proves C1` (or `standard`, `strong`)
+- under Assumptions, each default with a few words on where it comes from, and each risk with what the plan does about it, if anything
+- a plan of a few lines: the approach, with the IDs of the Lessons used; a line `Base: <branch>` with the reason, only if it depends on work not merged yet; and the tasks, as `T1 | <files> | depends on: none | tier: light | proves C1`
 
 Then invoke `ultramarine:plan`, which finds the plan written and asks for the sign-off.
 
@@ -42,7 +42,7 @@ Invoke `ultramarine:recon`, followed by `ultramarine:define` and `ultramarine:pl
 
 ## Changing the route
 
-The user can choose the other route at any time before execution, and that choice wins:
+The user can choose the other route at any time before execution:
 
 - **To the full flow**: set `route: full` and `state: draft`, empty the Plan section, and continue as above.
-- **To the direct route**: write each open doubt as an assumption, with the answer you recommend, and continue as above.
+- **To the direct route**: write the file as above, revising the draft if there is one instead of copying the template. Each decision still open goes under Assumptions as `Decision:`, with the answer you recommend, and the user takes it by signing.

@@ -11,10 +11,10 @@ Find the Mission: `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" list --all` 
 
 - **`draft` without a plan**: follow this skill from the start.
 - **`draft` with the plan already written**: the session ended before the sign-off. Go straight to it.
-- **`approved`, `executing`, `stopped` or `partial`, and the plan must change**: edit the plan in the same file and ask for the sign-off again, with name and mode. The old one covered the old text. Work that changes or must be corrected gets a new task ID, because execution skips the IDs already done. Leave what is below the marker as it is.
-- **No Mission, or no criteria**: invoke `ultramarine:define`.
+- **`approved`, `executing`, `stopped` or `partial`, and the plan must change**: edit the plan in the same file and ask for the sign-off again, with name and mode. Work that changes or must be corrected gets a new task ID, because execution skips the IDs already done. Leave what is below the marker as it is.
+- **No Mission, no criteria, or `route: full` without a plan**: invoke `ultramarine:define`.
 
-Writing a plan deserves the `strong` model from `docs/ultramarine/recon.md`. If this session runs a weaker one, say so in one line.
+Writing a plan deserves the `strong` model from `docs/ultramarine/recon.md`. If this session runs a weaker one, say so in one line and continue.
 
 ## Gather
 
@@ -40,11 +40,11 @@ T1 | src/a.mjs, test/a.test.mjs | depends on: none | tier: light | proves C1
 
 Tiers: `light` when the task leaves nothing to decide, `standard` when it needs judgment, `strong` when a mistake is costly or the path is uncertain. Copy the line of models from `recon.md` to `models` in the frontmatter.
 
-New doubts go to Assumptions, with what changes if they are wrong. Leave out the ones that would change nothing: a long list hides the assumption that matters.
+New doubts go to Assumptions, with what changes if they are wrong. Leave out the ones that would change nothing.
 
 ## Review once
 
-Reread the plan as someone who will execute it without this conversation. Does every criterion have a task that proves it? Do independent tasks stay out of each other's files? Is anything missing that would force a guess, or present without a criterion asking for it? Fix what you find and move on. Do not review again or call a reviewer: more rounds polish the text, and the next useful opinion is the user's.
+Reread the plan as someone who will execute it without this conversation. Does every criterion have a task that proves it? Do independent tasks stay out of each other's files? Is anything missing that would force a guess, or present without a criterion asking for it? Fix what you find and move on. Do not review again or call a reviewer.
 
 ## Ask for the sign-off
 
@@ -54,14 +54,14 @@ In one message (in Portuguese, the sign-off is the Visto), show:
 
 1. If the frontmatter says `route: direct`, first the level, with the reason if it changed, what you understood and the criteria.
 2. The approach and the tasks, in a few lines, with the path of the file.
-3. Every assumption and risk. Signing accepts them.
-4. What the sign-off authorizes: commits on an own branch, push and PR, unless they prefer to leave push and PR out. If there is a `Base:`, say that a push also publishes the commits of that branch. Merge, deploy, publishing, migration of a shared database, data deletion and change of scope are never included; each is asked for when its time comes.
+3. Every assumption and risk. Signing accepts them. Set apart each one marked `Decision:`, as a decision that the user takes by signing.
+4. What the sign-off authorizes: commits on an own branch, push and PR, unless they prefer to leave push and PR out. If there is a `Base:`, name it, give the reason and say that a push also publishes the commits of that branch. Merge, deploy, publishing, migration of a shared database, data deletion and change of scope are never included; each is asked for when its time comes.
 5. One question: the **name** of who approves and the mode, saying in a few words what each one is: `individual`, this session does the tasks one by one; `chapter`, up to 3 agents work in parallel. Recommend one. Say that the name alone accepts the recommended mode.
 
-Then wait. How to treat the answer:
+Then wait. The answer may be:
 
-- **A yes without a name**: not a sign-off yet. Ask only for the name. The record must show a person who chose to answer for this plan, so a name from git, the system, an e-mail or the confirmation of the map does not count.
-- **A change**: edit the plan, show what changed and ask again. An approval counts only for the text it was given to.
+- **A yes without a name**: not a sign-off yet. Ask only for the name. A name from git, the system, an e-mail or the confirmation of the map does not count.
+- **A change**: edit the plan, show what changed and ask again.
 - **Another mode**: the choice is theirs. Record it.
 - **The other route**: invoke `ultramarine:intermission`, which changes it.
 

@@ -42,13 +42,13 @@ Each line has state, branch or `working tree`, path and title. That copy is the 
 
 - **Result of a pending check** (`partial`): invoke `ultramarine:finish`.
 - **Unfinished delivery**: a closed Mission marked `uncommitted`, or marked `not pushed` when its `authorizes` includes push. Say so, invoke `ultramarine:finish` and then go on with the request.
-- **Open Mission** (`draft`, `approved`, `executing`, `stopped`): tell the user its title and state, offer to resume it, and wait for the choice.
+- **Open Mission** (`draft`, `approved`, `executing`, `stopped`): tell the user its title and state, offer to resume it, and wait.
 
 To resume:
 
-- `draft`: `ultramarine:define` if the criteria are incomplete, otherwise `ultramarine:plan`
+- `draft`: `ultramarine:define` if the criteria are incomplete or `route: full` has no plan, otherwise `ultramarine:plan`
 - `approved` or `executing`: `ultramarine:execute`, even if every criterion has a result
-- `stopped`: `ultramarine:finish` if the Log says that a named person accepted the blocker. Otherwise say why it stopped. The way on is `ultramarine:plan` and a new sign-off or, if a blocker remained after the review, `ultramarine:execute`, which records that a named person accepts it as it is
+- `stopped`: `ultramarine:finish` if the Log says that a named person accepted the blocker. Otherwise say why it stopped. Then `ultramarine:plan` and a new sign-off or, if a blocker remained after the review, `ultramarine:execute`, which records that a named person accepts it as it is
 
 If the newest Mission is `done` or `partial` and no Log says whether defects were found after that delivery, ask it once, in the first message of the new Mission that already asks something, outside that phase's question limit. Once the new Mission has its file, log the answer there, never in the old one:
 

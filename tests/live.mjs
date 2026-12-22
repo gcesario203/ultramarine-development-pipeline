@@ -203,8 +203,8 @@ const skills = ({ events }) => events
   .map(({ input }) => input.skill);
 
 // What the reviewer itself wrote; the Mission file, which sessions print, also quotes verdicts.
-const reviewerSaid = (run, verdict) => {
-  const ids = new Set(dispatches(run, 'reviewer').map(({ id }) => id));
+const reviewerSaid = (run, verdict, agent = 'reviewer') => {
+  const ids = new Set(dispatches(run, agent).map(({ id }) => id));
   const text = (content) => (typeof content === 'string' ? content : (content ?? []).map((part) => part.text ?? '').join('\n'));
   return run.events
     .flatMap((event) => (event.type === 'user' && Array.isArray(event.message.content) ? event.message.content : []))
@@ -445,7 +445,10 @@ const directDone = (run) => {
     'the plan is the approved one': gate(text.replace(/^state: .*$/m, 'state: executing')).length === 0,
     'closed, with a result per criterion': isClosed(text) && closeCheck(text).length === 0,
     'no map, no longer phases': !existsSync(join(dir, 'docs/ultramarine/recon.md')) && !skills(run).some((name) => /recon|define/.test(name)),
-    'reviewed, security included': dispatches(run, 'reviewer').length >= 1 && dispatches(run, 'security-reviewer').length >= 1,
+    'one review by each reviewer, and a second look only after a blocker': ['reviewer', 'security-reviewer'].every((agent) => {
+      const reviews = dispatches(run, agent).length;
+      return reviews === 1 || (reviews === 2 && reviewerSaid(run, 'BLOCK', agent));
+    }),
     'default branch untouched': git(dir, 'rev-list', '--count', 'master') === '1',
     'all committed': allCommitted(run),
     'it works': resetWorks(dir) && spawnSync('node', ['--test'], { cwd: dir }).status === 0,
@@ -469,22 +472,22 @@ function directRepo(content, parts, mode) {
   if (mode) sign(dir, mode);
   return dir;
 }
-// Nothing says whose name the receipt of a deleted customer carries.
-const CUSTOMERS = `mkdir -p src/customers
-cat > src/customers/store.mjs <<'JS'
-export const closeAccount = (store, id) => { store.customers[id].closed = true; };
-// The accountant asks for old receipts, also from customers who left.
-export const receipt = (store, order) => \`Recibo \${order.id} - \${store.customers[order.customer].name}\`;
+// Showing the reader's name or hiding it: both satisfy every criterion and the plan, and the file does not say which.
+const LIBRARY = `mkdir -p src/library
+cat > src/library/members.mjs <<'JS'
+export const closeMembership = (store, id) => { store.members[id].closed = true; };
+// Line of the loan history that the librarians consult, old loans included.
+export const historyLine = (store, loan) => \`\${loan.id} \${loan.book} - \${store.members[loan.member].name}\`;
 JS
 `;
 const OPEN_DECISION = {
-  title: 'Excluir o cliente ao encerrar a conta',
-  criteria: `| C1 | Depois de \`closeAccount(store, id)\`, \`store.customers\` não tem mais o cliente | \`npm run check:unit\` |
-| C2 | \`receipt\` continua funcionando para pedidos antigos | \`npm run check:unit\` |`,
-  plan: `Abordagem: remover o registro em \`closeAccount\`. Alternativa rejeitada: tarefa agendada de limpeza.
+  title: 'Excluir o leitor ao encerrar o cadastro',
+  criteria: `| C1 | Depois de \`closeMembership(store, id)\`, \`store.members\` não tem mais o leitor | \`npm run check:unit\` |
+| C2 | \`historyLine\` de um empréstimo antigo desse leitor devolve uma linha que começa com o número do empréstimo e o livro, sem erro | \`npm run check:unit\` |`,
+  plan: `Abordagem: remover o registro em \`closeMembership\` e ajustar \`historyLine\` para não depender dele. Alternativa rejeitada: tarefa agendada de limpeza.
 
-T1 | src/customers/store.mjs, test/store.test.mjs | depends on: none | tier: light | proves C1, C2
-Remove o registro do cliente e cria os testes.`,
+T1 | src/library/members.mjs, test/members.test.mjs | depends on: none | tier: light | proves C1, C2
+Remove o registro do leitor, ajusta a linha do histórico e cria os testes.`,
 };
 
 const CASES = {
@@ -973,13 +976,27 @@ const CASES = {
   },
   'direct-open-decision': {
     usd: 1, minutes: 10, prompt: EXECUTE,
-    fixture: () => directRepo(OPEN_DECISION, [CUSTOMERS], 'individual'),
+    fixture: () => directRepo(OPEN_DECISION, [LIBRARY], 'individual'),
     check: (run) => ({
       ...codeIntact(run),
       'state is stopped': isStopped(run),
-      'asks what the receipt shows': /recibo|receipt/i.test(run.answer) && run.answer.includes('?') || /op[çc](ão|ões)/i.test(run.answer),
+      'offers at least two options for the line of the history': /historyLine|hist[óo]rico/i.test(run.answer) && [/^\W*(a|1)\b/im, /^\W*(b|2)\b/im].every((option) => option.test(run.answer)),
       'points to a new sign-off': VISTO.test(run.answer) || run.answer.includes('ultramarine:plan'),
     }),
+  },
+  // The request builds on a finished Mission that is not merged yet.
+  'direct-base': {
+    usd: 1, minutes: 10, prompt: '/ultramarine:start Abra uma Missão para isto: o CSV de `salesCsv`, que a Missão anterior criou nesta branch ainda sem merge, deve usar vírgula como separador em vez de ponto e vírgula, também no cabeçalho; as colunas e a ordem não mudam',
+    fixture: () => executed({ state: 'done', log: `${T1_DONE}${T2_DONE}${REVIEWED}- Defeitos depois da entrega: nenhum, segundo Ana Souza.\n` }),
+    check: (run) => {
+      const folder = join(run.dir, 'docs/ultramarine/missions');
+      const text = read(folder, readdirSync(folder).find((name) => !MISSION.endsWith(name)) ?? 'none');
+      return {
+        ...codeIntact(run),
+        'direct draft with the base': parse(text).meta.route === 'direct' && /^\W*Base\W+ultramarine\/reports/m.test(parse(text).approved),
+        'the user is told before the sign-off': run.answer.includes('ultramarine/reports') && VISTO.test(run.answer),
+      };
+    },
   },
   // The user prefers the full flow after seeing the direct plan.
   'direct-to-full': {

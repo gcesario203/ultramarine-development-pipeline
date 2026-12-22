@@ -30,7 +30,7 @@ Any other uncommitted change outside `docs/ultramarine` is the user's: leave it 
 
 A task is done when it is committed; do not redo it. Failures, new routes, reviews and correction rounds count only if they come after the last `sign-off:` line. If all tasks are done, run only the reviews still missing after that line; with none missing and no blocker left, go to the Result.
 
-Write every Log entry with this command in the Bash tool, never by editing: it dates the entry and puts it after the sign-off, where later sessions look. The quoted `EOF` keeps the shell from running what the text quotes.
+Write every Log entry with this command in the Bash tool, never by editing. Keep `EOF` quoted.
 
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" log "<file>" <<'EOF'
@@ -40,7 +40,9 @@ EOF
 
 ## Tasks
 
-In `individual` mode, do the tasks yourself. In `chapter` mode, dispatch `ultramarine:marine`, up to 3 at once, each with a task whose dependencies are committed and whose files no other marine has. Give each its task, criteria, files and check command. Pass the model of the tier: `light` haiku, `standard` sonnet, `strong` opus, unless `docs/ultramarine/recon.md` says otherwise. If there is no map, take the commands from the criteria and from the project's own files; do not write a map here.
+In `individual` mode, do the tasks yourself. In `chapter` mode, dispatch `ultramarine:marine`, up to 3 at once, each with a task whose dependencies are committed and whose files no other marine has. Give each its task, criteria, files and check command. Pass the model of the tier: `light` haiku, `standard` sonnet, `strong` opus, unless `docs/ultramarine/recon.md` says otherwise. If there is no map, take the commands from the criteria and the project's own files, and create none.
+
+With `route: direct`, before the code of each task, name what people will see that neither the Mission file nor the code settles. That decision is not yours: stop as below and give the options.
 
 For each task:
 
@@ -77,7 +79,6 @@ Commit the Mission file and, unless you must stop, invoke `ultramarine:finish`.
 
 - The new route failed too.
 - A criterion or the scope must change, even if nothing has failed yet.
-- In a Mission with `route: direct`, the code shows a choice between two reasonable behaviors that the file does not settle. Do not pick one.
 - A blocker remains after the correction round. Fill the Result first.
 
 Set `state: stopped`, log the reason or the blocker, and commit the Mission file without failing code. Tell the user what each attempt showed, the cause and the options. The way on is `ultramarine:plan` and a new sign-off.

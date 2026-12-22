@@ -4,7 +4,7 @@ const LIMIT = 5;
 const WINDOW = 60_000;
 const DUMMY = hashPassword('nobody');
 
-export function createAuth({ users, now }) {
+export function createAuth({ users, now = Date.now }) {
   const attempts = new Map();
   return {
     login(user, password) {

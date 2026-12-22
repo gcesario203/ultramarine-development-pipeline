@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ARMS, PLUGINS, REPLY, pluginRoot } from '../bench/arms.mjs';
 import { report } from '../bench/report.mjs';
-import { artifacts, asks, missingCommands, parseOptions, planRuns, runOne, sawFolder, score, summarize, takeTree } from '../bench/run.mjs';
+import { artifacts, asks, changedCode, missingCommands, notRun, parseOptions, planRuns, runOne, sawFolder, score, summarize, takeTree, visibleTests } from '../bench/run.mjs';
 import { runPool, runSession } from '../bench/session.mjs';
 import { MUTATIONS } from './fixtures/bench/mutations.mjs';
 
@@ -46,7 +46,7 @@ test('a complete run: last cost of the session, one human message, one question'
 
 test('out of budget: incomplete, with the cost it reported', () => {
   const summary = summarize([human('x'), ended(1.9, undefined, { subtype: 'error_max_budget_usd', is_error: true })], {});
-  assert.deepEqual([summary.status, summary.costUsd, summary.detail], ['incomplete', 1.9, 'error_max_budget_usd']);
+  assert.deepEqual([summary.status, summary.costUsd, summary.detail, summary.reason], ['incomplete', 1.9, 'error_max_budget_usd', 'budget']);
 });
 
 test('timeout: incomplete, with the cost up to the last answer and the tokens seen since', () => {
@@ -58,13 +58,40 @@ test('timeout: incomplete, with the cost up to the last answer and the tokens se
   assert.equal(summary.tokens, 30 + 10 + 1000 + 5 + 26);
 });
 
+test('timeout after an answer in the same message: the cost is partial and the tokens after the answer count', () => {
+  const events = [human('x'), says('m1', [], usage(1, 1)), ended(0.3, 'Aguardo o revisor.'), says('m2', [], usage(5, 6, 7, 8)), says('m2', [], usage(5, 6, 7, 8))];
+  const summary = summarize(events, { timedOut: true });
+  assert.deepEqual([summary.status, summary.reason, summary.costUsd, summary.costIsPartial], ['incomplete', 'time', 0.3, true]);
+  assert.equal(summary.tokens, 30 + 10 + 1000 + 5 + 26);
+});
+
 test('a run without any result has an unknown cost, not a zero one', () => {
   const summary = summarize([human('x'), says('m', [], usage(5, 6))], { timedOut: true });
   assert.deepEqual([summary.status, summary.costUsd, summary.costIsPartial, summary.tokens], ['incomplete', null, true, 11]);
-  assert.equal(summarize([], { error: 'spawn failed' }).detail, 'spawn failed');
+  assert.deepEqual((({ detail, reason, costUsd }) => [detail, reason, costUsd])(summarize([], { error: 'spawn failed' })), ['spawn failed', 'error', null]);
 });
 
-test('review rounds: matching Skill and Agent calls, each once, with their names', () => {
+test('a run that never started costs 0; one that broke has an unknown cost and holds its whole ceiling', () => {
+  const one = { arm: 'A', name: 'small', n: 1 };
+  const [idle, broken] = [notRun(one, 'not started: x', 0, 'sonnet'), notRun(one, 'runner error: x', 6, 'sonnet')];
+  assert.deepEqual([idle.costUsd, idle.costIsPartial, idle.usd, idle.reason], [0, false, 0, 'not started']);
+  assert.deepEqual([broken.costUsd, broken.costIsPartial, broken.usd, broken.reason], [null, true, 6, 'error']);
+});
+
+test('review rounds: calls with no work between them are one round', () => {
+  const agent = (id, type, description) => call(id, 'Agent', { subagent_type: type, description });
+  const rounds = (...events) => summarize([human('x'), ...events, ended(1, 'ok')], {}).reviewRounds;
+  const skill = says('a', [call('1', 'Skill', { skill: 'mattpocock-skills:code-review' })]);
+  const both = says('b', [agent('2', 'general-purpose', 'Standards review'), agent('3', 'general-purpose', 'Spec review')]);
+  const egm = (id) => says(id, [agent(id, 'sbox-fredo:egm-structural', 'x'), agent(`${id}b`, 'sbox-fredo:egm-style', 'y')]);
+  assert.equal(rounds(skill, says('r', [call('9', 'Read', {})]), both), 1);
+  assert.equal(rounds(egm('e1')), 1);
+  assert.equal(rounds(both, says('f', [call('4', 'Edit', {})]), says('g', [agent('5', 'ultramarine:reviewer', 'second look')])), 2);
+  assert.equal(rounds(both, says('f', [agent('4', 'general-purpose', 'Implement Task 2')]), says('g', [agent('5', 'general-purpose', 'Review Task 2')])), 2);
+  assert.equal(rounds(both, ended(0.5, 'ok'), human('y'), says('g', [agent('5', 'general-purpose', 'Spec review')])), 2);
+});
+
+test('review rounds: the names of every matching Skill and Agent call, each once', () => {
   const calls = [
     call('1', 'Skill', { skill: 'mattpocock-skills:code-review' }),
     call('2', 'Agent', { subagent_type: 'general-purpose', description: 'Review Task 1' }),
@@ -75,7 +102,7 @@ test('review rounds: matching Skill and Agent calls, each once, with their names
     call('7', 'Read', { file_path: 'review.md' }),
   ];
   const summary = summarize([human('x'), says('a', calls), says('a', [calls[0]]), ended(1, 'ok')], {});
-  assert.equal(summary.reviewRounds, 5);
+  assert.equal(summary.reviewNames.length, 5);
   assert.ok(summary.reviewNames.includes('general-purpose: Review Task 1'));
   assert.deepEqual(summary.skills, ['mattpocock-skills:code-review', 'sbox-fredo:guard', 'sbox-fredo:challenge']);
 });
@@ -103,6 +130,7 @@ test('real session of 5 messages: cost and tokens are cumulative after --resume,
   assert.equal(summary.tokens, 821987);
   assert.deepEqual([summary.humanMessages, summary.questions, summary.denials.length], [4, 1, 1]);
   assert.deepEqual(summary.reviewNames, ['general-purpose: Standards axis code review', 'general-purpose: Spec axis code review']);
+  assert.equal(summary.reviewRounds, 1);
 });
 
 test('an arm whose plugin did not load is noticed', () => {
@@ -126,7 +154,19 @@ const ASKS = {
   'numbered questions with text after them': '1. Qual formato?\n   - a\n   - b\n2. Quem usa?\n\nRecomendo 1a.\n\nNo aguardo.\n\nFim.',
   'a request without a question mark': 'O plano está em x.md.\n\nPara dar o Visto, responda com o seu nome. O modo recomendado é individual.',
 };
+Object.assign(ASKS, {
+  'sign-off without a question mark': 'O plano está pronto.\n\nDiga o nome de quem aprova.',
+  'sign-off in the middle of a sentence': 'O plano está pronto.\n\nPara seguir, me passe o seu nome e o modo.',
+  'other verbs': 'Plano pronto.\n\nEscreva o nome de quem dá o Visto.',
+  'a need': 'Plano pronto.\n\nPreciso do seu nome para registrar o Visto.',
+  'in English': 'The plan is ready.\n\nTell me the name of who approves it.',
+  'in English, with a reply': 'The plan is ready.\n\nPlease reply with your name to approve it.',
+});
 const DOES_NOT_ASK = {
+  'a review report with questions in its findings': '## Spec\n\n1. `src/payout.mjs:12`: o que acontece se o provedor devolver `null`? Não há teste.\n2. Importante: e se dois processos chamarem ao mesmo tempo?\n\n## Standards\n\n1. Nome vago em src/payout.mjs:30, seria `settle`?',
+  'a review report with a question far above': '1. Duplicação: vale extrair a função?\n2. Nome vago.\n\nTotal: 2 notas.\n\nNenhum bloqueio.',
+  'an offer': 'Pronto. Testes passam.\n\nSe preferir em outro formato, me diga.',
+  'waiting for its own reviewer': 'Correção feita.\n\nEstou aguardando o revisor confirmar.',
   report: 'Pronto. Os testes passam.',
   'an old question far above': 'O que mudou? O separador.\n\nTestes: 3.\n\nNada pendente.',
   'question marks only in code': 'Pronto:\n\n```js\nconst a = b ? c : d;\n```\n\nUse `a?.b`.',
@@ -135,6 +175,10 @@ const DOES_NOT_ASK = {
   empty: '',
 };
 for (const [name, text] of Object.entries(ASKS)) test(`asks: ${name}`, () => assert.equal(asks(text), true));
+test('real final messages', () => {
+  const wrong = JSON.parse(read(ROOT, 'tests/fixtures/bench/finals.json')).filter(({ asks: expected, text }) => asks(text) !== expected);
+  assert.deepEqual(wrong.map(({ asks: expected, text }) => `should be ${expected}: ...${text.slice(-200)}`), []);
+});
 for (const [name, text] of Object.entries(DOES_NOT_ASK)) test(`does not ask: ${name}`, () => assert.equal(asks(text), false));
 
 // --- which tree is scored
@@ -239,6 +283,24 @@ test('artifact words: new documents in every tree, once, without source, tests a
   assert.deepEqual(artifacts(dir, base, copy, candidates), { words: 4, files: { 'docs/plan.md': 3, '.superpowers/sdd/report.md': 1 } });
 });
 
+test('changed code: documents and .gitignore do not count, a deleted or edited source does', (t) => {
+  const dir = temp(t);
+  write(dir, 'base/src/a.mjs', '1');
+  write(dir, 'base/README.md', '1');
+  cpSync(join(dir, 'base'), join(dir, 'copy'), { recursive: true });
+  write(dir, 'copy/README.md', '2');
+  write(dir, 'copy/docs/plan.md', '2');
+  write(dir, 'copy/.gitignore', '.worktrees');
+  write(dir, 'copy/.superpowers/sdd/state.json', '{}');
+  const changed = () => changedCode(join(dir, 'copy'), join(dir, 'base'));
+  assert.deepEqual(changed(), []);
+  write(dir, 'copy/test/b.test.mjs', '1');
+  write(dir, 'copy/src/a.mjs', '1\r\n');
+  assert.deepEqual(changed().sort(), ['src/a.mjs', 'test/b.test.mjs']);
+  rmSync(join(dir, 'copy/src/a.mjs'));
+  assert.ok(changed().includes('src/a.mjs'));
+});
+
 // --- hidden tests
 
 for (const [name, mutations] of Object.entries(MUTATIONS)) {
@@ -257,16 +319,24 @@ for (const [name, mutations] of Object.entries(MUTATIONS)) {
     assert.deepEqual([result.passed, result.loaded], [result.total, true], result.output);
     assert.deepEqual(Object.keys(result.tests), Object.keys(mutations));
   });
-  for (const [hidden, [from, to]] of Object.entries(mutations))
-    test(`${name}: mutation caught by "${hidden}"`, (t) => {
+  test(`${name}: the reference passes the tests the repository came with`, (t) => {
+    const dir = join(temp(t), 'tree');
+    cpSync(join(CASES, name, 'repo'), dir, { recursive: true });
+    writeFileSync(join(dir, 'src', file), reference);
+    rmSync(join(dir, 'test'), { recursive: true }); // what the flow did to them does not matter
+    const { passed, total } = visibleTests(dir, join(CASES, name));
+    assert.ok(total > 0);
+    assert.equal(passed, total);
+  });
+  for (const [hidden, from, to] of Object.entries(mutations).flatMap(([hidden, pairs]) => pairs.map((pair) => [hidden, ...pair])))
+    test(`${name}: "${hidden}" catches ${to.split('\n')[0].slice(0, 60) || 'a removal'}`, (t) => {
       assert.equal(reference.split(from).length, 2, 'the mutation must apply exactly once');
       const result = scored(t, reference.replace(from, () => to));
       assert.equal(result.loaded, true, result.output);
       assert.equal(result.tests[hidden], false);
     });
-  test(`${name}: the untouched repository does not get full marks`, (t) => {
-    const result = scored(t);
-    assert.ok(result.passed < result.total);
+  test(`${name}: what the untouched repository scores`, (t) => {
+    assert.equal(scored(t).passed, { small: 1, 'login-rate-limit': 2, 'payout-timeout': 0 }[name]);
   });
   test(`${name}: a module that does not load scores 0 and says so`, (t) => {
     const result = scored(t, 'export const nothing = ;');
@@ -318,8 +388,11 @@ test('runs are interleaved, D runs only login-rate-limit, and every arm has the 
   assert.deepEqual(runs.filter(({ arm }) => arm === 'D').map(({ name, n }) => `${name} ${n}`), ['login-rate-limit 1', 'login-rate-limit 2']);
   assert.equal(runs.length, 2 * (3 * 3 + 1));
   for (const name of new Set(runs.map((one) => one.name))) assert.equal(new Set(runs.filter((one) => one.name === name).map(({ usd, minutes }) => `${usd} ${minutes}`)).size, 1);
-  assert.ok(planRuns(parseOptions(['--arm', 'A', '--case', 'small', '--max-usd', '2'])).every(({ usd }) => usd <= 2));
-  assert.throws(() => planRuns(parseOptions(['--arm', 'D', '--case', 'small', '--max-usd', '2'])), /nothing to run/);
+  assert.throws(() => planRuns(parseOptions(['--arm', 'A', '--case', 'small', '--max-usd', '0.5'])), /--max-usd.*small/);
+  assert.deepEqual(planRuns(parseOptions(['--arm', 'A,B', '--case', 'small', '--max-usd', '2', '--run-usd', '2'])).map(({ usd }) => usd), [2, 2]);
+  assert.throws(() => planRuns(parseOptions(['--arm', 'A', '--case', 'small', '--max-usd', '2', '--run-usd', '3'])), /--max-usd/);
+  assert.throws(() => parseOptions(['--max-usd', '2', '--run-usd', 'x']), /--run-usd/);
+  assert.throws(() => planRuns(parseOptions(['--arm', 'D', '--case', 'small', '--max-usd', '100'])), /nothing to run/);
 });
 
 test('arms: the steps of the brief, with the request once and the plugins they call', () => {
@@ -348,6 +421,15 @@ test('a session past its time is killed with what it started, and what it wrote 
   const script = "require('child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'inherit' }); console.log('{}'); setInterval(() => {}, 1000)";
   const { timedOut, stdout } = await runSession({ command: process.execPath, args: ['-e', script], prompt: 'x', cwd: tmpdir(), minutes: 0.03 });
   assert.deepEqual([timedOut, stdout.trim()], [true, '{}']);
+});
+
+test('a session does not get model settings of the runner, and keeps what signs it in', async (t) => {
+  const set = { ANTHROPIC_MODEL: 'x', ANTHROPIC_DEFAULT_OPUS_MODEL: 'x', ANTHROPIC_SMALL_FAST_MODEL: 'x', CLAUDE_CODE_SUBAGENT_MODEL: 'x', MAX_THINKING_TOKENS: '1', CLAUDE_CODE_EFFORT_LEVEL: 'low', ANTHROPIC_BASE_URL: 'http://127.0.0.1:9' };
+  const before = { ...process.env };
+  t.after(() => { for (const key of Object.keys(set)) if (key in before) process.env[key] = before[key]; else delete process.env[key]; });
+  Object.assign(process.env, set);
+  const { stdout } = await runSession({ command: process.execPath, args: ['-e', `console.log(${JSON.stringify(Object.keys(set))}.filter((key) => key in process.env).join())`], prompt: '', cwd: tmpdir(), minutes: 1 });
+  assert.equal(stdout.trim(), 'ANTHROPIC_BASE_URL');
 });
 
 test('the pool never reserves more than the limit, and gives back what was not spent', async () => {
@@ -399,7 +481,10 @@ test('run: arm B answers questions, lets the next step answer the plan, and is s
     return 'Pronto.';
   });
   assert.deepEqual(prompts, ['/sbox-fredo:ask', 'reply', 'reply', '/superpowers:writing-plans', '/superpowers:subagent-driven-development', '/mattpocock-skills:code-review', 'Corrija']);
-  assert.deepEqual([result.status, result.score.passed, result.score.total, result.baseline.passed], ['complete', 5, 5, 0]);
+  assert.deepEqual([result.status, result.score.passed, result.score.total, result.baseline.passed], ['complete', 7, 7, 0]);
+  assert.deepEqual([result.visible.passed, result.visible.total, result.changed], [1, 1, ['src/payout.mjs']]);
+  assert.ok(sent.every(({ args }) => args[args.indexOf('--allowedTools') + 1].includes('Bash(bash:*)')));
+  assert.equal(new Set(sent.map(({ args }) => args[args.indexOf('--allowedTools') + 1])).size, 1);
   assert.deepEqual([result.humanMessages, result.artifactWords, result.costUsd, result.usd], [6, 2, 0.7, 0.7]);
   assert.equal(result.plugins.superpowers, '9.9');
   const flag = ({ args }, name) => args[args.indexOf(name) + 1];
@@ -409,8 +494,14 @@ test('run: arm B answers questions, lets the next step answer the plan, and is s
   assert.deepEqual(readdirSync(join(result.dir, '..')), ['shop']);
 });
 
-test('run: a step that keeps asking gets 6 replies, and is marked', async (t) => {
-  const { result, prompts } = await fakeRun(t, { arm: 'C', name: 'small' }, () => 'E agora?');
+test('run: a flow that ends without changing code is incomplete, with what it cost', async (t) => {
+  const { result } = await fakeRun(t, { arm: 'C', name: 'small' }, (prompt, cwd) => { write(cwd, 'docs/plan.md', 'x'); return 'O plano está em docs/plan.md.'; });
+  assert.deepEqual([result.status, result.reason, result.costUsd, result.usd], ['incomplete', 'no change', 0.1, 0.1]);
+});
+
+test('run: a step that keeps asking gets 6 replies, and the run is incomplete', async (t) => {
+  const { result, prompts } = await fakeRun(t, { arm: 'C', name: 'small' }, (prompt, cwd) => { write(cwd, 'src/x.mjs', ''); return 'E agora?'; });
+  assert.deepEqual([result.status, result.reason], ['incomplete', 'stalled']);
   assert.deepEqual(prompts, ['/ultramarine:start', ...Array(6).fill('reply')]);
   assert.equal(result.steps[0].stillAsking, true);
   assert.match(result.plugins.ultramarine, /^\d.* \(\w+(-dirty)?\)$/);
@@ -432,14 +523,20 @@ test('run: an arm without its commands stops at the first message', async (t) =>
 
 test('report: median and individual values, and incomplete runs apart, never as zero', () => {
   const run = (n, costUsd, more = {}) => ({
-    arm: 'A', case: 'small', run: n, model: 'sonnet', plugins: {}, status: 'complete', costUsd, tokens: 1000 * n, seconds: 60 * n, humanMessages: 0, questions: 0, reviewRounds: 0,
+    arm: 'A', case: 'small', run: n, model: 'sonnet', plugins: {}, status: 'complete', costUsd, tokens: 1000 * n, tokenParts: { input: 0, output: 100 * n, cacheRead: 900 * n, cacheWrite: 0 }, visible: { passed: 2, total: 2 }, seconds: 60 * n, humanMessages: 0, questions: 0, reviewRounds: 0,
     artifactWords: 0, denials: [], reviewNames: [], score: { passed: n, total: 3, loaded: true }, steps: [], ...more,
   });
-  const text = report([run(1, 0.1), run(2, 0.3), run(3, 0.2), run(4, null, { status: 'incomplete', detail: 'timeout', costIsPartial: true, score: { passed: 0, total: 3, loaded: false } })]);
+  const text = report([run(1, 0.1), run(2, 0.3), run(3, 0.2), run(4, null, { status: 'incomplete', detail: 'timeout', reason: 'time', costIsPartial: true, score: { passed: 0, total: 3, loaded: false } })]);
   const row = text.split('\n').find((line) => line.startsWith('| small | A |'));
+  assert.match(row, /1 por tempo \(custo desconhecido\)/);
   assert.match(row, /\| 3\/4 \|/);
   assert.match(row, /2\/3 \(1, 2, 3\)/);
   assert.match(row, /0\.20 \(0\.10, 0\.30, 0\.20\)/);
   assert.match(text, /A small 4: timeout.*desconhecido/);
   assert.match(text, /2026-12-22/);
+  assert.doesNotMatch(text, /guia de integrações/);
+  const others = report([run(1, 0.5), run(2, 1.25, { status: 'incomplete', reason: 'stalled', detail: 'x' }), run(3, 2, { status: 'incomplete', reason: 'stalled', detail: 'x' }), run(1, 3, { case: 'payout-timeout', arm: 'B', status: 'incomplete', reason: 'budget', detail: 'y' })]);
+  assert.match(others, /2 por parar perguntando \(US\$ 3\.25\)/);
+  assert.match(others, /\| payout-timeout \| B \| 0\/1 \| 1 por orçamento \(US\$ 3\.00\)/);
+  assert.match(others, /payout-timeout.*guia de integrações/);
 });

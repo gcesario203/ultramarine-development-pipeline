@@ -4,6 +4,8 @@ import { cpSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 // Left by the session or shell that started the runner. The folder variables would show this checkout to the sessions under test.
+// Model settings would change the model or the thinking of every arm, or only of the agents of some.
+const MODEL_ENV = /^(ANTHROPIC_(.*_)?MODEL(_.*)?|CLAUDE_CODE_SUBAGENT_MODEL|CLAUDE_CODE_EFFORT_LEVEL|MAX_THINKING_TOKENS)$/;
 const PARENT_ENV = /^(CLAUDECODE|CLAUDE_PID|CLAUDE_EFFORT|AI_AGENT|PWD|OLDPWD|INIT_CWD|CLAUDE_CODE_(CHILD|SESSION|MESSAGING|STARTER|ENTRYPOINT|EXECPATH).*)$/;
 
 // The npm shim is a script, which spawn cannot start on Windows without a shell.
@@ -21,7 +23,7 @@ export function sessionArgs({ plugins, usd, tools, deny = [], model, agent, resu
 // Sends the prompt on standard input; on timeout, kills the session with everything it started.
 export function runSession({ args, prompt, cwd, minutes, command = CLAUDE }) {
   // An update in the middle of a run removes the executable for a moment.
-  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !PARENT_ENV.test(key))), DISABLE_AUTOUPDATER: '1' };
+  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !PARENT_ENV.test(key) && !MODEL_ENV.test(key))), DISABLE_AUTOUPDATER: '1' };
   return new Promise((resolve) => {
     const child = spawn(command, args, { cwd, env, detached: process.platform !== 'win32' });
     let stdout = '';

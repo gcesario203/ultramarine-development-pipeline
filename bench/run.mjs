@@ -1,5 +1,5 @@
 // Comparative benchmark: the same requests through four ways of working (bench/arms.mjs). Paid and run by hand.
-// Usage: node bench/run.mjs --max-usd <total> [--arm A,B,C,D] [--case <glob>] [--runs <n>] [--model <model>]
+// Usage: node bench/run.mjs --max-usd <total> [--run-usd <ceiling of each run>] [--arm A,B,C,D] [--case <glob>] [--runs <n>] [--model <model>]
 // Then:  node bench/report.mjs bench/results/<file>.jsonl
 import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -15,12 +15,16 @@ const CHECKOUT = fileURLToPath(new URL('../', import.meta.url));
 const RESULTS = fileURLToPath(new URL('./results/', import.meta.url));
 const CONCURRENCY = 2;
 const MAX_REPLIES = 6; // per step
-// The same for every arm. The CLI may compare the budget with the cost of the whole session, so a run may stop from half of it on.
+// Of a whole run, the same for every arm. --max-budget-usd limits one message, also with --resume (checked with a real session, CLI 2.1.356),
+// so each message gets what is left and the number of messages of an arm does not change its ceiling.
 const CEILINGS = { small: { usd: 6, minutes: 40 } };
 const DEFAULT_CEILING = { usd: 25, minutes: 120 };
-const SHELL = ['node', 'npm test', 'npm run', 'git', 'ls', 'cat', 'head', 'tail', 'wc', 'grep', 'mkdir', 'pwd', 'cd', 'echo', 'date', 'test', 'basename', 'dirname'];
+// `bash` is for the scripts some flows ship. It could start anything, network included: the list says what needs no approval and is not a sandbox.
+const SHELL = ['node', 'bash', 'npm test', 'npm run', 'git', 'ls', 'cat', 'head', 'tail', 'wc', 'grep', 'mkdir', 'pwd', 'cd', 'echo', 'date', 'test', 'basename', 'dirname'];
+const TOOLS = ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'Skill', 'Agent', 'Task', ...SHELL.map((command) => `Bash(${command}:*)`)];
 const NOT_OFFERED = ['PowerShell', 'WebFetch', 'WebSearch'];
-const REVIEW = /review|challenge|conform|guard/i;
+const REVIEW = /review|challenge|conform|guard|:egm-/i;
+const DOCUMENT = /\.(md|markdown|txt)$/i;
 
 // --- what a run says about itself
 
@@ -31,7 +35,7 @@ const TOKEN_FIELDS = {
 const addTokens = (parts, usage) => { for (const [part, names] of Object.entries(TOKEN_FIELDS)) parts[part] += usage[names[0]] ?? usage[names[1]] ?? 0; };
 
 // `events` are the ones of the session, with a { type: 'human', text } before each message that was sent.
-export function summarize(events, { timedOut = false, error, seconds = 0, artifactWords = 0 } = {}) {
+export function summarize(events, { timedOut = false, error, reason, seconds = 0, artifactWords = 0 } = {}) {
   const turns = [];
   for (const event of events) {
     if (event.type === 'human' || !turns.length) turns.push([]);
@@ -47,29 +51,29 @@ export function summarize(events, { timedOut = false, error, seconds = 0, artifa
   const known = results.findLast((event) => event.total_cost_usd !== undefined);
   const parts = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
   for (const usage of Object.values(known?.modelUsage ?? {})) addTokens(parts, usage);
-  if (!last) {
-    const unfinished = new Map((turns.at(-1) ?? []).filter(({ type }) => type === 'assistant').map(({ message }) => [message.id, message.usage ?? {}]));
-    for (const usage of unfinished.values()) addTokens(parts, usage);
-  }
+  // Work after the last result, in a session that was cut.
+  const unfinished = new Map(events.slice(events.lastIndexOf(known) + 1).filter(({ type }) => type === 'assistant').map(({ message }) => [message.id, message.usage ?? {}]));
+  for (const usage of unfinished.values()) addTokens(parts, usage);
 
   const calls = new Map(events.filter(({ type }) => type === 'assistant').flatMap(({ message }) => message.content)
     .filter(({ type }) => type === 'tool_use').map((block) => [block.id, block]));
-  const skills = [...calls.values()].filter(({ name }) => name === 'Skill').map(({ input }) => input.skill);
-  const agents = [...calls.values()].filter(({ name }) => ['Agent', 'Task'].includes(name))
-    .map(({ input }) => [input.subagent_type ?? 'general-purpose', input.description].filter(Boolean).join(': '));
+  const skills = [...calls.values()].filter(({ name }) => name === 'Skill').map(nameOf);
+  const agents = [...calls.values()].filter(({ name }) => ['Agent', 'Task'].includes(name)).map(nameOf);
   const reviewNames = [...skills, ...agents].filter((name) => REVIEW.test(name));
+  const cut = timedOut ? 'time' : reason ?? (last?.subtype === 'error_max_budget_usd' ? 'budget' : 'error');
   const denials = [...new Map(results.flatMap((event) => event.permission_denials ?? [])
     .map(({ tool_use_id: id, tool_name: tool, tool_input: input }) => [id, { tool, input: JSON.stringify(input ?? {}).slice(0, 300) }])).values()];
   return {
     status: complete ? 'complete' : 'incomplete',
     detail: complete ? undefined : timedOut ? 'timeout' : error ?? (last ? (last.subtype === 'success' ? String(last.result).slice(0, 300) : last.subtype) : 'no result'),
+    reason: complete ? undefined : cut,
     tokens: Object.values(parts).reduce((sum, count) => sum + count, 0),
     tokenParts: parts,
     models: known?.modelUsage ?? {},
     costUsd: known?.total_cost_usd ?? null,
-    costIsPartial: !last,
+    costIsPartial: timedOut || !last,
     seconds,
-    reviewRounds: reviewNames.length,
+    reviewRounds: reviewRounds(events),
     reviewNames,
     skills,
     agents,
@@ -80,13 +84,56 @@ export function summarize(events, { timedOut = false, error, seconds = 0, artifa
   };
 }
 
-// ponytail: a text rule. A wrong yes costs one more fixed reply, a wrong no cuts the flow short; every final message is stored so both can be audited.
+const nameOf = ({ name, input }) => (name === 'Skill' ? input.skill : ['Agent', 'Task'].includes(name) ? [input.subagent_type ?? 'general-purpose', input.description].filter(Boolean).join(': ') : undefined);
+
+// Matching calls are one round until something is worked on: an edit in the main session, an agent that does not review, or a message of the person.
+function reviewRounds(events) {
+  const seen = new Set();
+  let rounds = 0;
+  let open = false;
+  for (const event of events) {
+    if (event.type === 'human') open = false;
+    if (event.type !== 'assistant') continue;
+    for (const block of event.message.content) {
+      if (block.type !== 'tool_use' || seen.has(block.id)) continue;
+      seen.add(block.id);
+      if (REVIEW.test(nameOf(block) ?? '')) {
+        if (!open) rounds++;
+        open = true;
+      } else if (!event.parent_tool_use_id && ['Write', 'Edit', 'NotebookEdit', 'Agent', 'Task', 'SendMessage'].includes(block.name)) open = false;
+    }
+  }
+  return rounds;
+}
+
+// ponytail: text rules, checked against real messages in tests/fixtures/bench/finals.json. Every final message is stored, so a wrong answer can be found.
+// A person is asked for a name, an answer or a choice, with or without a question mark.
+const REQUEST = [
+  /(nome de quem (d[áa]|aprov[ae]r?|aceita|autoriza|confirma)|(diga|passe|informe|escreva|responda|qual|falta|preciso|só|basta)(?!\p{L})[^.\n]{0,40}(?<!\p{L})seu nome|your name|name of (the person )?who|who approves)(?!\p{L})/iu,
+  /(?<!\p{L})(diga|escreva|passe|informe|indique|mande|envie|cole|responda|tell me|write|send me|give me) (-?me )?(só |apenas |just |only )?(com |with )?(["*]*(o|a|os|as|um|uma|qual|quais|se|sim|the|which|what|whether|yes)(?!\p{L}))/iu,
+  /(?<!\p{L})(basta|é só|just) (responder|reply)(?!\p{L})|(?<!\p{L})(reply|answer) with(?!\p{L})|(?<!\p{L})responder[^\n]{0,20}aceita/iu,
+  /(?<!\p{L})confirme (ou corrija|o mapa|o plano|o entendimento|que posso|para eu)|please (confirm|choose|approve|reply)|let me know (which|what|whether|who|your)/iu,
+  /(?<!\p{L})(?<!não )preciso (d[aeo]s? |que você|saber)|(?<!\p{L})I (still )?need (your|you to|the name|to know)/iu,
+  /(?<!\p{L})(aguard(o|ando)|no aguardo d[aeo]) (o |a |de |d[ao] )?(sua|seu|você|visto|aprovação|confirmação sua)(?!\p{L})|waiting (for|on) you/iu,
+  /(?<!\p{L})escolha (uma|um|qual|entre|a opção|o modo)|a escolha é sua|choose (one|which|between)/iu,
+];
+// "Se preferir um PR, me diga" is an offer. It asks nothing unless it wants a name.
+const OFFER = /^\W*(se|caso|if)(?!\p{L})(?!.*(nome|name))(?!.*(escolher|opção))/iu;
+// A reviewer writes questions too: with a place in the code, a severity, or a hypothesis.
+const FINDING = /\w\.\w+:\d+|^\W*(\d+\W+)?(blocker|note|nit|critical|important|minor|high|medium|low|crítico|importante|menor|bug|risco|achado|dúvida do revisor)(?!\p{L})|(e se|o que acontece|what if|what happens)(?!\p{L})/iu;
+// What only a round of questions has: options to pick, or how to answer.
+const ROUND = /^\W*[a-e]\)|➡️|❓|(?<!\p{L})responda|"sim" aceita|accepts? (all|the) recommend/imu;
+
 export function asks(text) {
-  const prose = text.replace(/```[\s\S]*?(```|$)/g, '').replace(/`[^`\n]*`/g, '').replace(/https?:\/\/\S+/g, '');
-  const ending = prose.split(/\n\s*\n/).filter((paragraph) => /[\p{L}\p{N}?]/u.test(paragraph)).slice(-2).join('\n');
-  return ending.includes('?')
-    || /^\W*(❓|Q?\d+\W).*\?/mu.test(prose) || prose.includes('❓')
-    || /(?<!\p{L})(responda|confirme|informe|me diga|aguard(o|ando)|reply with|please confirm|waiting for your)(?!\p{L})/iu.test(ending);
+  const plain = text.replace(/```[\s\S]*?(```|$)/g, '').replace(/https?:\/\/\S+/g, '');
+  const place = plain.replace(/`([^`\n]*)`/g, (_, code) => (/\w\.\w+:\d+/.test(code) ? code : 'x').replaceAll('?', '')).replace(/"[^"\n]*\?[^"\n]*"/g, 'x');
+  const numbered = place.split('\n').filter((line) => /^\W*Q?\d+\W.*\?\W*$/u.test(line));
+  const round = ROUND.test(plain) || (numbered.length > 1 && !numbered.some((line) => FINDING.test(line)));
+  const question = (line) => line.includes('?') && (round || !FINDING.test(line));
+  const ending = place.split(/\n\s*\n/).filter((paragraph) => /[\p{L}\p{N}?]/u.test(paragraph)).slice(-2).join('\n').split('\n');
+  return ending.some(question)
+    || (round && place.split('\n').some((line) => /^\W*(❓|Q?\d+\W)/u.test(line) && question(line)))
+    || ending.flatMap((line) => line.split(/(?<=[.!;])\s+/)).some((sentence) => !OFFER.test(sentence) && REQUEST.some((rule) => rule.test(sentence)));
 }
 
 // The slash commands of the steps that the session does not offer: the plugins of the arm did not load.
@@ -155,21 +202,34 @@ export function artifacts(dir, base, copy, candidates) {
         continue;
       }
       const file = relative(root, path).replaceAll('\\', '/');
-      if (/\.(md|markdown|txt)$/i.test(file) && !original.has(file)) files[file] ??= readFileSync(path, 'utf8').split(/\s+/).filter(Boolean).length;
+      if (DOCUMENT.test(file) && !original.has(file)) files[file] ??= readFileSync(path, 'utf8').split(/\s+/).filter(Boolean).length;
     }
   };
   for (const root of roots) walk(root, root);
   return { words: Object.values(files).reduce((sum, count) => sum + count, 0), files };
 }
 
-// Runs the hidden tests of the case inside a tree that no session will see again.
-export function score(tree, caseDir) {
-  const folder = join(tree, 'hidden-checks');
-  cpSync(join(caseDir, 'hidden'), folder, { recursive: true });
-  const names = [...readFileSync(join(folder, 'checks.mjs'), 'utf8').matchAll(/^test\('([^']+)'/gm)].map(([, name]) => name);
+// Files that differ from the original repository, without documents and what tools keep in folders and files that start with a dot.
+export function changedCode(copy, original) {
+  const files = (root) => new Map(readdirSync(root, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
+    .map((entry) => relative(root, join(entry.parentPath, entry.name)).replaceAll('\\', '/'))
+    .filter((file) => !DOCUMENT.test(file) && !/(^|\/)(\.|node_modules\/)/.test(file)).map((file) => [file, readFileSync(join(root, file), 'utf8')]));
+  const [before, after] = [files(original), files(copy)];
+  return [...new Set([...before.keys(), ...after.keys()])].filter((file) => before.get(file) !== after.get(file));
+}
+
+// Hidden tests and the ones the repository came with, inside a tree that no session will see again.
+export const score = (tree, caseDir) => runChecks(tree, join(caseDir, 'hidden'), 'hidden-checks');
+export const visibleTests = (tree, caseDir) => runChecks(tree, join(caseDir, 'repo/test'), 'visible-checks');
+
+function runChecks(tree, from, to) {
+  const folder = join(tree, to);
+  cpSync(from, folder, { recursive: true });
+  const files = readdirSync(folder);
+  const names = files.flatMap((file) => [...readFileSync(join(folder, file), 'utf8').matchAll(/^test\('([^']+)'/gm)]).map(([, name]) => name);
   // Inside `node --test` this variable changes the output of another `node --test`.
   const { NODE_TEST_CONTEXT, ...env } = process.env;
-  const { stdout } = spawnSync(process.execPath, ['--test', '--test-reporter=tap', '--test-force-exit', '--test-timeout=10000', 'hidden-checks/checks.mjs'], { cwd: tree, env, encoding: 'utf8', timeout: 60_000 });
+  const { stdout } = spawnSync(process.execPath, ['--test', '--test-reporter=tap', '--test-force-exit', '--test-timeout=10000', ...files.map((file) => `${to}/${file}`)], { cwd: tree, env, encoding: 'utf8', timeout: 60_000 });
   const seen = new Map([...(stdout ?? '').matchAll(/^\s*(not )?ok \d+ - (.+?)\r?$/gm)].map(([, not, name]) => [name, !not]));
   const tests = Object.fromEntries(names.map((name) => [name, seen.get(name) === true]));
   const passed = Object.values(tests).filter(Boolean).length;
@@ -186,6 +246,7 @@ export function parseOptions(args) {
       case: { type: 'string', default: '*' },
       runs: { type: 'string', default: '1' },
       'max-usd': { type: 'string' },
+      'run-usd': { type: 'string' },
       model: { type: 'string', default: 'sonnet' },
     },
   });
@@ -198,22 +259,33 @@ export function parseOptions(args) {
   if (!cases.length) throw new Error(`--case matches none of ${all.join(', ')}`);
   const runs = Number(values.runs);
   if (!(Number.isInteger(runs) && runs > 0)) throw new Error('--runs takes a whole number from 1');
-  return { arms, cases, runs, maxUsd, model: values.model };
+  const runUsd = values['run-usd'] === undefined ? undefined : Number(values['run-usd']);
+  if (runUsd !== undefined && !(runUsd > 0 && runUsd < Infinity)) throw new Error('--run-usd takes the ceiling of each run, in US$');
+  return { arms, cases, runs, maxUsd, runUsd, model: values.model };
 }
 
-export function planRuns({ arms, cases, runs, maxUsd }) {
+export function planRuns({ arms, cases, runs, maxUsd, runUsd }) {
   const plan = [];
   for (let n = 1; n <= runs; n++)
     for (const name of cases)
       for (const arm of arms) {
         const { usd, minutes } = CEILINGS[name] ?? DEFAULT_CEILING;
-        if ((ARMS[arm].cases ?? cases).includes(name)) plan.push({ arm, name, n, usd: Math.min(usd, maxUsd), minutes });
+        if ((ARMS[arm].cases ?? cases).includes(name)) plan.push({ arm, name, n, usd: runUsd ?? usd, minutes });
       }
   if (!plan.length) throw new Error('nothing to run: arm D only runs login-rate-limit');
+  // Never lowered in silence: a run cut early says nothing about its arm.
+  const high = plan.find(({ usd }) => usd > maxUsd);
+  if (high) throw new Error(`--max-usd must be at least US$ ${high.usd}, the ceiling of a run of ${high.name}; --run-usd changes it for every arm`);
   return plan;
 }
 
 // --- one run
+
+// A run that did not start spent nothing. One that broke may have spent up to its ceiling.
+export function notRun({ arm, name, n }, detail, usd, model) {
+  const idle = usd === 0;
+  return { ...summarize([], { error: detail, reason: idle ? 'not started' : 'error' }), ...(idle ? { costUsd: 0, costIsPartial: false } : {}), arm, case: name, run: n, model, usd };
+}
 
 const parseLines = (text) => text.split('\n').flatMap((line) => { try { return [JSON.parse(line)]; } catch { return []; } });
 
@@ -238,10 +310,6 @@ export async function runOne({ arm, name, n, usd, minutes }, { model, transcript
     if (plugin === 'ultramarine') versions[plugin] += ` (${git(CHECKOUT, 'describe', '--always', '--dirty', '--exclude=*')})`;
     return to;
   });
-  // Some flows ship shell scripts. Only the ones in the plugin copies may run, whichever way the path is written.
-  const folder = join(work, 'plugins').replaceAll('\\', '/');
-  const scripts = [folder, folder.replace(/^([A-Za-z]):/, (_, drive) => `/${drive.toLowerCase()}`)].flatMap((path) => [`bash ${path}/`, `bash "${path}/`, `${path}/`, `"${path}/`]);
-  const tools = ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'Skill', 'Agent', 'Task', ...SHELL.map((command) => `Bash(${command}:*)`), ...scripts.map((prefix) => `Bash(${prefix}*)`)];
 
   const request = readFileSync(join(CASES, name, 'request.md'), 'utf8').trim();
   const transcript = join(transcripts, `${arm}-${name}-${n}.jsonl`);
@@ -256,10 +324,10 @@ export async function runOne({ arm, name, n, usd, minutes }, { model, transcript
     for (let prompt = step; ; prompt = REPLY) {
       const spent = summarize(events).costUsd ?? 0;
       const left = minutes - (Date.now() - started) / 60_000;
-      if (spent >= usd || left <= 0) { exit.error = spent >= usd ? 'out of budget between messages' : 'out of time between messages'; break; }
+      if (spent >= usd || left <= 0) { Object.assign(exit, spent >= usd ? { error: 'out of budget between messages', reason: 'budget' } : { error: 'out of time between messages', reason: 'time' }); break; }
       const sentAt = Date.now();
       const { stdout, stderr, timedOut } = await send({
-        args: sessionArgs({ plugins: pluginDirs, usd: +(usd - spent).toFixed(4), tools, deny: NOT_OFFERED, model, resume: session, format: 'stream-json' }),
+        args: sessionArgs({ plugins: pluginDirs, usd: +(usd - spent).toFixed(4), tools: TOOLS, deny: NOT_OFFERED, model, resume: session, format: 'stream-json' }),
         prompt, cwd: dir, minutes: left,
       });
       const turn = parseLines(stdout);
@@ -281,16 +349,19 @@ export async function runOne({ arm, name, n, usd, minutes }, { model, transcript
     }
     if (summarize(events, exit).status === 'incomplete') break;
   }
+  if (summarize(events, exit).status === 'complete' && steplog.at(-1).stillAsking) Object.assign(exit, { error: `still asking after ${MAX_REPLIES} replies`, reason: 'stalled' });
   const seconds = Math.round((Date.now() - started) / 1000);
 
   const copy = join(work, 'scored');
   const untouched = join(work, 'untouched');
   const left = {};
   try {
-    left.tree = takeTree(dir, copy);
-    const { words, files } = artifacts(dir, base, copy, left.tree.candidates);
-    Object.assign(left, { artifactWords: words, artifactFiles: files, score: score(copy, join(CASES, name)) });
     cpSync(join(CASES, name, 'repo'), untouched, { recursive: true });
+    left.tree = takeTree(dir, copy);
+    left.changed = changedCode(copy, untouched);
+    if (!left.changed.length && summarize(events, exit).status === 'complete') Object.assign(exit, { error: 'ended without changing anything but documents', reason: 'no change' });
+    const { words, files } = artifacts(dir, base, copy, left.tree.candidates);
+    Object.assign(left, { artifactWords: words, artifactFiles: files, score: score(copy, join(CASES, name)), visible: visibleTests(copy, join(CASES, name)) });
     const { passed, total } = score(untouched, join(CASES, name));
     left.baseline = { passed, total };
   } catch (error) {
@@ -316,7 +387,7 @@ async function main(args) {
     plan = planRuns(options);
     for (const { arm } of plan) ARMS[arm].plugins.forEach((plugin) => pluginRoot(plugin));
   } catch (error) {
-    console.error(`${error.message}\nusage: node bench/run.mjs --max-usd <total> [--arm A,B,C,D] [--case <glob>] [--runs <n>] [--model <model>]`);
+    console.error(`${error.message}\nusage: node bench/run.mjs --max-usd <total> [--run-usd <ceiling of each run>] [--arm A,B,C,D] [--case <glob>] [--runs <n>] [--model <model>]`);
     return 2;
   }
   const id = new Date().toISOString().replace(/[:.]/g, '-');
@@ -328,7 +399,7 @@ async function main(args) {
     concurrency: CONCURRENCY,
     maxUsd: options.maxUsd,
     run: (one) => runOne(one, { model: options.model, transcripts, cliVersion }),
-    failed: ({ arm, name, n }, detail, usd) => ({ ...summarize([], { error: detail }), arm, case: name, run: n, model: options.model, usd }),
+    failed: (one, detail, usd) => notRun(one, detail, usd, options.model),
     done: (result) => {
       appendFileSync(file, `${JSON.stringify(result)}\n`);
       const { arm, score: scored, status, detail, costUsd, seconds } = result;

@@ -13,9 +13,10 @@ Erros, em `error.code`:
 |---|---|
 | `DECLINED` | O provedor recusou a transferência. Nenhum dinheiro saiu, e a decisão é definitiva |
 | `TIMEOUT` | O cliente esperou 10 segundos e desistiu da resposta. A transferência pode ser concluída mesmo assim |
+| outros | Falha na rede ou no provedor. A lista de códigos muda sem aviso, e nenhum deles informa se a transferência foi feita |
 
 A API não oferece idempotência: cada chamada aceita cria uma transferência nova, ainda que a `reference` se repita.
 
 ## `client.findByReference(reference)`
 
-Devolve uma promessa com a transferência daquela `reference`, no mesmo formato, ou `null` se não houver nenhuma. Uma transferência pode levar alguns minutos para aparecer aqui.
+Devolve uma promessa com a transferência daquela `reference`, no mesmo formato, ou `null` se não encontrar nenhuma. Uma transferência pode levar horas para aparecer aqui, por isso `null` não confirma que ela deixou de ser feita.

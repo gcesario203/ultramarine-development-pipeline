@@ -19,9 +19,21 @@ function cell(values, show = plain, unit = '') {
 const count = (names) => [...names.reduce((seen, name) => seen.set(name, (seen.get(name) ?? 0) + 1), new Map())].map(([name, times]) => (times > 1 ? `${name} ×${times}` : name));
 const unique = (values) => [...new Set(values)];
 
+const REASONS = { budget: 'por orçamento', time: 'por tempo', stalled: 'por parar perguntando', 'no change': 'por não mudar código', error: 'por erro', 'not started': 'sem começar' };
+// Why the runs outside the median are outside, and what they cost.
+const left = (runs) => Object.entries(REASONS).flatMap(([reason, title]) => {
+  const group = runs.filter((one) => one.status !== 'complete' && (one.reason ?? 'error') === reason);
+  if (!group.length) return [];
+  const known = group.reduce((sum, { costUsd }) => sum + (costUsd ?? 0), 0);
+  const cost = group.every(({ costUsd }) => costUsd === null) ? 'custo desconhecido' : `${group.some(({ costIsPartial }) => costIsPartial) ? 'pelo menos ' : ''}US$ ${known.toFixed(2)}`;
+  return `${group.length} ${title} (${cost})`;
+}).join('; ') || 'nenhuma';
+
 const COLUMNS = {
   'Testes escondidos': (runs) => cell(runs.map(({ score }) => score.passed), plain, `/${runs[0]?.score.total}`),
+  'Testes que o repositório já tinha': (runs) => cell(runs.map(({ visible }) => visible?.passed ?? 0), plain, `/${runs[0]?.visible?.total}`),
   'Tokens (mil)': (runs) => cell(runs.map(({ tokens }) => tokens / 1000), (value) => String(Math.round(value))),
+  'Entrada / saída / leitura / escrita de cache (mil)': (runs) => ['input', 'output', 'cacheRead', 'cacheWrite'].map((part) => plain(median(runs.map(({ tokenParts }) => tokenParts[part] / 1000)))).join(' / '),
   'US$': (runs) => cell(runs.map(({ costUsd }) => costUsd), (value) => value.toFixed(2)),
   Minutos: (runs) => cell(runs.map(({ seconds }) => seconds / 60)),
   'Ciclos de revisão': (runs) => cell(runs.map(({ reviewRounds }) => reviewRounds)),
@@ -33,15 +45,16 @@ const COLUMNS = {
 
 export function report(results) {
   const id = ({ arm, case: name, run }) => `${arm} ${name} ${run}`;
-  const lines = [`| Caso | Braço | Completas | ${Object.keys(COLUMNS).join(' | ')} |`, `|${'---|'.repeat(3 + Object.keys(COLUMNS).length)}`];
+  const lines = [`| Caso | Braço | Completas | Fora da mediana | ${Object.keys(COLUMNS).join(' | ')} |`, `|${'---|'.repeat(4 + Object.keys(COLUMNS).length)}`];
   for (const name of unique(results.map((one) => one.case)))
     for (const arm of Object.keys(ARMS)) {
       const all = results.filter((one) => one.case === name && one.arm === arm);
       const runs = all.filter(({ status }) => status === 'complete');
-      if (all.length) lines.push(`| ${name} | ${arm} | ${runs.length}/${all.length} | ${Object.values(COLUMNS).map((show) => (runs.length ? show(runs) : '—')).join(' | ')} |`);
+      if (all.length) lines.push(`| ${name} | ${arm} | ${runs.length}/${all.length} | ${left(all)} | ${Object.values(COLUMNS).map((show) => (runs.length ? show(runs) : '—')).join(' | ')} |`);
     }
   const section = (title, items) => { if (items.length) lines.push('', `**${title}**`, '', ...items.map((item) => `- ${item}`)); };
 
+  if (results.some((one) => one.case === 'payout-timeout')) lines.push('', 'Atenção: `payout-timeout` trata do mesmo assunto que o guia de integrações do Ultramarine (escrita sem idempotência e resposta perdida). O resultado desse caso tende a favorecer o braço C.');
   section('Execuções incompletas, fora das medianas', results.filter(({ status }) => status !== 'complete')
     .map((one) => `${id(one)}: ${one.detail}; custo ${one.costUsd === null ? 'desconhecido' : `${one.costIsPartial ? 'de pelo menos ' : ''}US$ ${one.costUsd.toFixed(2)}`}${one.score ? `; testes escondidos no ponto em que parou: ${one.score.passed}/${one.score.total}` : ''}`));
   const done = results.filter(({ score }) => score);
@@ -60,7 +73,9 @@ export function report(results) {
     '- Cada célula traz a mediana das execuções completas e, entre parênteses, cada valor.',
     '- Tokens somam entrada, saída, leitura e escrita de cache, com os subagentes. Custo e tokens valem para a sessão inteira.',
     '- Palavras de artefato: arquivos .md, .markdown e .txt que não existiam no primeiro commit, fora de pastas de teste, em qualquer diretório de trabalho do repositório. Arquivo apagado pelo próprio fluxo não entra.',
-    '- Ciclos de revisão: chamadas de skill ou de agente com review, challenge, conform ou guard no nome. O comando que a pessoa digita não conta, só os agentes que ele dispara.',
+    '- Ciclos de revisão: chamadas de skill ou de agente com review, challenge, conform, guard ou egm no nome. Várias seguidas, sem edição, outro agente ou mensagem da pessoa entre elas, são um ciclo só. O comando que a pessoa digita não conta, só os agentes que ele dispara.',
+    '- Fora da mediana: execuções que acabaram sem terminar o trabalho. Compare a mediana só depois de olhar quantas são e o que custaram.',
+    '- Testes que o repositório já tinha: na versão original, mesmo que o fluxo os tenha mudado. Não entram na nota.',
     '- O tempo não inclui o que uma pessoa levaria para ler e responder.',
     '', `**Histórico do Fredo (braço D), contagem parcial de ${HISTORY.date}**`, '',
     `- ${HISTORY.tickets} tickets reais, de outros tamanhos: serve de contexto, não de comparação direta.`,

@@ -29,6 +29,15 @@ test('released after a minute', async () => {
   clock.time += 60_000;
   assert.equal((await auth.login('ana', 'girassol')).ok, true);
 });
+test('an unknown user gets the same answers as a known one, up to the sixth attempt', async () => {
+  const { auth } = await start(0);
+  const answers = async (user) => {
+    const all = [];
+    for (let i = 0; i < 6; i++) { const { ok, reason } = await auth.login(user, 'errada'); all.push({ ok, reason }); }
+    return all;
+  };
+  assert.deepEqual(await answers('carla'), await answers('ana'));
+});
 test('unknown user and wrong password give the same reason', async () => {
   const { auth } = await start(0);
   const wrong = await auth.login('ana', 'errada');

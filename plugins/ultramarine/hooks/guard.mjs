@@ -76,7 +76,7 @@ function segments(command) {
             end = found.end;
             continue;
           }
-          if (char === '"' && '\\`'.includes(source[end]) && '"\\`'.includes(source[end + 1])) end++;
+          if (char === '"' && '\\`'.includes(source[end]) && '"\\`$'.includes(source[end + 1])) end++;
           value += source[end];
         }
         // An unclosed quote is taken literally, so that it cannot hide the rest of the command.

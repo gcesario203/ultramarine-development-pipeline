@@ -51,6 +51,10 @@ const ASK = {
   'rd /s/q src': 'files', 'cmd /c rd /s/q src': 'files',
   'git restore --staged --worktree .': 'files', 'git restore --staged -W .': 'files',
   'pnpm publish': 'deploy', 'yarn publish': 'deploy', 'yarn npm publish': 'deploy',
+  // Review round 2: an escaped $( is not a substitution.
+  'grep "\\$(" f; rm -rf "src"': 'files', 'grep -n "\\$(" Makefile && git push --force origin "main"': 'force-push',
+  'Write-Host "`$(" ; Remove-Item -Recurse "src"': 'files', '"\\\\$(rm -rf src)"': 'files',
+  'echo "\\\\$(rm -rf src)"': 'files', 'echo \\$( ; rm -rf src': 'files',
 };
 const ALLOW = [
   'git commit -m "drop rm -rf and DELETE FROM usage"', 'git push -u origin feat/x', 'gh pr create --fill',
@@ -72,6 +76,8 @@ const ALLOW = [
   'Remove-Item -Recurse -Force node_modules -ErrorAction SilentlyContinue',
   'Remove-Item -Recurse -Force node_modules -EA SilentlyContinue',
   'git restore --staged .',
+  // Review round 2.
+  'echo "\\$(git merge x)"', 'echo "`$(git merge x)"',
 ];
 
 test('asks for dangerous commands', () => {

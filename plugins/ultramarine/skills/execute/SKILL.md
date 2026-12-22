@@ -9,27 +9,26 @@ Carry out the approved plan and answer each criterion with evidence. The sign-of
 
 ## Sign-off and branch
 
-Find the Mission file in `docs/ultramarine/missions/`; if more than one fits, ask. First, also when resuming, run:
+Find the Mission; the first command prints the open ones as state, branch, path and title. If more than one fits, ask. If it has a branch, switch to it, because the file there is the current one; if uncommitted changes block the switch, stop and say which. Then run the gate, also when resuming:
 
 ```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" list
 node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" gate "<file>"
 ```
 
-Then look for a branch that has this Mission file and its slug (the file name without the date) in the name. If there is one, switch to it and run the gate again: the file there is the current one. If uncommitted changes block the switch, stop and say which.
-
 Continue only if the gate exits with 0; after an edit to the plan the frontmatter still shows the old approval. If the gate fails or cannot run, change no code, say which sign-off is missing or stale, and point to `ultramarine:plan`; if the state is `stopped`, give the choices under "When to stop". Never repair the approval yourself.
 
-If the Mission has no branch yet, in this order and before any code:
+If the Mission has no branch yet (`working tree`), in this order and before any code:
 
 1. Look for uncommitted changes in the files of the tasks. They are the user's: stop and say which.
-2. Create the branch, with the slug in the name and the prefix this project uses. If you cannot, stop and say so.
+2. Create the branch, with the slug (the file name without the date) in the name and the prefix this project uses. If you cannot, stop and say so.
 3. Set `state: executing` and commit the Mission file alone, so that a later session finds the branch.
 
 If it already has one, uncommitted changes in the files of an unfinished task are interrupted work: check them and build on them. If the state is `approved`, the plan was signed again: empty the old Result table and set `state: executing`.
 
 Any other uncommitted change outside `docs/ultramarine` is the user's: leave it alone, and if it is in the way, stop and say which.
 
-Do not redo the tasks that the Log and `git log` show as done. Failures, new routes, reviews and correction rounds count only if they come after the last `sign-off:` line. If all tasks are done, run only the reviews still missing after that line; with none missing and no blocker left, go to the Result.
+A task is done when it is committed; do not redo it. Failures, new routes, reviews and correction rounds count only if they come after the last `sign-off:` line. If all tasks are done, run only the reviews still missing after that line; with none missing and no blocker left, go to the Result.
 
 In the Mission file, edit only `state`, `models` and what is below the marker.
 

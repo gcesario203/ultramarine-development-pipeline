@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -119,3 +119,107 @@ test('CLI: exit codes, one error per line, approve writes the file', () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// A real repository on `master` with one commit; `list` runs in it as a child process.
+const DIR = 'docs/ultramarine/missions';
+function withRepo(check) {
+  const dir = mkdtempSync(join(tmpdir(), 'ultramarine-list-'));
+  const git = (...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: 'pipe' });
+  const save = (name, state, title = name) => {
+    mkdirSync(join(dir, DIR), { recursive: true });
+    writeFileSync(join(dir, DIR, name), TEMPLATE.replace('state: draft', `state: ${state}`).replace('<title>', title));
+  };
+  const commit = () => { git('add', '-A'); git('commit', '-qm', 'x'); };
+  const list = (cwd = dir) => {
+    const { status, stdout, stderr } = spawnSync(process.execPath, [SCRIPT, 'list'], { cwd, encoding: 'utf8' });
+    assert.deepEqual([status, stderr], [0, ''], stdout);
+    return stdout.split('\n').filter(Boolean).map((line) => line.split('\t'));
+  };
+  try {
+    git('init', '-q', '-b', 'master', '.');
+    for (const [key, value] of [['user.name', 't'], ['user.email', 't@example.com'], ['core.autocrlf', 'false']]) git('config', key, value);
+    git('commit', '-q', '--allow-empty', '-m', 'base');
+    check({ dir, git, save, commit, list });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+const A = '2026-12-20-reports.md';
+
+test('list: no repository, no Missions and a repository without commits print nothing', () => {
+  withRepo(({ list }) => assert.deepEqual(list(), []));
+  const dir = mkdtempSync(join(tmpdir(), 'ultramarine-list-'));
+  try {
+    const run = () => spawnSync(process.execPath, [SCRIPT, 'list'], { cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_CEILING_DIRECTORIES: tmpdir() } });
+    assert.deepEqual([run().status, run().stdout, run().stderr], [0, '', '']);
+    execFileSync('git', ['init', '-q', '.'], { cwd: dir });
+    assert.deepEqual([run().status, run().stdout, run().stderr], [0, '', '']);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+test('list: every open state in the working tree, closed ones left out', () => withRepo(({ save, list }) => {
+  for (const state of ['draft', 'approved', 'executing', 'stopped', 'done', 'partial']) save(`2026-12-20-${state}.md`, state, `Missão ${state}`);
+  assert.deepEqual(list(), ['approved', 'draft', 'executing', 'stopped'].map((state) => [state, 'working tree', `${DIR}/2026-12-20-${state}.md`, `Missão ${state}`]));
+}));
+test('list: a Mission that exists only on its branch, whose name has a slash', () => withRepo(({ git, save, commit, list }) => {
+  git('checkout', '-q', '-b', 'feat/ana/reports');
+  save(A, 'executing', 'Relatórios');
+  commit();
+  git('checkout', '-q', 'master');
+  assert.deepEqual(list(), [['executing', 'feat/ana/reports', `${DIR}/${A}`, 'Relatórios']]);
+}));
+test('list: the copy on the Mission branch wins over a stale one, open or closed', () => withRepo(({ git, save, commit, list }) => {
+  save(A, 'approved');
+  commit();
+  git('checkout', '-q', '-b', 'feat/reports');
+  save(A, 'stopped');
+  commit();
+  git('checkout', '-q', 'master');
+  assert.deepEqual(list().map(([state, where]) => [state, where]), [['stopped', 'feat/reports']]);
+  git('checkout', '-q', 'feat/reports');
+  save(A, 'done');
+  commit();
+  git('checkout', '-q', 'master');
+  assert.deepEqual(list(), []);
+}));
+test('list: with the Mission branch checked out, uncommitted edits count', () => withRepo(({ git, save, commit, list }) => {
+  git('checkout', '-q', '-b', 'feat/reports');
+  save(A, 'executing');
+  commit();
+  save(A, 'stopped');
+  assert.deepEqual(list().map(([state, where]) => [state, where]), [['stopped', 'feat/reports']]);
+}));
+test('list: another branch that holds a copy is not the Mission branch', () => withRepo(({ git, save, commit, list }) => {
+  save(A, 'executing');
+  commit();
+  git('branch', 'feat/login');
+  save(A, 'done');
+  commit();
+  assert.deepEqual(list(), []);
+  // Outside the working tree, the copy changed last is the current one.
+  git('checkout', '-q', '--orphan', 'site');
+  git('rm', '-rfq', '--cached', '.');
+  rmSync(join(git('rev-parse', '--show-toplevel').trim(), 'docs'), { recursive: true });
+  assert.deepEqual(list(), []);
+}));
+test('list: the branch named exactly after the slug wins over a longer name', () => withRepo(({ git, save, commit, list }) => {
+  git('checkout', '-q', '-b', 'feat/reports');
+  save(A, 'executing');
+  commit();
+  git('checkout', '-q', '-b', 'feat/reports-pdf');
+  save(A, 'approved');
+  commit();
+  assert.deepEqual(list().map(([state, where]) => [state, where]), [['executing', 'feat/reports']]);
+}));
+test('list: from a subfolder, with accents in the path and CRLF', () => withRepo(({ dir, git, commit, save, list }) => {
+  const name = '2026-12-20-relatório.md';
+  save(name, 'draft', 'Relatório');
+  const file = join(dir, DIR, name);
+  writeFileSync(file, readFileSync(file, 'utf8').replace(/\n/g, '\r\n'));
+  git('checkout', '-q', '-b', 'feat/relatório');
+  commit();
+  git('checkout', '-q', 'master');
+  mkdirSync(join(dir, 'src'));
+  assert.deepEqual(list(join(dir, 'src')), [['draft', 'feat/relatório', `${DIR}/${name}`, 'Relatório']]);
+}));

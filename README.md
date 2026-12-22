@@ -1,0 +1,76 @@
+# Ultramarine
+
+Plugin do Claude Code que conduz uma mudança de software do pedido à entrega. A ideia é simples: nenhuma ação sem reflexão, nenhuma reflexão sem ação. O processo tem o tamanho do pedido, uma pessoa aprova o plano e cada critério termina com evidência.
+
+Os termos estão em [CONTEXT.md](CONTEXT.md).
+
+## Instalação
+
+Requer Claude Code, Git e Node 24. No Claude Code, a partir de uma cópia deste repositório:
+
+```bash
+claude plugin marketplace add D:/caminho/para/ultramarine
+claude plugin install ultramarine@ultramarine --scope local
+```
+
+`--scope local` habilita o plugin só para você e só no projeto da pasta atual; rode o segundo comando dentro dele. Sem essa opção, vale para todos os seus projetos. Abra uma sessão nova depois de instalar.
+
+Para experimentar sem instalar: `claude --plugin-dir D:/caminho/para/ultramarine/plugins/ultramarine`.
+
+## Uso
+
+Há uma única entrada:
+
+```
+/ultramarine:start <o que você precisa>
+```
+
+Ela escolhe o nível e diz o motivo. Se discordar, corrija.
+
+| Nível | Quando | Exemplo |
+|---|---|---|
+| Patrulha | Pergunta ou ajuste pequeno e reversível. Não cria arquivo | "Corrija o erro de digitação na mensagem de boas-vindas" |
+| Missão | Uma entrega que pede decisões antes do código | "Exporte as vendas do mês em CSV" |
+| Campanha | Pedido amplo, dividido em Missões | "Faça um CRM" |
+
+O que toca dinheiro, autenticação, dados pessoais ou migração é no mínimo Missão.
+
+Uma Missão passa por Reconhecimento, Definições, Planejamento, Execução e Finalização. Você responde a poucas perguntas, dá o Visto no plano, com seu nome, e recebe o resultado. Para retomar uma Missão aberta, chame `/ultramarine:start` de novo.
+
+## O que sempre depende de uma pessoa
+
+- **Visto do plano**, com nome. Ele autoriza commits em branch própria e, se você quiser, push e PR.
+- **Merge, deploy, publicação, migração em banco compartilhado, exclusão de dados e mudança de escopo**. Cada um é perguntado na hora; o Visto não os cobre.
+- **Bloqueio que restou depois da revisão**: aceitar como está ou replanejar.
+- **Criação de uma skill** a partir de uma Lição repetida.
+
+## Onde ficam os arquivos
+
+Tudo fica no projeto em que você trabalha, para entrar no Git:
+
+| Caminho | Conteúdo |
+|---|---|
+| `docs/ultramarine/recon.md` | Mapa do projeto |
+| `docs/ultramarine/missions/` | Um arquivo por Missão: critérios, plano, Visto, resultado e registro |
+| `docs/ultramarine/campaigns/` | Lista de Missões de cada Campanha |
+| `docs/ultramarine/lessons.md` | Lições, até 30 |
+| `.claude/skills/` | Skills criadas a partir de Lições, com Visto |
+
+O arquivo atual de uma Missão em andamento é o da branch dela.
+
+## Limites
+
+- **O hook é uma rede de proteção, não uma barreira.** Ele pede autorização antes de merge, push forçado, deploy, alteração de banco e exclusão em massa, mas só reconhece comandos conhecidos. Scripts, aliases e variáveis passam. Um `git push` sem argumentos, feito na `main`, também passa. Mantenha a proteção de branch e as permissões restritas.
+- **O hook vale para toda sessão nos projetos em que o plugin está habilitado**, mesmo sem usar `/ultramarine:start`.
+- **Não edite à mão os arquivos de uma tarefa inacabada enquanto a Missão está em execução.** Essas edições são tratadas como trabalho da Missão e entram nos commits dela.
+
+## Desenvolvimento
+
+```bash
+node --test                                          # regras, hook e formato das skills; grátis
+claude plugin validate plugins/ultramarine
+claude plugin eval plugins/ultramarine --scaffold --trust-plugin --ablation none --allow-tools Write Edit --runs 1 --max-cost-usd 5
+node tests/live.mjs 'finish-*' --max-usd 3           # sessões reais em repositórios temporários
+```
+
+Os dois últimos são pagos. Os casos que rodam comandos ficam em `tests/live.mjs`, porque `claude plugin eval` não libera Bash no Windows nativo.

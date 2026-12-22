@@ -30,13 +30,21 @@ Ask at most one question, and only if the answer changes what you do. Create no 
 
 ## 3. Before a new Mission or Campaign
 
-Read the frontmatter of `docs/ultramarine/missions/*.md`. If a Mission is in `draft`, `approved`, `executing` or `stopped`, tell the user its title and state, offer to resume it, and wait for the choice. Two half-finished Missions are worse than one.
+List the open Missions, including those that exist only on their own branches:
 
-To resume, continue from what the file shows:
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" list
+```
+
+Each line has the state, the branch or `working tree`, the path and the title. If it cannot run, read the frontmatter of `docs/ultramarine/missions/*.md`; open means `draft`, `approved`, `executing` or `stopped`. If there is one, tell the user its title and state, offer to resume it, and wait for the choice. Two half-finished Missions are worse than one.
+
+To resume, continue from what the file on that branch shows:
 
 - `draft`: `ultramarine:define` if the criteria are incomplete, otherwise `ultramarine:plan`
 - `approved` or `executing`: `ultramarine:execute`, even if every criterion has a result. It redoes nothing that is done, and hands over to `ultramarine:finish`
 - `stopped`: say why, from the Log. The way on is `ultramarine:plan` and a new sign-off. If the reason is a blocker that remained after the review, `ultramarine:execute` can instead record that a named person accepts it as it is
+
+If the newest file in that folder is `done` or `partial` and its Log does not say whether defects were found after the delivery, ask that once. Put it in the first message of the new Mission that already asks something, in whatever phase, outside its limit of questions; it is not a reason to stop. Record the answer in the Log of that older Mission.
 
 ## 4. Mission
 

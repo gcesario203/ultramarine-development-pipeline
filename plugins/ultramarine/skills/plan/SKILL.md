@@ -7,7 +7,7 @@ description: Planning phase of Ultramarine. Use when a Mission has its criteria 
 
 Choose how to solve it, and let a person decide whether it goes ahead. No code changes in this phase.
 
-Find the Mission file in `docs/ultramarine/missions/`; if more than one fits and the conversation does not say which, ask.
+Find the Mission: `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" list` prints the open ones as state, branch, path and title. If it cannot run, look in `docs/ultramarine/missions/`. If more than one fits and the conversation does not say which, ask. If it is on another branch, switch to it before editing, because the copy there is the current one; if uncommitted changes block the switch, stop and say which.
 
 - **`draft` without a plan**: follow this skill from the start.
 - **`draft` with the plan already written**: the session ended before the sign-off. Go straight to it.

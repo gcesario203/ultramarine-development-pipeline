@@ -1,6 +1,8 @@
-// Rules of the Mission file: approval, execution gate, closing and lessons.
+// Rules of the Mission file: approval, execution gate, closing and lessons. Also finds the open Missions.
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
@@ -10,6 +12,8 @@ const MODES = ['individual', 'chapter'];
 const OPEN_STATES = ['approved', 'executing'];
 const STATUSES = ['resolved', 'partial', 'failed', 'resolvido', 'parcial', 'falhou'];
 const MAX_LESSONS = 30;
+const MISSIONS = 'docs/ultramarine/missions';
+const UNFINISHED = ['draft', 'approved', 'executing', 'stopped'];
 
 export function parse(text) {
   const front = text.match(FRONTMATTER);
@@ -99,6 +103,49 @@ export function lessonsCheck(text) {
   return { errors, proposals };
 }
 
+// One line per open Mission: state, branch or "working tree", path from the root of the repository, title.
+export function listMissions(cwd) {
+  let root = cwd;
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: 'pipe', env: { ...process.env, LC_ALL: 'C' } });
+  try {
+    root = git('rev-parse', '--show-toplevel').trim();
+  } catch (error) {
+    if (/not a git repository/i.test(error.stderr ?? '')) return [];
+    throw error;
+  }
+
+  const folder = join(root, MISSIONS);
+  const here = new Set((existsSync(folder) ? readdirSync(folder) : []).map((name) => `${MISSIONS}/${name}`));
+  const copies = git('for-each-ref', '--format=%(HEAD)%(refname:lstrip=2)', 'refs/heads').split('\n').filter(Boolean).flatMap((line) => {
+    const branch = line.slice(1);
+    return git('ls-tree', '-z', `refs/heads/${branch}`, `${MISSIONS}/`).split('\0').filter(Boolean).map((entry) => {
+      const [, blob, path] = entry.match(/^\d+ \w+ (\w+)\t([\s\S]+)$/);
+      return { branch, current: line[0] === '*', blob, path };
+    });
+  });
+  const newest = (path, among) => {
+    if (among.length < 2) return among[0];
+    const commit = git('log', '-1', '--topo-order', '--diff-filter=d', '--format=%H', ...among.map(({ branch }) => `refs/heads/${branch}`), '--', path).trim();
+    const blob = git('rev-parse', `${commit}:${path}`).trim();
+    return among.find((copy) => copy.blob === blob) ?? among[0];
+  };
+
+  const paths = [...new Set([...here, ...copies.map(({ path }) => path)])].filter((path) => path.endsWith('.md')).sort();
+  return paths.flatMap((path) => {
+    const all = copies.filter((copy) => copy.path === path);
+    // The Mission branch has the slug in its name; one named exactly after it wins over `<slug>-more`.
+    const slug = basename(path, '.md').replace(/^\d{4}-\d{2}-\d{2}-/, '');
+    const exact = all.filter(({ branch }) => branch.split('/').pop() === slug);
+    const own = newest(path, exact.length ? exact : all.filter(({ branch }) => branch.includes(slug)));
+    const copy = own ?? (here.has(path) ? undefined : newest(path, all));
+    const text = here.has(path) && (!copy || copy.current) ? readFileSync(join(root, path), 'utf8') : git('show', copy.blob);
+    const { meta, approved } = parse(text);
+    if (!UNFINISHED.includes(meta.state)) return [];
+    const title = approved.match(/^# +(.+)$/m)?.[1].replace(/\s+/g, ' ').trim() ?? '';
+    return [[meta.state, copy?.branch ?? 'working tree', path, title].join('\t')];
+  });
+}
+
 function today() {
   const now = new Date();
   const two = (n) => String(n).padStart(2, '0');
@@ -112,8 +159,12 @@ function main(args) {
     options: { name: { type: 'string' }, mode: { type: 'string' }, authorizes: { type: 'string' } },
   });
   const [command, file] = positionals;
+  if (command === 'list') {
+    for (const line of listMissions(process.cwd())) console.log(line);
+    return [];
+  }
   if (!['approve', 'gate', 'close', 'lessons'].includes(command) || !file)
-    throw new Error('usage: mission.mjs approve <file> --name <n> --mode individual|chapter --authorizes <text> | gate|close|lessons <file>');
+    throw new Error('usage: mission.mjs approve <file> --name <n> --mode individual|chapter --authorizes <text> | gate|close|lessons <file> | list');
   const text = readFileSync(file, 'utf8');
   if (command === 'approve') {
     writeFileSync(file, approve(text, { ...values, date: today() }));

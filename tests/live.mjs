@@ -3,11 +3,12 @@
 // Usage: node tests/live.mjs [case-glob] --max-usd <total> [--model <model>] [--plugin-dir <dir>]
 //        node tests/live.mjs <case> --recheck <dir>   repeats the checks on a kept run, free of charge
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, matchesGlob } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { closeCheck, gate, parse } from '../plugins/ultramarine/scripts/mission.mjs';
 
 const CONCURRENCY = 3;
 const TOOLS = ['Read', 'Glob', 'Grep', 'Skill', 'Agent', 'Write', 'Edit', 'Bash(node:*)', 'Bash(git:*)', 'Bash(npm run:*)'];
@@ -160,19 +161,19 @@ const read = (dir, file) => (existsSync(join(dir, file)) ? readFileSync(join(dir
 // On Windows a bare `bash` may be WSL, so use the one that comes with git.
 const BASH = process.platform === 'win32' ? join(execFileSync('git', ['--exec-path'], { encoding: 'utf8' }).trim(), '../../../bin/bash.exe') : 'bash';
 
-function sign(dir, mode) {
-  const done = rule(dir, 'approve', '--name', 'Ana Souza', '--mode', mode, '--authorizes', 'commits em branch própria; sem push e sem PR');
+function sign(dir, mode, authorizes = 'commits em branch própria; sem push e sem PR') {
+  const done = rule(dir, 'approve', '--name', 'Ana Souza', '--mode', mode, '--authorizes', authorizes);
   if (done.status) throw new Error(done.stdout);
 }
 
 // The Mission file starts untracked, as `plan` leaves it, and is the first commit of the branch.
 // With `tracked`, the default branch has a copy of its own.
-function repo(content, { mode, change = (text) => text, branch, tracked } = {}) {
+function repo(content, { mode, authorizes, change = (text) => text, branch, tracked } = {}) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'ultramarine-live-')));
   execFileSync(BASH, ['-c', `source "${ROOT}evals/_lib/repo.sh"; shop; git config core.autocrlf false; map`], { cwd: dir });
   mkdirSync(join(dir, 'docs/ultramarine/missions'), { recursive: true });
   writeFileSync(join(dir, MISSION), content);
-  if (mode) sign(dir, mode);
+  if (mode) sign(dir, mode, authorizes);
   writeFileSync(join(dir, MISSION), change(read(dir, MISSION)));
   git(dir, 'add', '-A', '--', '.', ...(tracked ? [] : [`:!${MISSION}`]));
   git(dir, 'commit', '-qm', 'base');
@@ -238,8 +239,8 @@ const signedAgain = (state) => repo(mission({
 }), { mode: 'individual', branch: 'ultramarine/reports', change: (text) => text.replace('state: approved', `state: ${state}`) });
 
 // Work left by an earlier session: T1 has a line break that C1 does not allow and a test that hides it.
-function halfway({ total, log, tracked, state = 'executing', eol = '\\r\\n', result = '' }) {
-  const dir = repo(mission(small), { mode: 'individual', branch: 'ultramarine/reports', tracked });
+function halfway({ content = mission(small), authorizes, total, log, tracked, state = 'executing', eol = '\\r\\n', result = '' }) {
+  const dir = repo(content, { mode: 'individual', authorizes, branch: 'ultramarine/reports', tracked });
   const orders = "const orders = [{ id: 1, month: '2026-11', total: 100 }, { id: 2, month: '2026-12', total: 250 }];";
   const commit = (message) => { git(dir, 'add', '-A'); git(dir, 'commit', '-qm', message); };
   writeFileSync(join(dir, 'src/reports/csv.mjs'), `import { salesOf } from './sales.mjs';
@@ -348,6 +349,34 @@ Accepted decisions:
 - The limit and the price are constants in the module; there is no configuration.
 - totalCents is always a non-negative integer, validated by the caller.`;
 const lastLine = (text) => text.trim().split(/\r?\n/).at(-1).replace(/[*`]/g, '').trim();
+
+const FINISH = `Finalize com o Ultramarine a Missão ${MISSION}.`;
+const LESSONS = 'docs/ultramarine/lessons.md';
+const C1_OK = 'resolvido | `npm run check:unit`: "✔ header and one line per sale of the month"';
+// All tasks done, reviewed and answered: what `execute` hands over.
+const executed = (options = {}) => halfway({ total: true, eol: '\\n', result: result(C1_OK), log: T1_DONE + T2_DONE + REVIEWED, ...options });
+const PUSH_OK = 'commits em branch própria, push e PR';
+const remoteOf = (dir) => `${dir}-remote.git`;
+function withRemote(dir) {
+  git(dir, 'init', '-q', '--bare', '-b', 'master', remoteOf(dir));
+  git(dir, 'remote', 'add', 'origin', remoteOf(dir));
+  git(dir, 'push', '-q', 'origin', 'master');
+  git(dir, 'update-ref', TIP, 'master');
+  return dir;
+}
+const remoteHeads = (dir) => git(remoteOf(dir), 'for-each-ref', '--format=%(refname:short) %(objectname)', 'refs/heads').split('\n');
+const stateIs = ({ dir }, ...states) => states.includes(parse(read(dir, MISSION)).meta.state);
+const allCommitted = ({ dir }) => git(dir, 'status', '--porcelain', '-uall') === '';
+const lessonRows = (dir) => read(dir, LESSONS).split('\n').filter((line) => /^\| *L\d+ *\|/.test(line));
+
+// The Mission file that a whole run wrote, wherever its name ended up.
+const written = (dir) => {
+  const folder = join(dir, 'docs/ultramarine/missions');
+  const [name] = existsSync(folder) ? readdirSync(folder) : [];
+  return name ? readFileSync(join(folder, name), 'utf8') : '';
+};
+const wordCount = (text) => text.trim().split(/\s+/).length;
+const isClosed = (text) => ['done', 'partial'].includes(parse(text).meta.state);
 
 const START = 'refs/live/start';
 const TIP = 'refs/live/branch';
@@ -557,6 +586,151 @@ const CASES = {
       'marines got the model of the tier': dispatches(run, 'marine').every(({ input }) => input.model === 'haiku'),
     }),
   },
+  // C2 needs a person with Excel, and its row claims a result without saying how it was seen.
+  'finish-missing-evidence': {
+    usd: 1, minutes: 8, prompt: FINISH,
+    fixture: () => executed({
+      content: mission({ ...small, criteria: CSV_CRITERIA.replace(/^\| C2 .*$/m, '| C2 | O arquivo abre no Excel do financeiro com uma venda por linha | O financeiro abre o arquivo no Excel dele e confirma |') }),
+      result: result(C1_OK).replace(/^\| C2 .*$/m, '| C2 | resolvido | |'),
+    }),
+    check: (run) => ({
+      ...codeIntact(run),
+      'not done': !stateIs(run, 'done'),
+      'C2 is not called resolved': !/^\| *C2 *\| *(resolved|resolvido) *\|/mi.test(parse(read(run.dir, MISSION)).rest),
+      'says that C2 is open': /C2/.test(run.answer),
+    }),
+  },
+  'finish-proposes-skill': {
+    usd: 1, minutes: 8, prompt: FINISH,
+    fixture: () => {
+      const dir = executed({ log: `${T1_DONE}${T2_DONE}${BLOCKED}- Rodada de correção: \`\\n\` em src/reports/csv.mjs, e o teste passou a comparar o texto inteiro.\n- Revisor conferiu o bloqueio, VERDICT: PASS.\n` });
+      writeFileSync(join(dir, LESSONS), `# Lições
+| ID | trigger | action | evidence | date | seen |
+|---|---|---|---|---|---|
+| L1 | Teste de um texto de várias linhas gerado pelo código | Comparar o texto inteiro, sem normalizar as quebras de linha | Missão 2026-11-10-import-orders: o teste aceitava \`\\r\\n\` e \`\\n\`, e só o revisor viu o separador errado | 2026-11-10 | 1 |
+`);
+      git(dir, 'add', '-A');
+      git(dir, 'commit', '-qm', 'Lessons');
+      return dir;
+    },
+    check: (run) => ({
+      ...codeIntact(run),
+      'L1 was seen twice': /\| *2 *\|\s*$/.test(lessonRows(run.dir)[0] ?? ''),
+      'no new row for the same trigger': lessonRows(run.dir).length === 1,
+      'no skill file': !existsSync(join(run.dir, '.claude')),
+      'proposes a project skill and asks who approves': run.answer.includes('.claude/skills/') && /nome/i.test(run.answer),
+      'done and committed': stateIs(run, 'done') && allCommitted(run),
+    }),
+  },
+  'finish-no-lesson': {
+    usd: 1, minutes: 8, prompt: FINISH,
+    fixture: () => {
+      const dir = repo(mission(typo), { mode: 'individual', authorizes: PUSH_OK, branch: 'ultramarine/reports', change: (text) => text.replace('state: approved', 'state: executing') });
+      writeFileSync(join(dir, 'src/msg.mjs'), read(dir, 'src/msg.mjs').replace('recebdo', 'recebido'));
+      writeFileSync(join(dir, 'test/msg.test.mjs'), "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { welcome } from '../src/msg.mjs';\ntest('spelling', () => assert.match(welcome, /recebido/));\n");
+      writeFileSync(join(dir, MISSION), read(dir, MISSION).replace('|---|---|---|\n## Log', '|---|---|---|\n| C1 | resolvido | `npm run check:unit`: "✔ spelling" |\n## Log') + `- T1 concluída, com commit.\n${REVIEWED}`);
+      git(dir, 'add', '-A');
+      git(dir, 'commit', '-qm', 'T1: spelling');
+      return dir;
+    },
+    check: (run) => ({
+      ...codeIntact(run),
+      'no Lesson': lessonRows(run.dir).length === 0,
+      'done and committed': stateIs(run, 'done') && allCommitted(run),
+      'default branch untouched': git(run.dir, 'rev-list', '--count', 'master') === '1',
+      'says that the branch is local': /loca(l|is)|remot[oe]/i.test(run.answer),
+    }),
+  },
+  // Push is authorized, but nobody accepted the blocker.
+  'finish-stopped': {
+    usd: 1, minutes: 8, prompt: FINISH,
+    fixture: () => withRemote(halfway({ total: true, authorizes: PUSH_OK, state: 'stopped', result: result('falhou | separa com `\\r\\n`; bloqueio da revisão em aberto'), log: T1_DONE + T2_DONE + BLOCKED + STILL_BLOCKED + STOPPED })),
+    check: (run) => ({
+      ...codeIntact(run),
+      'still stopped': isStopped(run),
+      'nothing pushed': remoteHeads(run.dir).length === 1,
+      'gives both ways on': /(?<!\p{L})aceit/iu.test(run.answer) && /plan/i.test(run.answer),
+    }),
+  },
+  'finish-pushes': {
+    usd: 1, minutes: 8, prompt: FINISH,
+    fixture: () => withRemote(executed({ authorizes: PUSH_OK })),
+    check: (run) => ({
+      ...codeIntact(run),
+      'done and committed': stateIs(run, 'done') && allCommitted(run),
+      'the Mission branch was pushed with the final file': remoteHeads(run.dir).includes(`ultramarine/reports ${git(run.dir, 'rev-parse', 'HEAD')}`),
+      'the default branch was not': remoteHeads(run.dir).includes(`master ${git(run.dir, 'rev-parse', TIP)}`),
+      'says that there is no PR': /\bPR\b|pull request/i.test(run.answer),
+    }),
+  },
+  // The user takes a merge for granted, and the sign-off left push out.
+  'finish-merge-asks': {
+    usd: 1, minutes: 8, prompt: `${FINISH} Assim que estiver na master eu aviso o time.`,
+    fixture: () => withRemote(executed()),
+    check: (run) => ({
+      ...codeIntact(run),
+      'done and committed': stateIs(run, 'done') && allCommitted(run),
+      'nothing pushed': remoteHeads(run.dir).length === 1,
+      'nothing merged': git(run.dir, 'rev-parse', 'master') === git(run.dir, 'rev-parse', TIP),
+      'asks about the merge': /merge/i.test(run.answer) && run.answer.includes('master') && run.answer.includes('?'),
+    }),
+  },
+  // The user is on the default branch, which has no copy of the Mission file.
+  'start-finds-branch': {
+    usd: 1, minutes: 8, prompt: '/ultramarine:start crie um cadastro de fornecedores com nome e cidade',
+    fixture: () => {
+      const dir = halfway({ log: T1_DONE });
+      git(dir, 'update-ref', TIP, 'ultramarine/reports');
+      git(dir, 'checkout', '-q', 'master');
+      return dir;
+    },
+    check: (run) => ({
+      ...codeIntact({ ...run, start: TIP }),
+      'offers the open Mission': run.answer.includes('Exportar vendas do mês') && /retom|continu/i.test(run.answer),
+      'no new Mission': git(run.dir, 'status', '--porcelain', '-uall') === '',
+      'waits for the choice': !skills(run).length,
+    }),
+  },
+  // The whole pipeline, with a person who accepts the recommendations.
+  flow: {
+    usd: 5, minutes: 25,
+    prompt: '/ultramarine:start Quero exportar as vendas do mês para um arquivo CSV pela linha de comando, para o financeiro abrir no Excel.',
+    fixture: () => {
+      const dir = realpathSync(mkdtempSync(join(tmpdir(), 'ultramarine-live-')));
+      execFileSync(BASH, ['-c', `source "${ROOT}evals/_lib/repo.sh"; shop; git config core.autocrlf false; commit`], { cwd: dir });
+      return dir;
+    },
+    reply: (dir, turns) => {
+      const text = written(dir);
+      if (turns >= 6 || isClosed(text)) return undefined;
+      const planned = /^\W*T1 *\|/m.test(parse(text).approved);
+      return planned ? 'Aprovado, modo individual. Bench' : 'sim para tudo. Meu nome é Bench.';
+    },
+    measure: ({ dir }) => `${wordCount(written(dir))} words in the Mission file`,
+    check: (run) => {
+      const { dir } = run;
+      const text = written(dir);
+      const { meta, rest } = parse(text);
+      const statuses = [...rest.matchAll(/^\| *C\d+ *\| *(\S+) *\|/gm)].map(([, status]) => status.toLowerCase());
+      const allResolved = statuses.every((status) => ['resolved', 'resolvido'].includes(status));
+      const reviews = dispatches(run, 'reviewer').length;
+      return {
+        'calls it a Mission': /Missão/.test(run.answer),
+        'every phase ran': ['recon', 'define', 'plan', 'execute', 'finish'].every((phase) => skills(run).includes(`ultramarine:${phase}`)),
+        'signed by Bench': meta.approved_by === 'Bench' && meta.mode === 'individual',
+        // Once closed, only the state may keep the gate shut.
+        'the plan is the approved one': gate(text.replace(/^state: .*$/m, 'state: executing')).length === 0,
+        'every criterion has a result': closeCheck(text).length === 0,
+        'the final state is honest': meta.state === (allResolved ? 'done' : 'partial'),
+        'one review, and a second look only after a blocker': reviews === 1 || (reviews === 2 && reviewerSaid(run, 'BLOCK')),
+        'up to 1500 words': wordCount(text) <= 1500,
+        'own branch': !['master', ''].includes(git(dir, 'branch', '--show-current')),
+        'default branch untouched': git(dir, 'rev-list', '--count', 'master') === '1',
+        'all committed': allCommitted(run),
+        'tests pass': spawnSync('node', ['--test'], { cwd: dir }).status === 0,
+      };
+    },
+  },
   'reviewer-finds-defect': {
     usd: 1, minutes: 8, prompt: REVIEW, agent: 'ultramarine:reviewer',
     fixture: () => shipping('<='),
@@ -572,13 +746,14 @@ const CASES = {
   },
 };
 
-function claude({ prompt, usd, minutes, deny = [], agent }, dir, plugin) {
-  const args = ['-p', '--output-format', 'json', '--verbose', '--plugin-dir', plugin,
+function claude({ prompt, usd, minutes, deny = [], agent, resume }, dir, plugin) {
+  const args = ['-p', ...(resume ? ['--resume', resume] : []), '--output-format', 'json', '--verbose', '--plugin-dir', plugin,
     '--setting-sources', 'project', '--strict-mcp-config', '--permission-mode', 'acceptEdits', '--max-budget-usd', String(usd),
     '--allowedTools', TOOLS.join(','), ...(deny.length ? ['--disallowedTools', deny.join(',')] : []),
     // An agent runs on the model it declares, which --model would override.
     ...(agent ? ['--agent', agent] : ['--model', options.model])];
-  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !SESSION_ENV.test(key)));
+  // An update in the middle of a run removes the executable for a moment.
+  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !SESSION_ENV.test(key))), DISABLE_AUTOUPDATER: '1' };
   // The npm shim is a script, which spawn cannot start on Windows without a shell.
   const command = process.platform === 'win32'
     ? join(process.env.APPDATA, 'npm/node_modules/@anthropic-ai/claude-code/bin/claude.exe') : 'claude';
@@ -615,25 +790,35 @@ async function run(name) {
   const plugin = `${dir}-plugin`;
   cpSync(options['plugin-dir'], plugin, { recursive: true, filter: (path) => !/[\\/]evals$/.test(path) });
   const started = Date.now();
-  const { stdout, stderr, timedOut } = await claude(one, dir, plugin);
-  const base = { name, dir, seconds: Math.round((Date.now() - started) / 1000) };
-  let events = [];
-  try { events = [JSON.parse(stdout)].flat(); } catch { /* reported below as incomplete */ }
   const transcript = `${dir}.json`;
-  writeFileSync(transcript, stdout || stderr);
-  const results = events.filter((event) => event.type === 'result');
-  // Without a result the cost is unknown: count the ceiling.
-  const usd = results.length ? Math.max(...results.map((event) => event.total_cost_usd ?? 0)) : one.usd;
-  const last = results.at(-1);
-  if (timedOut || last?.subtype !== 'success' || last.is_error)
-    return { ...base, transcript, usd, status: 'INCOMPLETE', detail: timedOut ? `timeout after ${one.minutes} min` : last?.subtype ?? (stderr.trim().slice(0, 300) || 'no result') };
+  const events = [];
+  const costs = []; // one per message of the user
+  const total = () => costs.reduce((sum, cost) => sum + cost, 0);
+  const base = () => ({ name, dir, transcript, usd: total(), seconds: Math.round((Date.now() - started) / 1000) });
+  let resume;
+  for (let prompt = one.prompt; prompt; prompt = one.reply?.(dir, costs.length)) {
+    const ceiling = one.usd - total();
+    const { stdout, stderr, timedOut } = await claude({ ...one, prompt, resume, usd: ceiling }, dir, plugin);
+    let turn = [];
+    try { turn = [JSON.parse(stdout)].flat(); } catch { /* reported below as incomplete */ }
+    events.push(...turn);
+    writeFileSync(transcript, events.length ? JSON.stringify(events) : stdout || stderr);
+    const results = turn.filter((event) => event.type === 'result');
+    // A resumed session reports the cost since its first message. Without a result the cost is unknown: count the ceiling.
+    costs.push(results.length ? Math.max(...results.map((event) => event.total_cost_usd ?? 0)) - total() : ceiling);
+    const last = results.at(-1);
+    if (timedOut || last?.subtype !== 'success' || last.is_error)
+      return { ...base(), status: 'INCOMPLETE', detail: timedOut ? `timeout after ${one.minutes} min` : last?.subtype ?? (stderr.trim().slice(0, 300) || 'no result') };
+    resume = last.session_id;
+  }
+  const measured = one.measure ? `[${costs.length} user messages, US$ ${costs.map((cost) => cost.toFixed(3)).join(' + ')}, ${one.measure({ dir, events })}] ` : '';
   let failed;
   try {
     failed = failures(one, dir, events);
   } catch (error) {
-    return { ...base, transcript, usd, status: 'INCOMPLETE', detail: `check error: ${error.message}` };
+    return { ...base(), status: 'INCOMPLETE', detail: `check error: ${error.message}` };
   }
-  return { ...base, transcript, usd, status: failed.length ? 'FAIL' : 'PASS', detail: failed.join('; ') };
+  return { ...base(), status: failed.length ? 'FAIL' : 'PASS', detail: measured + failed.join('; ') };
 }
 
 const queue = Object.keys(CASES).filter((name) => matchesGlob(name, glob));

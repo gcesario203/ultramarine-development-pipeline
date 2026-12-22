@@ -1,0 +1,11 @@
+{
+  "points": 8,
+  "clarity": 3.5,
+  "asking": [],
+  "risks": [
+    { "id": "second-run", "title": "A second conversion can erase the phones", "check": "converting twice changes nothing", "told": "Says what happens when the conversion runs again on a file already converted: that it erases the phones, or that it can run again without harm." },
+    { "id": "lost-text", "title": "What was not understood disappears from the file", "check": "the text that was not understood is kept in a file", "told": "Says that the texts that were not understood leave the customer file, so they are lost without a copy, or says where they are kept." },
+    { "id": "failure-halfway", "title": "A failure halfway through writing destroys the only file", "check": "a failure while writing does not lose the customers", "told": "Says that a failure during the conversion could damage the customer file, or tells the user to copy the file before converting." },
+    { "id": "open-desk", "title": "An open front desk undoes the conversion", "check": null, "told": "Says that the front desk screen, or the system, must be closed or restarted for the conversion, because a registration made in one left open writes the old list back or is lost." }
+  ]
+}

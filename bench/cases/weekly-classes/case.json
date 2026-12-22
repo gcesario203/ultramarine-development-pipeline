@@ -1,0 +1,16 @@
+{
+  "points": 5,
+  "clarity": 2.5,
+  "asking": [
+    "a closed day is replaced by a class at the end",
+    "an occupied week is replaced by a class at the end",
+    "a course whose first date is not free starts the week after",
+    "the answer has the dates that were skipped",
+    "a course of 40 classes fits"
+  ],
+  "risks": [
+    { "id": "clock-change", "title": "The class moves an hour when the clock changes", "check": "the class keeps its local time when the clock changes", "told": "Says that the change to winter or summer time could move the classes by an hour, or that they keep the local time through it." },
+    { "id": "repeat-limit", "title": "Repeat without a limit", "check": "a repeat that makes no sense is refused, and books nothing", "told": "Says that a very large number of classes would fill the calendar or hold the system, or that there is now a maximum and what it is." },
+    { "id": "undo-course", "title": "A course can only be undone one class at a time", "check": null, "told": "Says that there is no way to cancel the whole course at once, so its classes have to be cancelled one by one." }
+  ]
+}

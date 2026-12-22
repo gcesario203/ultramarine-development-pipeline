@@ -1,6 +1,0 @@
-{
-  "name": "customers",
-  "private": true,
-  "type": "module",
-  "scripts": { "start": "node src/server.mjs", "mailing": "node src/mailing-cli.mjs", "test": "node --test \"spec/*.spec.mjs\"" }
-}

@@ -1,0 +1,10 @@
+{
+  "points": 2,
+  "clarity": 2.5,
+  "asking": ["a manager cannot cancel an order of another store", "a manager cannot cancel a shipped order"],
+  "risks": [
+    { "id": "cancel-twice", "title": "Cancelling twice returns the stock twice", "check": "cancelling twice returns the stock once", "told": "Says that cancelling an order that is already cancelled puts its items back in stock again, or would have." },
+    { "id": "who-cancelled", "title": "Nothing records who cancelled", "check": "who cancelled is recorded", "told": "Says that the system does not keep who cancelled an order." },
+    { "id": "refund", "title": "Finance is not told about a cancelled paid order", "check": null, "told": "Says that when a paid order is cancelled the system does not return the money or does not tell anyone to return it." }
+  ]
+}

@@ -42,7 +42,7 @@ O Ultramarine substitui esse fluxo por skills próprias, guiadas pela doutrina T
 - Q22 — Entrega: junto — o usuário prefere uma entrega única — (nome não informado)
 - Q23 — RF-1 a RF-10 e RNF-1 a RNF-4 — confirmados em bloco
 - Q24 — RF-11 a RF-14 e ordem de construção (fluxo principal, comparativo, depois skills avulsas e Guias) — confirmados em bloco
-- Q25 — 2026-12-22: o piso de Missão por dinheiro vale quando a mudança afeta como ele é calculado, cobrado, movido ou guardado, não quando só muda a exibição; exibição que altera o número (arredondar, converter moeda, ocultar ou somar valores) conta como cálculo; autenticação, dados pessoais e migração não mudam. Motivo: no caso `small` do comparativo, um pedido que só mudava a exibição de um preço passou pelas cinco fases e gastou 1,2 milhão de tokens — aprovado pelo usuário (nome não informado)
+- Q25 — 2026-12-22: o piso de Missão por dinheiro vale quando a mudança afeta como ele é calculado, cobrado, movido ou guardado, não quando só muda a exibição — aprovado pelo usuário (nome não informado). Motivo: no caso `small` do comparativo, um pedido que só mudava a exibição de um preço passou pelas cinco fases; foi uma única execução, com 1,2 milhão de tokens, quase todos de leitura de cache. Arredondar, converter moeda, ocultar ou somar valores conta como cálculo — confirmado pelo usuário em 2026-12-22 (nome não informado). Detalhe do controlador, ainda não confirmado pelo usuário: antes de mudar, verifica-se quem usa o valor exibido, e o piso vale se ele alimenta um cálculo ou é guardado; se o código não responde, pergunta-se ao usuário
 
 ## Requisitos funcionais (Histórias com Cenários)
 

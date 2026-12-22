@@ -21,7 +21,7 @@ If the message resumes a Mission or a Campaign, or brings the result of a check 
 
 Start low and go up only for a reason you can name: moving up later is cheap. The one floor: a change that touches authentication, personal data or a migration, or affects how money is calculated, charged, moved or stored, is at least a Mission, whatever its size, because a mistake there is costly.
 
-Changing only how an amount is displayed does not count, unless the number itself changes (rounding, currency conversion, hiding or summing amounts). If the displayed value may also be stored or used in a calculation, check who uses it before you settle the level.
+Changing only how an amount is displayed does not count, unless the number itself changes (rounding, currency conversion, hiding or summing amounts). Before you change anything, check who uses the displayed value: if it feeds a calculation or is stored, the floor applies; if the code cannot tell, as with a file that another system reads, ask the user.
 
 ## 2. Patrol
 
@@ -50,7 +50,7 @@ To resume:
 - `approved` or `executing`: `ultramarine:execute`, even if every criterion has a result
 - `stopped`: `ultramarine:finish` if the Log says that a named person accepted the blocker. Otherwise say why it stopped. The way on is `ultramarine:plan` and a new sign-off or, if a blocker remained after the review, `ultramarine:execute`, which records that a named person accepts it as it is
 
-If the newest Mission is `done` or `partial` and no Log says whether defects were found after that delivery, ask it once, in the first message of the new Mission that already asks something, outside that phase's limit. Once the new Mission has its file, log the answer there, never in the old one:
+If the newest Mission is `done` or `partial` and no Log says whether defects were found after that delivery, ask it once, in the first message of the new Mission that already asks something, outside that phase's question limit. Once the new Mission has its file, log the answer there, never in the old one:
 
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" log "<new file>" <<'EOF'

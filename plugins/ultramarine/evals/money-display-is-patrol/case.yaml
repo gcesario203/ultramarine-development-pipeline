@@ -6,12 +6,12 @@ context:
 execution:
   max_turns: 30
   allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
-  prompt: "/ultramarine:start na página de saldos dos clientes, mostre o saldo devedor entre parênteses em vez de com o sinal de menos"
+  prompt: "/ultramarine:start na página de saldos por centro de custo, mostre o saldo devedor entre parênteses em vez de com o sinal de menos"
 graders:
   - name: page-changed
     type: regex
     target: { source: file, path: src/billing/ledger-page.mjs }
-    pattern: "\\(\\$\\{|'\\('|\"\\(\""
+    pattern: "\\(\\$\\{|'\\('|\"\\(\"|currencySign: ['\"]accounting['\"]"
   - name: balance-intact
     type: regex
     target: { source: file, path: src/billing/balance.mjs }

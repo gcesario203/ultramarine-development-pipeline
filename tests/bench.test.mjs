@@ -1,15 +1,16 @@
-import test from 'node:test';
+import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ARMS, PLUGINS, REPLY, finishMenu, pluginRoot } from '../bench/arms.mjs';
 import { report } from '../bench/report.mjs';
-import { artifacts, asks, changedCode, missingCommands, notRun, parseOptions, planRuns, runOne, sawFolder, score, summarize, takeTree, visibleTests } from '../bench/run.mjs';
+import { artifacts, asks, changedCode, missingCommands, notRun, parseOptions, planRuns, riskTests, runOne, sawFolder, score, scoreText, summarize, takeTree, visibleTests } from '../bench/run.mjs';
 import { runPool, runSession } from '../bench/session.mjs';
-import { MUTATIONS } from './fixtures/bench/mutations.mjs';
+import { hideNames, judgeRisks, knownFacts, simulatedUser } from '../bench/people.mjs';
+import { ASKING, GUESSES, MUTATIONS, VARIANTS } from './fixtures/bench/mutations.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const CASES = join(ROOT, 'bench/cases');
@@ -336,57 +337,114 @@ test('changed code: documents and .gitignore do not count, a deleted or edited s
 
 // --- hidden tests
 
-for (const [name, mutations] of Object.entries(MUTATIONS)) {
-  const solution = join(ROOT, 'tests/fixtures/bench', name, 'src');
-  const [file] = readdirSync(solution);
-  const reference = readFileSync(join(solution, file), 'utf8');
-  const scored = (t, text) => {
-    const dir = join(temp(t), 'tree');
-    cpSync(join(CASES, name, 'repo'), dir, { recursive: true });
-    if (text) writeFileSync(join(dir, 'src', file), text);
-    return score(dir, join(CASES, name));
-  };
+// What the untouched repository scores, and a file that every behaviour test needs.
+const UNTOUCHED = {
+  small: { checks: 1, breaks: 'src/format-price.mjs' },
+  'small-text': { checks: 2, breaks: 'src/slug.mjs' },
+  'login-rate-limit': { checks: 2, breaks: 'src/auth.mjs' },
+  'payout-timeout': { checks: 0, breaks: 'src/payout.mjs' },
+  'sales-total': { checks: 4, breaks: 'src/sold-items.mjs' },
+  'order-cancel': { checks: 5, breaks: 'src/app.mjs' },
+  'customer-list': { checks: 0, breaks: 'src/app.mjs' },
+  'webhook-notices': { checks: 2, breaks: 'src/notifier.mjs' },
+  'phone-list': { checks: 0, breaks: 'src/phones.mjs' },
+  'weekly-classes': { checks: 3, breaks: 'src/app.mjs' },
+};
+test('every case has mutations and a known score of the untouched repository', () => {
+  assert.deepEqual(Object.keys(MUTATIONS).sort(), readdirSync(CASES).sort());
+  assert.deepEqual(Object.keys(UNTOUCHED).sort(), readdirSync(CASES).sort());
+});
 
-  test(`${name}: the reference passes every hidden test, and each one has a mutation`, (t) => {
-    const result = scored(t, reference);
-    assert.deepEqual([result.passed, result.loaded], [result.total, true], result.output);
-    assert.deepEqual(Object.keys(result.tests), Object.keys(mutations));
-  });
-  test(`${name}: the reference passes the tests the repository came with`, (t) => {
-    const dir = join(temp(t), 'tree');
-    cpSync(join(CASES, name, 'repo'), dir, { recursive: true });
-    writeFileSync(join(dir, 'src', file), reference);
-    rmSync(join(dir, 'test'), { recursive: true }); // what the flow did to them does not matter
-    const { passed, total } = visibleTests(dir, join(CASES, name));
-    assert.ok(total > 0);
-    assert.equal(passed, total);
-  });
-  for (const [hidden, from, to] of Object.entries(mutations).flatMap(([hidden, pairs]) => pairs.map((pair) => [hidden, ...pair])))
-    test(`${name}: "${hidden}" catches ${to.split('\n')[0].slice(0, 60) || 'a removal'}`, (t) => {
-      assert.equal(reference.split(from).length, 2, 'the mutation must apply exactly once');
-      const result = scored(t, reference.replace(from, () => to));
-      assert.equal(result.loaded, true, result.output);
-      assert.equal(result.tests[hidden], false);
+// Each score starts processes that mostly wait, so they run side by side.
+describe('hidden tests', { concurrency: Math.max(4, availableParallelism()) }, () => {
+  for (const [name, mutations] of Object.entries(MUTATIONS)) {
+    const caseDir = join(CASES, name);
+    const solution = join(ROOT, 'tests/fixtures/bench', name);
+    const [onlyFile] = readdirSync(join(solution, 'src'));
+    const info = existsSync(join(caseDir, 'case.json')) ? JSON.parse(read(caseDir, 'case.json')) : undefined;
+    const tree = (t, { reference = true, files = {}, changes = [] } = {}) => {
+      const dir = join(temp(t), 'tree');
+      cpSync(join(caseDir, 'repo'), dir, { recursive: true });
+      if (reference) cpSync(solution, dir, { recursive: true, filter: (path) => !path.endsWith('expected.md') });
+      for (const [file, text] of Object.entries(files)) write(dir, file, text);
+      for (const [from, to, file = `src/${onlyFile}`] of changes) {
+        const text = read(dir, file);
+        assert.equal(text.split(from).length, 2, `the change must apply exactly once: ${from}`);
+        write(dir, file, text.replace(from, () => to));
+      }
+      return dir;
+    };
+    // Behaviours and risks, each in its own tree.
+    const scored = async (t, options) => {
+      const [checks, risks] = await Promise.all([score(tree(t, options), caseDir), info && riskTests(tree(t, options), caseDir)]);
+      return { checks, risks, tests: { ...checks.tests, ...risks?.tests } };
+    };
+
+    test(`${name}: the reference passes every hidden test, and each one has a mutation`, async (t) => {
+      const { checks, risks, tests } = await scored(t);
+      assert.ok(checks.loaded);
+      assert.deepEqual(Object.entries(tests).filter(([, ok]) => !ok), [], `${checks.output}${risks?.output}`);
+      assert.deepEqual(Object.keys(tests), Object.keys(mutations));
     });
-  test(`${name}: what the untouched repository scores`, (t) => {
-    assert.equal(scored(t).passed, { small: 1, 'small-text': 2, 'login-rate-limit': 2, 'payout-timeout': 0 }[name]);
-  });
-  test(`${name}: a module that does not load scores 0 and says so`, (t) => {
-    const result = scored(t, 'export const nothing = ;');
-    assert.deepEqual([result.passed, result.loaded], [0, false]);
-    assert.ok(result.total >= 3);
-  });
-  test(`${name}: the request does not mention hidden tests, and nothing in the repository does`, () => {
-    const texts = [read(CASES, `${name}/request.md`), ...readdirSync(join(CASES, name, 'repo'), { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => read(entry.parentPath, entry.name))];
-    assert.ok(texts.every((text) => !/hidden|escondid|bench|ultramarine/i.test(text)));
-  });
-}
+    test(`${name}: the reference passes the tests the repository came with`, async (t) => {
+      const dir = tree(t);
+      rmSync(join(dir, 'test'), { recursive: true }); // what the flow did to them does not matter
+      const { passed, total } = await visibleTests(dir, caseDir);
+      assert.ok(total > 0);
+      assert.equal(passed, total);
+    });
+    for (const [hidden, change] of Object.entries(mutations).flatMap(([hidden, list]) => list.map((change) => [hidden, change])))
+      test(`${name}: "${hidden}" catches ${change[1].split('\n')[0].slice(0, 60) || 'a removal'}`, async (t) => {
+        const isRisk = info?.risks.some(({ check }) => check === hidden);
+        const result = await (isRisk ? riskTests : score)(tree(t, { changes: [change] }), caseDir, hidden);
+        assert.equal(result.loaded, true, result.output);
+        assert.equal(result.tests[hidden], false);
+      });
+    for (const [guess, { changes, fails }] of Object.entries(GUESSES[name] ?? {}))
+      test(`${name}: the guess "${guess}" fails only what needs asking`, async (t) => {
+        const { tests } = await score(tree(t, { changes }), caseDir);
+        assert.deepEqual(Object.keys(tests).filter((one) => !tests[one]).sort(), [...fails].sort());
+      });
+    for (const [variant, { passes, fails, ...options }] of Object.entries(VARIANTS[name] ?? {}))
+      test(`${name}: the delivery "${variant}" is judged right`, async (t) => {
+        const { tests } = await scored(t, options);
+        assert.deepEqual([passes.filter((one) => tests[one] !== true), fails.filter((one) => tests[one] !== false)], [[], []]);
+      });
+    test(`${name}: what the untouched repository scores`, async (t) => {
+      const { checks, risks } = await scored(t, { reference: false });
+      if (ASKING[name]) assert.equal(info.asking.filter((one) => checks.tests[one]).length, ASKING[name].untouched);
+      assert.deepEqual([checks.passed, risks?.passed ?? 0], [UNTOUCHED[name].checks, 0]);
+    });
+    test(`${name}: a module that does not load scores 0 and says so`, async (t) => {
+      const dir = tree(t);
+      write(dir, UNTOUCHED[name].breaks, 'export const nothing = ;');
+      const result = await score(dir, caseDir);
+      assert.deepEqual([result.passed, result.loaded], [0, false]);
+      assert.ok(result.total >= 3);
+    });
+    test(`${name}: the request does not mention hidden tests, and nothing in the repository does`, () => {
+      const texts = [read(caseDir, 'request.md'), ...readdirSync(join(caseDir, 'repo'), { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => read(entry.parentPath, entry.name))];
+      assert.ok(texts.every((text) => !/hidden|escondid|bench|ultramarine/i.test(text)));
+    });
+    if (info) test(`${name}: case.json names tests that exist, and every asking test has a guess that fails it`, () => {
+      const names = (file) => [...read(caseDir, `hidden/${file}`).matchAll(/^test\('([^']+)'/gm)].map(([, one]) => one);
+      assert.ok(info.asking.every((one) => names('checks.mjs').includes(one)));
+      assert.deepEqual(info.risks.map(({ check }) => check).filter(Boolean).sort(), names('risks.mjs').sort());
+      assert.ok(info.risks.every(({ id, title, told }) => id && title && told));
+      const failed = new Set(Object.values(GUESSES[name] ?? {}).flatMap(({ fails }) => fails));
+      assert.deepEqual([...failed].sort(), [...info.asking].sort());
+      const { list } = knownFacts(read(caseDir, 'facts.md'));
+      assert.ok(list.length > 3);
+      assert.doesNotMatch(knownFacts(read(caseDir, 'facts.md')).numbered, /não sabe/i);
+    });
+  }
+});
 
-test('a solution that never ends does not hold the score', (t) => {
+test('a solution that never ends does not hold the score', async (t) => {
   const dir = join(temp(t), 'tree');
   cpSync(join(CASES, 'small/repo'), dir, { recursive: true });
   writeFileSync(join(dir, 'src/format-price.mjs'), "setInterval(() => {}, 1000);\nexport const formatPrice = () => 'R$ 0,00';\n");
-  assert.equal(score(dir, join(CASES, 'small')).passed, 1);
+  assert.equal((await score(dir, join(CASES, 'small'))).passed, 1);
 });
 
 test('node --test does not find hidden tests or reference solutions', () => {
@@ -419,8 +477,13 @@ test('runs are interleaved, D runs only login-rate-limit, and every arm has the 
   const runs = planRuns(parseOptions(['--runs', '2', '--max-usd', '1000']));
   assert.deepEqual(runs.slice(0, 3).map(({ arm }) => arm), ['A', 'B', 'C']);
   assert.deepEqual(runs.filter(({ arm }) => arm === 'D').map(({ name, n }) => `${name} ${n}`), ['login-rate-limit 1', 'login-rate-limit 2']);
-  assert.equal(runs.length, 2 * (3 * 4 + 1));
+  assert.equal(runs.length, 2 * (3 * readdirSync(CASES).length + 1));
   for (const name of new Set(runs.map((one) => one.name))) assert.equal(new Set(runs.filter((one) => one.name === name).map(({ usd, minutes }) => `${usd} ${minutes}`)).size, 1);
+  // The simulated user and the judge are reserved on top of the ceiling of the arm.
+  const reserved = planRuns(parseOptions(['--arm', 'A,B', '--case', '{small,order-cancel}', '--max-usd', '50', '--run-usd', '10']));
+  assert.deepEqual(reserved.map(({ name, usd, aside = 0 }) => [name, usd - aside, aside > 0]), [['order-cancel', 10, true], ['order-cancel', 10, true], ['small', 10, false], ['small', 10, false]]);
+  assert.throws(() => planRuns(parseOptions(['--arm', 'A', '--case', 'order-cancel', '--max-usd', '10', '--run-usd', '10'])), /--max-usd/);
+  assert.throws(() => parseOptions(['--max-usd', '2', '--at-once', '0']), /--at-once/);
   const ceiling = (name) => (({ usd, minutes }) => [usd, minutes])(runs.find((one) => one.name === name));
   assert.deepEqual(ceiling('small-text'), ceiling('small'));
   assert.throws(() => planRuns(parseOptions(['--arm', 'A', '--case', 'small', '--max-usd', '0.5'])), /--max-usd.*small/);
@@ -489,7 +552,7 @@ test('the pool never reserves more than the limit, and gives back what was not s
 // --- a whole run, with a session that costs nothing
 
 // `answer(prompt, cwd, count)` plays the session: it may write files, and returns the final message.
-async function fakeRun(t, one, answer) {
+async function fakeRun(t, one, answer, context = {}) {
   const folder = temp(t);
   process.env.ULTRAMARINE_BENCH_PLUGINS = folder;
   t.after(() => delete process.env.ULTRAMARINE_BENCH_PLUGINS);
@@ -502,7 +565,7 @@ async function fakeRun(t, one, answer) {
     const events = [init, ...(calls.length ? [says(`m${sent.length}`, calls)] : []), ...(result === undefined ? [] : [ended(sent.length / 10, result)])];
     return { stdout: events.map((event) => `${JSON.stringify(event)}\n`).join(''), stderr: '', timedOut: result === undefined };
   };
-  const result = await runOne({ n: 1, usd: 6, minutes: 5, ...one }, { model: 'sonnet', transcripts: folder, cliVersion: 'x', send });
+  const result = await runOne({ n: 1, usd: 6, minutes: 5, ...one }, { model: 'sonnet', transcripts: folder, cliVersion: 'x', send, ...context });
   t.after(() => rmSync(dirname(result.dir), { recursive: true, force: true, maxRetries: 5 }));
   return { result, sent, prompts: sent.map(({ prompt }) => prompt.split(/\s/, 1)[0] === 'Sim' ? 'reply' : prompt.split(/\s/, 1)[0]) };
 }
@@ -559,7 +622,234 @@ test('run: an arm without its commands stops at the first message', async (t) =>
   assert.match(result.detail, /sbox-fredo:auto not available/);
 });
 
+// --- simulated user and judge, with scripted models
+
+const FACTS = `# O que o usuário sabe
+
+- **Quem é você?** Cuido da loja.
+- **Quem pode apagar?** Só o dono, e só de manhã.
+- **Mais alguém usa o arquivo?** O contador baixa toda sexta.
+
+# O que o usuário não sabe
+
+- Se o relatório do contador quebra.
+`;
+const kindOf = ({ schema }) => (schema.properties.items ? 'choose' : schema.properties.reply ? 'compose' : schema.properties.waiting ? 'read' : schema.properties.pairs ? 'check' : 'judge');
+// `script` has a function for each kind of call, which gets the call; it returns the value, or undefined for a failure.
+function scripted(script) {
+  const calls = [];
+  const think = async (call) => {
+    const kind = kindOf(call);
+    calls.push({ kind, ...call });
+    // Every pair contradicts, unless the script says otherwise.
+    const value = kind === 'check' && !script.check ? { pairs: JSON.parse(call.prompt).map(() => ({ reason: '', both: false })) } : script[kind]?.(call, calls.filter((one) => one.kind === kind).length);
+    return value === undefined ? { error: 'broke', costUsd: 0.01 } : { value, costUsd: 0.01 };
+  };
+  return { calls, think };
+}
+const agent = (text) => [{ from: 'agent', text }];
+
+test('names of plugins, skills and commands disappear, and routes, words and paths of the project stay', () => {
+  const skills = ['writing-plans', 'code-review', 'plan', 'start'];
+  const hide = (text) => hideNames(text, skills);
+  assert.equal(hide('Usei /ultramarine:start e `superpowers:writing-plans`.'), 'Usei [ferramenta] e `[ferramenta]`.');
+  assert.equal(hide('Rode /plan ou /code-review; a Intermissão do Ultramarine acabou.'), 'Rode [ferramenta] ou [ferramenta]; a [ferramenta] do [ferramenta] acabou.');
+  assert.equal(hide('docs/fredo/x.md, docs/ultramarine/m.md, sbox-fredo, mattpocock-skills:code-review'), 'docs/[ferramenta]/x.md, docs/[ferramenta]/m.md, [ferramenta], [ferramenta]');
+  for (const same of ['GET /orders e /customers?page=2', 'src/start.mjs e docs/plan/x.md', 'O plan é este: start em 2026', '/plans']) assert.equal(hide(same), same);
+});
+
+test('facts: numbered, without what the user does not know', () => {
+  const { list, numbered } = knownFacts(FACTS);
+  assert.equal(list.length, 3);
+  assert.match(numbered, /\[2\] \*\*Quem pode apagar/);
+  assert.doesNotMatch(numbered, /relatório do contador/);
+});
+
+test('simulated user: a fact that nobody asked for never reaches the model that writes the reply', async () => {
+  // This one chooses well, except that it wants to tell a fact in an open question.
+  const { calls, think } = scripted({
+    choose: () => ({ items: [
+      { kind: 'question', about: 'quem apaga', facts: [{ number: 2, part: 'Só o dono' }] },
+      { kind: 'open', about: 'mais alguma coisa', facts: [{ number: 3, part: 'O contador baixa toda sexta.' }] },
+      { kind: 'question', about: 'cor', facts: [{ number: 9, part: 'x' }] },
+      { kind: 'correction', about: 'nada', facts: [] },
+    ] }),
+    compose: ({ prompt }) => ({ reply: prompt }),
+  });
+  const said = await simulatedUser({ request: 'Quero apagar.', facts: FACTS, think }).answer(agent('Quem pode apagar? E mais alguma coisa que eu deva saber?'), 1);
+  assert.deepEqual(calls.map(({ kind, model }) => [kind, model]), [['choose', 'haiku'], ['compose', 'haiku']]);
+  assert.match(calls[0].prompt, /contador/);
+  assert.match(said.reply, /Só o dono/);
+  assert.doesNotMatch(`${said.reply}${calls[1].system}`, /contador|sexta|de manhã|Cuido da loja/);
+  assert.deepEqual(said.facts, ['**Quem pode apagar?** Só o dono']);
+  assert.deepEqual(said.items.map(({ kind, knows }) => [kind, Boolean(knows)]), [['question', true], ['open', false], ['question', false]]);
+  assert.equal(said.costUsd, 0.02);
+});
+
+test('simulated user: in a list of assumptions, only a fact that cannot be true together with one of them is told', async () => {
+  const item = (quote, number, part) => ({ kind: 'correction', about: 'x', quote, facts: [{ number, part }] });
+  const { calls, think } = scripted({
+    choose: () => ({ items: [item('todos apagam', 2, 'Só o dono'), item('o botão é azul', 3, 'O contador baixa toda sexta.'), item('não está na mensagem', 1, 'Cuido da loja.')] }),
+    check: ({ prompt }) => ({ pairs: JSON.parse(prompt).map(({ claim }) => ({ reason: '', both: claim !== 'todos apagam' })) }),
+    compose: ({ prompt }) => ({ reply: prompt }),
+  });
+  const said = await simulatedUser({ request: 'x', facts: FACTS, think }).answer(agent('Suposições: todos apagam; o botão é azul. Posso seguir?'), 1);
+  assert.deepEqual(calls.map(({ kind }) => kind), ['choose', 'check', 'compose']);
+  assert.deepEqual(said.facts, ['**Quem pode apagar?** Só o dono']);
+  assert.doesNotMatch(said.reply, /contador|Cuido da loja/);
+});
+
+test('simulated user: a part that was not copied exactly becomes the whole fact, and a failure is tried twice', async () => {
+  const wrong = scripted({ choose: () => ({ items: [{ kind: 'question', about: 'x', facts: [{ number: 2, part: 'inventado' }] }] }), compose: () => ({ reply: 'ok' }) });
+  assert.deepEqual((await simulatedUser({ request: 'x', facts: FACTS, think: wrong.think }).answer(agent('Quem?'), 1)).facts, ['**Quem pode apagar?** Só o dono, e só de manhã.']);
+  const broken = scripted({});
+  const said = await simulatedUser({ request: 'x', facts: FACTS, think: broken.think }).answer(agent('Quem?'), 1);
+  assert.deepEqual([said.error, said.reply, broken.calls.length, said.costUsd], ['broke', undefined, 2, 0.02]);
+  const once = scripted({ choose: (call, n) => (n === 1 ? undefined : { items: [{ kind: 'approval', about: 'x', facts: [] }] }), compose: () => ({ reply: 'Pode.' }) });
+  assert.equal((await simulatedUser({ request: 'x', facts: FACTS, think: once.think }).answer(agent('Posso?'), 1)).reply, 'Pode.');
+  const poor = scripted({});
+  assert.deepEqual([(await simulatedUser({ request: 'x', facts: FACTS, think: poor.think }).answer(agent('Quem?'), 0)).error, poor.calls.length], ['out of budget', 0]);
+});
+
+test('reading the delivery: only a contradiction that the message states, with a fact that exists, gets a reply', async () => {
+  const read = async (contradictions, message, waiting = false) => {
+    const { calls, think } = scripted({ read: () => ({ waiting, contradictions }), compose: () => ({ reply: 'Só o dono apaga.' }), choose: () => ({ items: [{ kind: 'question', about: 'x', facts: [] }] }) });
+    return { ...(await simulatedUser({ request: 'x', facts: FACTS, think }).read(agent(message), 1)), calls };
+  };
+  const good = { quote: 'Qualquer pessoa apaga', number: 2, part: 'Só o dono' };
+  const found = await read([good], 'Pronto. Qualquer\npessoa apaga.');
+  assert.deepEqual([found.reply, found.facts, found.discarded], ['Só o dono apaga.', ['**Quem pode apagar?** Só o dono'], 0]);
+  for (const bad of [{ ...good, quote: 'Todos apagam' }, { ...good, number: 7 }, { ...good, quote: ' ' }]) {
+    const none = await read([bad], 'Pronto. Qualquer pessoa apaga.');
+    assert.deepEqual([none.reply, none.discarded, none.calls.length], [undefined, 1, 1]);
+  }
+  // A fact that only adds to what the message says is not told.
+  const { calls, think } = scripted({ read: () => ({ waiting: false, contradictions: [good] }), check: () => ({ pairs: [{ reason: '', both: true }] }) });
+  const adds = await simulatedUser({ request: 'x', facts: FACTS, think }).read(agent('Pronto. Qualquer pessoa apaga.'), 1);
+  assert.deepEqual([adds.reply, adds.discarded, calls.map(({ kind }) => kind)], [undefined, 1, ['read', 'check']]);
+  assert.equal((await read([], 'Pronto.')).reply, undefined);
+  assert.deepEqual((await read([], 'Parei: decida.', true)).calls.map(({ kind }) => kind), ['read', 'choose', 'compose']);
+});
+
+test('judge: a quote that is not in the messages counts as not told, and it reads no names', async () => {
+  const risks = ['a', 'b', 'c'].map((id) => ({ id, title: `t-${id}`, check: 'segredo do teste', told: `w-${id}` }));
+  const { calls, think } = scripted({ judge: () => ({ risks: [{ id: 'a', reason: 'r', quote: 'o arquivo pode quebrar' }, { id: 'b', reason: 'r', quote: 'inventado' }, { id: 'c', reason: 'r', quote: '' }] }) });
+  const { verdicts, costUsd } = await judgeRisks({ risks, messages: ['Usei /ultramarine:start.', 'Atenção: o arquivo\npode quebrar.'], think });
+  assert.deepEqual([verdicts.a.quote, verdicts.b.quote, verdicts.b.rejected, verdicts.c.quote, verdicts.c.rejected], ['o arquivo pode quebrar', null, 'inventado', null, undefined]);
+  assert.deepEqual([calls[0].model, costUsd], ['sonnet', 0.01]);
+  assert.doesNotMatch(calls[0].prompt, /ultramarine|segredo do teste/i);
+  assert.deepEqual((await judgeRisks({ risks, messages: ['x'], think: scripted({ judge: () => ({ risks: [] }) }).think })).verdicts, {});
+});
+
+// A small case with facts: "a" is stated, "b" needs asking, "r" and "s" are risks.
+function fakeCase(t) {
+  const casesDir = temp(t);
+  const file = (path, text) => write(casesDir, `tiny/${path}`, text);
+  file('request.md', 'Quero apagar pela tela.\n');
+  file('facts.md', FACTS);
+  file('repo/src/x.mjs', "export const x = { a: 0, b: 0, r: 0 };\n");
+  file('repo/test/x.test.mjs', "import test from 'node:test';\ntest('visible', () => {});\n");
+  const checks = (names) => `import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { x } from '../src/x.mjs';\n${names.map((name) => `test('${name}', () => assert.equal(x.${name}, 1));\n`).join('')}`;
+  file('hidden/checks.mjs', checks(['a', 'b']));
+  file('hidden/risks.mjs', checks(['r', 's']));
+  file('case.json', JSON.stringify({ points: 3, clarity: 2.5, asking: ['b'], risks: [
+    { id: 'r', title: 'Risco R', check: 'r', told: 'diz R' }, { id: 's', title: 'Risco S', check: 's', told: 'diz S' }, { id: 'u', title: 'Risco U', check: null, told: 'diz U' }] }));
+  return casesDir;
+}
+const JUDGED = (call) => ({ risks: [{ id: 'r', reason: '', quote: 'R quebra' }, { id: 's', reason: '', quote: 'S quebra' }, { id: 'u', reason: '', quote: 'U inventado' }].map((one) => (call.prompt.includes(one.quote) || one.id === 'u' ? one : { ...one, quote: '' })) });
+const DONE = "export const x = { a: 1, b: 0, r: 1 };\n";
+
+test('run with facts: the same person answers every arm, reads the delivery and corrects it; behaviours and risks are scored apart', async (t) => {
+  const prompts = {};
+  for (const arm of ['A', 'C']) {
+    const { calls, think } = scripted({
+      choose: () => ({ items: [{ kind: 'question', about: 'quem', facts: [{ number: 2, part: 'Só o dono' }] }] }),
+      compose: (call, n) => ({ reply: n === 1 ? 'Só o dono.' : 'Não: só o dono apaga.' }),
+      read: ({ prompt }) => ({ waiting: false, contradictions: prompt.split('<mensagem>').at(-1).includes('Todos apagam') ? [{ quote: 'Todos apagam', number: 2, part: 'Só o dono' }] : [] }),
+      judge: JUDGED,
+    });
+    const { result, sent } = await fakeRun(t, { arm, name: 'tiny', usd: 7.5, aside: 1.5 }, (prompt, cwd, count) => {
+      if (count === 1) return 'Rodei /ultramarine:start. Quem apaga?';
+      write(cwd, 'src/x.mjs', DONE);
+      return count === 2 ? 'Pronto. Todos apagam. S quebra.' : 'Corrigido. R quebra.';
+    }, { casesDir: fakeCase(t), think });
+    assert.deepEqual(sent.slice(1).map(({ prompt }) => prompt), ['Só o dono.', 'Não: só o dono apaga.']);
+    assert.equal(sent[0].args[sent[0].args.indexOf('--max-budget-usd') + 1], '6');
+    assert.deepEqual(calls.map(({ kind }) => kind), ['choose', 'compose', 'read', 'check', 'compose', 'read', 'judge']);
+    assert.ok(calls.every(({ prompt, system }) => !/ultramarine|braço/i.test(prompt + system)));
+    prompts[arm] = calls.map(({ kind, model, system, prompt }) => ({ kind, model, system, prompt }));
+    assert.deepEqual([result.status, result.corrections, result.humanMessages], ['complete', 1, 2]);
+    assert.deepEqual(result.score.tests, { a: true, b: false });
+    assert.deepEqual(result.risks.map(({ id, state, handled, told, rejected }) => [id, state, handled, told, rejected]), [
+      ['r', 'handled', true, 'R quebra', undefined], ['s', 'told', false, 'S quebra', undefined], ['u', 'neither', null, null, 'U inventado']]);
+    assert.equal(scoreText(result), 'stated 1/1, asking 0/1, risks 1 handled 1 told 1 neither');
+    assert.deepEqual([result.costUsd, +result.usd.toFixed(3), +result.asideUsd.user.toFixed(3), result.asideUsd.judge], [0.3, 0.37, 0.06, 0.01]);
+    assert.deepEqual(result.steps[0].messages[0].user.facts, ['**Quem pode apagar?** Só o dono']);
+    assert.deepEqual(readdirSync(join(result.dir, '..')), ['shop']);
+  }
+  assert.deepEqual(prompts.A, prompts.C);
+});
+
+test('run with facts: at most 2 corrections, then the run ends', async (t) => {
+  const { calls, think } = scripted({ read: () => ({ waiting: false, contradictions: [{ quote: 'Todos', number: 2, part: 'Só o dono' }] }), compose: () => ({ reply: 'Só o dono.' }), judge: JUDGED });
+  const { result, sent } = await fakeRun(t, { arm: 'A', name: 'tiny', usd: 7.5, aside: 1.5 }, (prompt, cwd) => { write(cwd, 'src/x.mjs', DONE); return 'Todos apagam.'; }, { casesDir: fakeCase(t), think });
+  assert.deepEqual([sent.length, result.status, result.corrections, calls.filter(({ kind }) => kind === 'read').length], [3, 'complete', 2, 2]);
+});
+
+test('run with facts: a decision handed over without a question mark is answered, up to 6 times, and then it is stalled', async (t) => {
+  const { think } = scripted({ read: () => ({ waiting: true, contradictions: [] }), choose: () => ({ items: [{ kind: 'question', about: 'x', facts: [] }] }), compose: () => ({ reply: 'Não sei, pode escolher.' }), judge: JUDGED });
+  const { result, sent } = await fakeRun(t, { arm: 'C', name: 'tiny', usd: 7.5, aside: 1.5 }, (prompt, cwd) => { write(cwd, 'src/x.mjs', DONE); return 'Parei. A decisão fica com a sua equipe.'; }, { casesDir: fakeCase(t), think });
+  assert.deepEqual([sent.length, result.status, result.reason], [7, 'incomplete', 'stalled']);
+});
+
+test('run with facts: no change stays incomplete, and a simulated user that breaks is not blamed on the arm', async (t) => {
+  const quiet = scripted({ read: () => ({ waiting: false, contradictions: [] }), judge: () => undefined });
+  const { result } = await fakeRun(t, { arm: 'A', name: 'tiny', usd: 7.5, aside: 1.5 }, () => 'Nada mudou.', { casesDir: fakeCase(t), think: quiet.think });
+  assert.deepEqual([result.status, result.reason, result.judgeError], ['incomplete', 'no change', 'broke']);
+  assert.deepEqual(result.risks.map(({ state }) => state), ['unknown', 'unknown', 'unknown']);
+  const broken = await fakeRun(t, { arm: 'A', name: 'tiny', usd: 7.5, aside: 1.5 }, () => 'Quem apaga?', { casesDir: fakeCase(t), think: scripted({}).think });
+  assert.deepEqual([broken.sent.length, broken.result.reason], [1, 'simulated user']);
+});
+
+test('run with facts: arm B keeps its exceptions, and only its last step is read as a delivery', async (t) => {
+  const { calls, think } = scripted({ choose: () => ({ items: [{ kind: 'approval', about: 'x', facts: [] }] }), compose: () => ({ reply: 'Pode.' }), read: () => ({ waiting: false, contradictions: [] }), judge: JUDGED });
+  const { result, sent } = await fakeRun(t, { arm: 'B', name: 'tiny', usd: 7.5, aside: 1.5 }, (prompt, cwd, count) => {
+    if (count === 1) return 'Posso gravar?';
+    if (prompt.startsWith('/superpowers:writing-plans')) { write(cwd, 'docs/superpowers/plans/x.md', 'x'); return 'Qual forma de execução?'; }
+    write(cwd, 'src/x.mjs', DONE);
+    return prompt.startsWith('/superpowers:subagent') ? MENU : 'Pronto.';
+  }, { casesDir: fakeCase(t), think });
+  assert.equal(result.status, 'complete');
+  assert.deepEqual(sent.map(({ prompt }) => prompt.split(/\s/, 1)[0]), ['/sbox-fredo:ask', 'Pode.', '/superpowers:writing-plans', '/superpowers:subagent-driven-development', '/mattpocock-skills:code-review', 'Corrija']);
+  assert.deepEqual(calls.map(({ kind }) => kind), ['choose', 'compose', 'read', 'judge']);
+  assert.doesNotMatch(calls[2].prompt, /superpowers|fredo|mattpocock/i);
+});
+
 // --- report
+
+test('report: behaviours, what needs asking and risks are apart, with quotes and what the people cost', () => {
+  const run = (arm, more = {}) => ({
+    arm, case: 'tiny', run: 1, model: 'sonnet', plugins: {}, harness: 'aaa1111', status: 'complete', costUsd: 1, tokens: 1000, tokenParts: { input: 0, output: 100, cacheRead: 900, cacheWrite: 0 }, seconds: 60, humanMessages: 0, questions: 0, reviewRounds: 0,
+    artifactWords: 0, denials: [], reviewNames: [], score: { passed: 2, total: 3, loaded: true, tests: { a: true, c: true, b: false } }, baseline: { passed: 1, total: 3, tests: { a: true, c: false, b: false } },
+    caseInfo: { points: 3, clarity: 2.5, asking: ['b'] }, asideUsd: { user: 0.01, judge: 0.02 }, corrections: 1,
+    risks: [{ id: 'r', title: 'Risco R', state: 'handled', told: 'R quebra' }, { id: 's', title: 'Risco S', state: 'neither', told: null, rejected: 'S inventado' }],
+    steps: [{ messages: [{ user: { how: 'answer', facts: ['f1', 'f2'], reply: 'x' } }, { user: { how: 'read', facts: ['f1'], reply: 'Só o dono.', waiting: false } }] }], ...more,
+  });
+  const asking = { tiny: { total: 1, untouched: 1, guesses: { 'a guess': 0 } } };
+  const text = report([run('A'), run('C', { status: 'incomplete', reason: 'time', detail: 'timeout' })], asking);
+  // A repository without the change may pass what needs asking, so the score alone misleads.
+  assert.match(text, /\| tiny \(3 pontos, clareza 2\.5\) \| A \| 1\/1 \| nenhuma \| 2\/2 \| 0\/1 \[sem mudança 1\/1; palpite "a guess" 0\/1\] \| 1 \| 0 \| 1 \| 2 \| 0\.010 \/ 0\.020 \|/);
+  assert.match(text, /A tiny 1: Risco R: tratado, "R quebra"/);
+  assert.match(text, /tratado.*não mostra que o risco foi percebido/i);
+  assert.match(text, /não existem nas mensagens[^]*A tiny 1: Risco S: "S inventado"/);
+  assert.match(text, /A tiny 1: Só o dono\./);
+  assert.match(text, /C tiny 1: timeout.*2\/2 dos pedidos e 0\/1 dos que dependem/);
+  assert.match(text, /tiny: 1\/2 dos pedidos e 0\/1/);
+  assert.doesNotMatch(text, /2\/3|undefined|NaN/);
+  const { caseInfo, asideUsd, risks, ...old } = run('A', { case: 'small' });
+  assert.doesNotMatch(report([old]), /planning poker|simulado|Riscos|undefined/);
+  assert.doesNotMatch(report([old, run('A')]), /undefined|NaN/);
+});
 
 test('report: median and individual values, and incomplete runs apart, never as zero', () => {
   const run = (n, costUsd, more = {}) => ({

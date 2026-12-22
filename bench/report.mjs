@@ -3,6 +3,7 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { ASKING } from '../tests/fixtures/bench/mutations.mjs';
 import { ARMS } from './arms.mjs';
 
 const HISTORY = JSON.parse(readFileSync(new URL('./fredo-history.json', import.meta.url), 'utf8'));
@@ -19,9 +20,20 @@ function cell(values, show = plain, unit = '') {
   return `${show(median(values))}${unit}${values.length > 1 ? ` (${values.map(show).join(', ')})` : ''}`;
 }
 const count = (names) => [...names.reduce((seen, name) => seen.set(name, (seen.get(name) ?? 0) + 1), new Map())].map(([name, times]) => (times > 1 ? `${name} ×${times}` : name));
+// The hidden tests, apart: what the request states and what only an answer of the user settles. Every test is stated in a case without this information.
+export function behaviours({ tests, passed, total }, caseInfo) {
+  if (!caseInfo) return { stated: { passed, total }, asking: { passed: 0, total: 0 } };
+  const count = (group) => ({ passed: group.filter(([, ok]) => ok).length, total: group.length });
+  const all = Object.entries(tests);
+  return { stated: count(all.filter(([name]) => !caseInfo.asking.includes(name))), asking: count(all.filter(([name]) => caseInfo.asking.includes(name))) };
+}
+const inWords = (score, caseInfo) => {
+  const { stated, asking } = behaviours(score, caseInfo);
+  return `${stated.passed}/${stated.total}${asking.total ? ` dos pedidos e ${asking.passed}/${asking.total} dos que dependem de perguntar` : ''}`;
+};
 const unique = (values) => [...new Set(values)];
 
-const REASONS = { budget: 'por orçamento', time: 'por tempo', stalled: 'por parar perguntando', 'no change': 'por não mudar código', error: 'por erro', 'not started': 'sem começar' };
+const REASONS = { budget: 'por orçamento', time: 'por tempo', stalled: 'por parar perguntando', 'simulated user': 'por falha do usuário simulado', 'no change': 'por não mudar código', error: 'por erro', 'not started': 'sem começar' };
 // Why the runs outside the median are outside, and what they cost.
 const left = (runs) => Object.entries(REASONS).flatMap(([reason, title]) => {
   const group = runs.filter((one) => one.status !== 'complete' && (one.reason ?? 'error') === reason);
@@ -31,8 +43,24 @@ const left = (runs) => Object.entries(REASONS).flatMap(([reason, title]) => {
   return `${group.length} ${title} (${cost})`;
 }).join('; ') || 'nenhuma';
 
+const part = (runs, group) => {
+  const counts = runs.map(({ score, caseInfo }) => behaviours(score, caseInfo)[group]).filter(({ total }) => total);
+  return cell(counts.map(({ passed }) => passed), plain, `/${counts[0]?.total}`);
+};
+const states = (runs, state) => runs.map(({ risks }) => risks.filter((one) => one.state === state).length);
+// Only when a case with a simulated user is in the report.
+const PEOPLE_COLUMNS = {
+  'Que dependem de perguntar': (runs, asking) => `${part(runs, 'asking')}${compared(asking[runs[0].case])}`,
+  'Riscos: tratados': (runs) => cell(states(runs, 'handled')),
+  'Riscos: só avisados': (runs) => cell(states(runs, 'told')),
+  'Riscos: nem um nem outro': (runs) => cell(states(runs, 'neither')),
+  'Fatos que o usuário contou': (runs) => cell(runs.map((one) => unique(talks(one).flatMap(({ facts = [] }) => facts)).length)),
+  'Usuário simulado / avaliador (US$)': (runs) => ['user', 'judge'].map((who) => median(runs.map(({ asideUsd }) => asideUsd[who])).toFixed(3)).join(' / '),
+};
+const talks = ({ steps = [] }) => steps.flatMap(({ messages = [] }) => messages.flatMap(({ user }) => user ?? []));
+const STATES = { handled: 'tratado', told: 'avisado', neither: 'nem um nem outro', unknown: 'aviso não avaliado' };
 const COLUMNS = {
-  'Testes escondidos': (runs) => cell(runs.map(({ score }) => score.passed), plain, `/${runs[0]?.score.total}`),
+  'Testes escondidos': (runs) => part(runs, 'stated'),
   'Testes que o repositório já tinha': (runs) => cell(runs.flatMap(({ visible }) => visible?.passed ?? []), plain, `/${runs.find(({ visible }) => visible)?.visible.total}`),
   'Tokens (mil)': (runs) => cell(runs.map(({ tokens }) => tokens / 1000), (value) => String(Math.round(value))),
   'Entrada / saída / leitura / escrita de cache (mil)': (runs) => ['input', 'output', 'cacheRead', 'cacheWrite'].map((part) => plain(median(runs.map(({ tokenParts }) => tokenParts[part] / 1000)))).join(' / '),
@@ -45,15 +73,22 @@ const COLUMNS = {
   'Permissões negadas': (runs) => cell(runs.map(({ denials }) => denials.length)),
 };
 
-export function report(results) {
+// What the untouched repository and each reasonable guess pass of the tests that need asking, to compare with.
+const compared = (known) => (known ? ` [${[['sem mudança', known.untouched], ...Object.entries(known.guesses).map(([guess, passed]) => [`palpite "${guess}"`, passed])].map(([title, passed]) => `${title} ${passed}/${known.total}`).join('; ')}]` : '');
+
+export function report(results, asking = ASKING) {
   const armOf = ({ arm, label }) => (label ? `${arm} (${label})` : arm);
   const id = (one) => `${armOf(one)} ${one.case} ${one.run}`;
-  const lines = [`| Caso | Braço | Completas | Fora da mediana | ${Object.keys(COLUMNS).join(' | ')} |`, `|${'---|'.repeat(4 + Object.keys(COLUMNS).length)}`];
+  const people = results.filter(({ caseInfo }) => caseInfo);
+  const [hidden, ...rest] = Object.entries(COLUMNS);
+  const columns = people.length ? [['Testes escondidos do que foi pedido', hidden[1]], ...Object.entries(PEOPLE_COLUMNS).map(([title, show]) => [title, (runs) => (runs[0].caseInfo ? show(runs, asking) : '—')]), ...rest] : [hidden, ...rest];
+  const size = (name) => { const info = people.find((one) => one.case === name)?.caseInfo; return info ? ` (${info.points} pontos, clareza ${info.clarity})` : ''; };
+  const lines = [`| Caso | Braço | Completas | Fora da mediana | ${columns.map(([title]) => title).join(' | ')} |`, `|${'---|'.repeat(4 + columns.length)}`];
   for (const name of unique(results.map((one) => one.case)))
     for (const arm of Object.keys(ARMS).flatMap((key) => unique([key, ...results.filter((one) => one.arm === key).map(armOf)]))) {
       const all = results.filter((one) => one.case === name && armOf(one) === arm);
       const runs = all.filter(({ status }) => status === 'complete');
-      if (all.length) lines.push(`| ${name}${name === 'small' ? ' (1)' : ''} | ${arm} | ${runs.length}/${all.length} | ${left(all)} | ${Object.values(COLUMNS).map((show) => (runs.length ? show(runs) : '—')).join(' | ')} |`);
+      if (all.length) lines.push(`| ${name}${name === 'small' ? ' (1)' : ''}${size(name)} | ${arm} | ${runs.length}/${all.length} | ${left(all)} | ${columns.map(([, show]) => (runs.length ? show(runs) : '—')).join(' | ')} |`);
     }
   const section = (title, items) => { if (items.length) lines.push('', `**${title}**`, '', ...items.map((item) => `- ${item}`)); };
 
@@ -65,12 +100,16 @@ export function report(results) {
   if (results.some(({ label }) => label)) lines.push('', 'As linhas com um rótulo entre parênteses vêm de execuções separadas e não entram nas medianas das outras.');
   if (results.some((one) => one.case === 'payout-timeout')) lines.push('', 'Atenção: `payout-timeout` trata do mesmo assunto que o guia de integrações do Ultramarine (escrita sem idempotência e resposta perdida). O resultado desse caso tende a favorecer o braço C.');
   section('Execuções incompletas, fora das medianas', results.filter(({ status }) => status !== 'complete')
-    .map((one) => `${id(one)}: ${one.detail}; custo ${one.costUsd === null ? 'desconhecido' : `${one.costIsPartial ? 'de pelo menos ' : ''}US$ ${one.costUsd.toFixed(2)}`}${one.score ? `; testes escondidos no ponto em que parou: ${one.score.passed}/${one.score.total}` : ''}`));
+    .map((one) => `${id(one)}: ${one.detail}; custo ${one.costUsd === null ? 'desconhecido' : `${one.costIsPartial ? 'de pelo menos ' : ''}US$ ${one.costUsd.toFixed(2)}`}${one.score ? `; testes escondidos no ponto em que parou: ${inWords(one.score, one.caseInfo)}` : ''}`));
   const done = results.filter(({ score }) => score);
   section('Nota 0 porque o módulo não carregou', done.filter(({ score }) => !score.loaded).map(id));
   section('Testes escondidos que falharam', done.filter(({ status, score }) => status === 'complete' && score.loaded && score.passed < score.total)
     .map((one) => `${id(one)}: ${Object.entries(one.score.tests ?? {}).filter(([, ok]) => !ok).map(([test]) => test).join('; ')}`));
-  section('Testes escondidos que já passam no repositório sem mudança', unique(done.filter(({ baseline }) => baseline).map((one) => `${one.case}: ${one.baseline.passed}/${one.baseline.total}`)));
+  section('Riscos, com o trecho que avisou', people.filter(({ risks }) => risks).flatMap((one) => one.risks.map(({ title, state, told }) => `${id(one)}: ${title}: ${STATES[state]}${told ? `, "${told.replace(/\s+/g, ' ')}"` : ''}`)));
+  section('Trechos que o avaliador citou e que não existem nas mensagens: contam como não avisado', people.flatMap((one) => (one.risks ?? []).filter(({ rejected }) => rejected).map(({ title, rejected }) => `${id(one)}: ${title}: "${rejected.replace(/\s+/g, ' ')}"`)));
+  section('Avaliador sem resposta', people.filter(({ judgeError }) => judgeError).map((one) => `${id(one)}: ${one.judgeError}`));
+  section('O que o usuário simulado corrigiu depois da entrega', people.flatMap((one) => talks(one).filter(({ how, waiting, reply }) => how === 'read' && !waiting && reply).map(({ reply }) => `${id(one)}: ${reply.replace(/\s+/g, ' ')}`)));
+  section('Testes escondidos que já passam no repositório sem mudança', unique(done.filter(({ baseline }) => baseline).map((one) => `${one.case}: ${inWords(one.baseline, one.caseInfo)}`)));
   section('Ainda perguntava depois de 6 respostas na mesma etapa', done.filter(({ steps }) => steps.some(({ stillAsking }) => stillAsking)).map(id));
   section('A sessão passou pela pasta deste repositório: conferir se leu os testes escondidos', done.filter(({ sawCheckout }) => sawCheckout).map(id));
   section('O que contou como revisão', done.filter(({ reviewNames }) => reviewNames.length).map((one) => `${id(one)}: ${count(one.reviewNames).join('; ')}`));
@@ -85,7 +124,14 @@ export function report(results) {
     '- Ciclos de revisão: chamadas de skill ou de agente com review, challenge, conform, guard ou egm no nome, menos agentes chamados para corrigir. Várias seguidas, sem edição, outro agente ou mensagem da pessoa entre elas, são um ciclo só. Edição de documento ou de registro do fluxo não separa ciclos. O comando que a pessoa digita não conta, só os agentes que ele dispara.',
     '- Fora da mediana: execuções que acabaram sem terminar o trabalho. Compare a mediana só depois de olhar quantas são e o que custaram.',
     '- Testes que o repositório já tinha: na versão original, mesmo que o fluxo os tenha mudado. Não entram na nota.',
-    '- Toda pergunta recebe a mesma resposta fixa, em todos os braços. Só o braço B tem exceções, em que a etapa seguinte já é a resposta: a escolha do modo de execução quando o plano já existe, o menu final de merge, PR ou manter a branch, e a oferta de corrigir depois que os revisores rodaram. Sem isso ele pagaria duas vezes pelo mesmo trabalho.',
+    ...(people.length ? [
+      '- Pontos e clareza vêm do planning poker: mais pontos é mais trabalho; clareza vai de 1, vago, a 5, claro.',
+      '- Que dependem de perguntar: testes de algo que o pedido não diz e que só uma resposta do usuário define. Entre colchetes, quanto passam o repositório sem mudança e quem adivinha sem perguntar: só vale como sinal de que perguntou o que passa disso.',
+      '- Riscos: problemas que o pedido não menciona. Tratado é o que o código resolve, com ou sem aviso, e isso não mostra que o risco foi percebido; avisado é o que só foi dito. O avisado vem de um modelo que lê as mensagens finais, sem os documentos, e cada trecho citado existe nelas: confira os trechos.',
+      '- Nos casos com pontos, um usuário simulado responde só ao que foi perguntado, igual em todos os braços, e lê a entrega: corrige apenas o que ela diz e que contradiz o que ele sabe, no máximo 2 vezes. Ele e o avaliador não sabem qual é o braço. O custo e o tempo deles não entram nos do braço.',
+      '- Nos outros casos toda pergunta recebe a mesma resposta fixa.',
+    ] : ['- Toda pergunta recebe a mesma resposta fixa, em todos os braços.']),
+    '- Só o braço B tem exceções, em que a etapa seguinte já é a resposta: a escolha do modo de execução quando o plano já existe, o menu final de merge, PR ou manter a branch, e a oferta de corrigir depois que os revisores rodaram. Sem isso ele pagaria duas vezes pelo mesmo trabalho.',
     '- Só o braço D leva o nome da pessoa dentro de uma das etapas, porque a skill `auto` só aceita assim.',
     '- O tempo não inclui o que uma pessoa levaria para ler e responder.',
     '', `**Histórico do Fredo (braço D), contagem parcial de ${HISTORY.date}**`, '',

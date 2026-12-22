@@ -1,20 +1,23 @@
 // Comparative benchmark: the same requests through four ways of working (bench/arms.mjs). Paid and run by hand.
-// Usage: node bench/run.mjs --max-usd <total> [--run-usd <ceiling of each run>] [--arm A,B,C,D] [--case <glob>] [--runs <n>] [--model <model>]
+// Usage: node bench/run.mjs --max-usd <total> [--run-usd <ceiling of each run>] [--arm A,B,C,D] [--case <glob>] [--runs <n>] [--model <model>] [--at-once <n>]
+// In a case with facts.md a simulated user answers, and a judge reads what the arm told about the risks (bench/people.mjs). The others get the fixed reply.
 // Then:  node bench/report.mjs bench/results/<file>.jsonl
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, matchesGlob, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { ARMS, REPLY, pluginRoot } from './arms.mjs';
+import { behaviours } from './report.mjs';
+import { JUDGE_USD, USER_USD, judgeRisks, simulatedUser, skillNames } from './people.mjs';
 import { CLAUDE, copyPlugin, runPool, runSession, sessionArgs } from './session.mjs';
 
 const CASES = fileURLToPath(new URL('./cases/', import.meta.url));
 const CHECKOUT = fileURLToPath(new URL('../', import.meta.url));
 const RESULTS = fileURLToPath(new URL('./results/', import.meta.url));
-const CONCURRENCY = 2;
 const MAX_REPLIES = 6; // per step
+const MAX_CORRECTIONS = 2; // per run, by the simulated user after the last step
 // Of a whole run, the same for every arm. --max-budget-usd limits one message, also with --resume (checked with a real session, CLI 2.1.356),
 // so each message gets what is left and the number of messages of an arm does not change its ceiling.
 const SMALL = { usd: 6, minutes: 40 };
@@ -234,18 +237,23 @@ export function changedCode(copy, original) {
   return [...new Set([...before.keys(), ...after.keys()])].filter((file) => before.get(file) !== after.get(file));
 }
 
-// Hidden tests and the ones the repository came with, inside a tree that no session will see again.
-export const score = (tree, caseDir) => runChecks(tree, join(caseDir, 'hidden'), 'hidden-checks');
+// Hidden tests and the ones the repository came with, inside a tree that no session will see again. A test may change the files of its tree.
+// With `named`, only that test runs.
+export const score = (tree, caseDir, named) => runChecks(tree, join(caseDir, 'hidden'), 'hidden-checks', ['checks.mjs'], named);
+export const riskTests = (tree, caseDir, named) => runChecks(tree, join(caseDir, 'hidden'), 'hidden-checks', ['risks.mjs'], named);
 export const visibleTests = (tree, caseDir) => runChecks(tree, join(caseDir, 'repo/test'), 'visible-checks');
 
-function runChecks(tree, from, to) {
+async function runChecks(tree, from, to, only, named) {
   const folder = join(tree, to);
   cpSync(from, folder, { recursive: true });
-  const files = readdirSync(folder);
+  const files = only ?? readdirSync(folder);
   const names = files.flatMap((file) => [...readFileSync(join(folder, file), 'utf8').matchAll(/^test\('([^']+)'/gm)]).map(([, name]) => name);
   // Inside `node --test` this variable changes the output of another `node --test`.
   const { NODE_TEST_CONTEXT, ...env } = process.env;
-  const { stdout } = spawnSync(process.execPath, ['--test', '--test-reporter=tap', '--test-force-exit', '--test-timeout=10000', ...files.map((file) => `${to}/${file}`)], { cwd: tree, env, encoding: 'utf8', timeout: 60_000 });
+  // Not a synchronous call, which would stop the clock of the other runs. A failing test is an error here, with its output.
+  const stdout = await new Promise((resolve) => {
+    execFile(process.execPath, ['--test', '--test-reporter=tap', '--test-force-exit', '--test-timeout=10000', ...(named ? [`--test-name-pattern=^${named.replace(/[^\w ]/g, '\\$&')}$`] : []), ...files.map((file) => `${to}/${file}`)], { cwd: tree, env, encoding: 'utf8', timeout: 60_000, maxBuffer: 2 ** 26 }, (error, out) => resolve(out));
+  });
   const seen = new Map([...(stdout ?? '').matchAll(/^\s*(not )?ok \d+ - (.+?)\r?$/gm)].map(([, not, name]) => [name, !not]));
   const tests = Object.fromEntries(names.map((name) => [name, seen.get(name) === true]));
   const passed = Object.values(tests).filter(Boolean).length;
@@ -264,6 +272,7 @@ export function parseOptions(args) {
       'max-usd': { type: 'string' },
       'run-usd': { type: 'string' },
       model: { type: 'string', default: 'sonnet' },
+      'at-once': { type: 'string', default: '2' },
     },
   });
   const maxUsd = Number(values['max-usd']);
@@ -277,16 +286,20 @@ export function parseOptions(args) {
   if (!(Number.isInteger(runs) && runs > 0)) throw new Error('--runs takes a whole number from 1');
   const runUsd = values['run-usd'] === undefined ? undefined : Number(values['run-usd']);
   if (runUsd !== undefined && !(runUsd > 0 && runUsd < Infinity)) throw new Error('--run-usd takes the ceiling of each run, in US$');
-  return { arms, cases, runs, maxUsd, runUsd, model: values.model };
+  const atOnce = Number(values['at-once']);
+  if (!(Number.isInteger(atOnce) && atOnce > 0)) throw new Error('--at-once takes a whole number from 1');
+  return { arms, cases, runs, maxUsd, runUsd, model: values.model, atOnce };
 }
 
+// `usd` is all that a run may spend; `aside` is the part for the simulated user and the judge, which the arm cannot use.
+const withPeople = (name, usd) => (existsSync(join(CASES, name, 'facts.md')) ? { usd: usd + USER_USD + JUDGE_USD, aside: USER_USD + JUDGE_USD } : { usd });
 export function planRuns({ arms, cases, runs, maxUsd, runUsd }) {
   const plan = [];
   for (let n = 1; n <= runs; n++)
     for (const name of cases)
       for (const arm of arms) {
         const { usd, minutes } = CEILINGS[name] ?? DEFAULT_CEILING;
-        if ((ARMS[arm].cases ?? cases).includes(name)) plan.push({ arm, name, n, usd: runUsd ?? usd, minutes });
+        if ((ARMS[arm].cases ?? cases).includes(name)) plan.push({ arm, name, n, ...withPeople(name, runUsd ?? usd), minutes });
       }
   if (!plan.length) throw new Error('nothing to run: arm D only runs login-rate-limit');
   // Never lowered in silence: a run cut early says nothing about its arm.
@@ -303,14 +316,28 @@ export function notRun({ arm, name, n }, detail, usd, model) {
   return { ...summarize([], { error: detail, reason: idle ? 'not started' : 'error' }), ...(idle ? { costUsd: 0, costIsPartial: false } : {}), arm, case: name, run: n, model, harness: commitOfCheckout(), usd };
 }
 
+// Behaviours that the request states, the ones that only an answer of the user settles, and the risks: never one number.
+export function scoreText({ score: scored, risks, caseInfo }) {
+  if (!scored) return 'no score';
+  if (!caseInfo) return `${scored.passed}/${scored.total}`;
+  const { stated, asking } = behaviours(scored, caseInfo);
+  const count = (state) => risks.filter((one) => one.state === state).length;
+  return `stated ${stated.passed}/${stated.total}, asking ${asking.passed}/${asking.total}, risks ${count('handled')} handled ${count('told')} told ${count('neither')} neither`;
+}
+
 const parseLines = (text) => text.split('\n').flatMap((line) => { try { return [JSON.parse(line)]; } catch { return []; } });
 
-export async function runOne({ arm, name, n, usd, minutes }, { model, transcripts, cliVersion, send = runSession }) {
+export async function runOne({ arm, name, n, usd: total, aside = 0, minutes }, { model, transcripts, cliVersion, send = runSession, think, casesDir = CASES }) {
   const { plugins, steps, handoff } = ARMS[arm];
+  const usd = total - aside;
+  const caseDir = join(casesDir, name);
+  const optional = (file) => (existsSync(join(caseDir, file)) ? readFileSync(join(caseDir, file), 'utf8') : undefined);
+  const facts = optional('facts.md');
+  const caseInfo = facts && JSON.parse(optional('case.json'));
   // The sessions see these names: nothing in them says that this is a benchmark.
   const work = realpathSync(mkdtempSync(join(tmpdir(), 'work-')));
   const dir = join(work, 'shop');
-  cpSync(join(CASES, name, 'repo'), dir, { recursive: true });
+  cpSync(join(caseDir, 'repo'), dir, { recursive: true });
   git(dir, 'init', '-q', '-b', 'main');
   for (const [key, value] of [['user.name', 'Bench'], ['user.email', 'bench@example.com'], ['core.autocrlf', 'false'], ['commit.gpgsign', 'false']]) git(dir, 'config', key, value);
   git(dir, 'add', '-A');
@@ -327,20 +354,39 @@ export async function runOne({ arm, name, n, usd, minutes }, { model, transcript
     return to;
   });
 
-  const request = readFileSync(join(CASES, name, 'request.md'), 'utf8').trim();
+  const request = readFileSync(join(caseDir, 'request.md'), 'utf8').trim();
   const transcript = join(transcripts, `${arm}-${name}-${n}.jsonl`);
   const events = [];
   const steplog = [];
   const started = Date.now();
   const exit = {};
+  const skills = facts ? skillNames() : [];
+  const person = facts && simulatedUser({ request, facts, skills, think });
+  const conversation = [];
+  const spentAside = { user: 0, judge: 0 };
+  let talkedMs = 0; // of the simulated user, which is not time of the arm
+  let corrections = 0;
+  // What the person says next, or undefined to go on. Its cost and the facts it used stay in the raw data.
+  const talk = async (how, message) => {
+    const from = Date.now();
+    const { reply, error, ...said } = await person[how](conversation, USER_USD - spentAside.user);
+    talkedMs += Date.now() - from;
+    spentAside.user += said.costUsd;
+    message.user = { how, reply, error, ...said };
+    if (error) Object.assign(exit, { error: `simulated user: ${error}`, reason: 'simulated user' });
+    else if (reply) console.log(`  ${arm} ${name} ${n}: the user ${how === 'read' && !said.waiting ? 'corrects' : 'answers'}, ${said.facts.length} facts`);
+    return reply;
+  };
   let session;
-  for (const step of steps(request, name)) {
+  const all = steps(request, name);
+  for (const step of all) {
     const messages = [];
+    let replies = 0;
     const stepStart = events.length;
     steplog.push({ step, messages });
-    for (let prompt = step; ; prompt = REPLY) {
+    for (let prompt = step; prompt; ) {
       const spent = summarize(events).costUsd ?? 0;
-      const left = minutes - (Date.now() - started) / 60_000;
+      const left = minutes - (Date.now() - started - talkedMs) / 60_000;
       if (spent >= usd || left <= 0) { Object.assign(exit, spent >= usd ? { error: 'out of budget between messages', reason: 'budget' } : { error: 'out of time between messages', reason: 'time' }); break; }
       const sentAt = Date.now();
       const { stdout, stderr, timedOut } = await send({
@@ -358,43 +404,73 @@ export async function runOne({ arm, name, n, usd, minutes }, { model, transcript
       console.log(`  ${arm} ${name} ${n}: ${step.split(/\s/, 1)[0].slice(0, 45)} message ${messages.length}, US$ ${answer?.total_cost_usd?.toFixed(3) ?? '?'}${asked ? ', asks' : ''}`);
       if (timedOut) exit.timedOut = true;
       else if (!answer) exit.error = stderr.trim().slice(0, 300) || 'no result';
-      const missing = missingCommands(turn, steps(request, name));
+      const missing = missingCommands(turn, all);
       if (missing.length) exit.error = `arm not set up: ${missing.join(', ')} not available`;
-      if (summarize(events, exit).status === 'incomplete' || !asked) break;
+      if (summarize(events, exit).status === 'incomplete') break;
+      // The request is already in front of the person.
+      conversation.push(...(events[0].text === prompt && conversation.length === 0 ? [] : [{ from: 'user', text: prompt }]), { from: 'agent', text: final });
+      let next;
+      if (!asked) {
+        // The delivery: read for a decision left to the person, or for something that contradicts the facts.
+        if (!person || step !== all.at(-1) || corrections >= MAX_CORRECTIONS) break;
+        next = await talk('read', messages.at(-1));
+        if (!next) break;
+        if (!messages.at(-1).user.waiting) { corrections++; prompt = next; continue; }
+      }
       const answered = handoff?.[step.split(/\s/, 1)[0]];
       const has = (folder) => trees(dir).some(({ path }) => path && existsSync(join(path, folder)));
-      if (answered?.({ final, asks, has, agents: summarize(events.slice(stepStart)).agents })) { steplog.at(-1).answeredByNextStep = true; break; }
-      if (messages.length > MAX_REPLIES) { steplog.at(-1).stillAsking = true; break; }
+      if (asked && answered?.({ final, asks, has, agents: summarize(events.slice(stepStart)).agents })) { steplog.at(-1).answeredByNextStep = true; break; }
+      if (replies >= MAX_REPLIES) { steplog.at(-1).stillAsking = true; break; }
+      replies++;
+      prompt = next ?? (person ? await talk('answer', messages.at(-1)) : REPLY);
     }
     if (summarize(events, exit).status === 'incomplete') break;
   }
   if (summarize(events, exit).status === 'complete' && steplog.at(-1).stillAsking) Object.assign(exit, { error: `still asking after ${MAX_REPLIES} replies`, reason: 'stalled' });
-  const seconds = Math.round((Date.now() - started) / 1000);
+  const seconds = Math.round((Date.now() - started - talkedMs) / 1000);
 
   const copy = join(work, 'scored');
   const untouched = join(work, 'untouched');
+  const scoredRisks = join(work, 'scored-risks');
   const left = {};
   try {
-    cpSync(join(CASES, name, 'repo'), untouched, { recursive: true });
+    cpSync(join(caseDir, 'repo'), untouched, { recursive: true });
     left.tree = takeTree(dir, copy);
     left.changed = changedCode(copy, untouched);
     if (!left.changed.length && summarize(events, exit).status === 'complete') Object.assign(exit, { error: 'ended without changing anything but documents', reason: 'no change' });
     const { words, files } = artifacts(dir, base, copy, left.tree.candidates);
-    Object.assign(left, { artifactWords: words, artifactFiles: files, score: score(copy, join(CASES, name)), visible: visibleTests(copy, join(CASES, name)) });
-    const { passed, total } = score(untouched, join(CASES, name));
-    left.baseline = { passed, total };
+    Object.assign(left, { artifactWords: words, artifactFiles: files });
+    if (caseInfo?.risks.some(({ check }) => check)) {
+      cpSync(copy, scoredRisks, { recursive: true });
+      left.riskTests = await riskTests(scoredRisks, caseDir);
+    }
+    Object.assign(left, { score: await score(copy, caseDir), visible: await visibleTests(copy, caseDir) });
+    const { passed, total, tests } = await score(untouched, caseDir);
+    left.baseline = { passed, total, tests };
   } catch (error) {
     exit.error ??= `not scored: ${error.message}`; // what it cost is still known
+  }
+  if (caseInfo) {
+    const messages = events.filter(({ type, result }) => type === 'result' && result).map(({ result }) => result);
+    const judged = messages.length ? await judgeRisks({ risks: caseInfo.risks, messages, skills, think }) : { error: 'no messages', costUsd: 0, verdicts: {} };
+    spentAside.judge = judged.costUsd;
+    left.judgeError = judged.error;
+    left.risks = caseInfo.risks.map(({ id, title, check }) => {
+      const handled = check === null ? null : left.riskTests?.tests[check] ?? false;
+      const { quote: told, ...rest } = judged.verdicts[id] ?? {};
+      return { id, title, state: handled ? 'handled' : told ? 'told' : judged.error ? 'unknown' : 'neither', handled, told: told ?? null, ...rest };
+    });
   }
   const { artifactWords, ...found } = left;
   const summary = summarize(events, { ...exit, seconds, artifactWords });
   // The repository of the run stays, so that a result can be looked at.
-  for (const used of [copy, untouched, join(work, 'plugins')]) rmSync(used, { recursive: true, force: true, maxRetries: 5 });
+  for (const used of [copy, scoredRisks, untouched, join(work, 'plugins')]) rmSync(used, { recursive: true, force: true, maxRetries: 5 });
   return {
     arm, case: name, run: n, model, ceiling: { usd, minutes }, cliVersion, harness, plugins: versions, startedAt: new Date(started).toISOString(), ...summary,
     ...found, steps: steplog, dir, transcript, sawCheckout: sawFolder(events, CHECKOUT),
+    ...(caseInfo ? { caseInfo: { points: caseInfo.points, clarity: caseInfo.clarity, asking: caseInfo.asking }, corrections, asideUsd: spentAside } : {}),
     // A message without a result has an unknown cost: count the whole ceiling as spent.
-    usd: summary.costIsPartial ? usd : summary.costUsd ?? usd,
+    usd: (summary.costIsPartial ? usd : summary.costUsd ?? usd) + spentAside.user + spentAside.judge,
   };
 }
 
@@ -406,7 +482,7 @@ async function main(args) {
     plan = planRuns(options);
     for (const { arm } of plan) ARMS[arm].plugins.forEach((plugin) => pluginRoot(plugin));
   } catch (error) {
-    console.error(`${error.message}\nusage: node bench/run.mjs --max-usd <total> [--run-usd <ceiling of each run>] [--arm A,B,C,D] [--case <glob>] [--runs <n>] [--model <model>]`);
+    console.error(`${error.message}\nusage: node bench/run.mjs --max-usd <total> [--run-usd <ceiling of each run>] [--arm A,B,C,D] [--case <glob>] [--runs <n>] [--model <model>] [--at-once <n>]`);
     return 2;
   }
   const id = new Date().toISOString().replace(/[:.]/g, '-');
@@ -415,14 +491,14 @@ async function main(args) {
   const file = `${transcripts}.jsonl`;
   const cliVersion = spawnSync(CLAUDE, ['--version'], { encoding: 'utf8' }).stdout?.trim();
   const results = await runPool(plan, {
-    concurrency: CONCURRENCY,
+    concurrency: options.atOnce,
     maxUsd: options.maxUsd,
     run: (one) => runOne(one, { model: options.model, transcripts, cliVersion }),
     failed: (one, detail, usd) => notRun(one, detail, usd, options.model),
     done: (result) => {
       appendFileSync(file, `${JSON.stringify(result)}\n`);
-      const { arm, score: scored, status, detail, costUsd, seconds } = result;
-      console.log(`${status} ${arm} ${result.case} ${result.run}: ${scored ? `${scored.passed}/${scored.total}` : 'no score'}, US$ ${costUsd?.toFixed(3) ?? 'unknown'}, ${seconds}s ${detail ?? ''}`);
+      const { arm, status, detail, costUsd, seconds } = result;
+      console.log(`${status} ${arm} ${result.case} ${result.run}: ${scoreText(result)}, US$ ${costUsd?.toFixed(3) ?? 'unknown'}, ${seconds}s ${detail ?? ''}`);
     },
   });
   console.log(`counted as spent: US$ ${results.reduce((sum, { usd }) => sum + usd, 0).toFixed(3)}\n${file}`);

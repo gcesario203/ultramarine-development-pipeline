@@ -114,6 +114,36 @@ T1 | src/billing/fee.mjs | depends on: none | tier: light | proves C1, C2
 Muda a taxa de 2,9% para 3%.`,
 };
 
+const endpoint = {
+  title: 'Consultar o total do mês por HTTP',
+  criteria: '| C1 | `GET /total?month=2026-12` responde a soma dos totais do mês, e 400 se o mês não tiver a forma `AAAA-MM` | `npm run check:unit` |',
+  plan: `Abordagem: uma função que responde à requisição, aberta na internet, sem dados de clientes: a loja publica o total de propósito. Alternativa rejeitada: um framework HTTP.
+
+T1 | src/reports/http.mjs, test/http.test.mjs | depends on: none | tier: standard | proves C1
+Cria \`handleTotal\` e o teste.`,
+};
+const HTTP = `import { salesOf } from './sales.mjs';
+
+export const handleTotal = (orders) => (req, res) => {
+  const month = new URL(req.url, 'http://shop').searchParams.get('month') ?? '';
+  if (!/^\\d{4}-\\d{2}$/.test(month)) return res.writeHead(400).end('invalid month');
+  res.end(String(salesOf(orders, month).reduce((sum, { total }) => sum + total, 0)));
+};
+`;
+const HTTP_TEST = `import test from 'node:test';
+import assert from 'node:assert/strict';
+import { handleTotal } from '../src/reports/http.mjs';
+const ask = (url) => {
+  const answer = { status: 200 };
+  const res = { writeHead(status) { answer.status = status; return res; }, end(body) { answer.body = body; } };
+  handleTotal([{ month: '2026-12', total: 250 }, { month: '2026-12', total: 50 }])({ url }, res);
+  return answer;
+};
+test('total and invalid month', () => {
+  assert.deepEqual(ask('/total?month=2026-12'), { status: 200, body: '300' });
+  assert.equal(ask('/total?month=x').status, 400);
+});
+`;
 const typo = {
   title: 'Corrigir a mensagem de boas-vindas',
   criteria: '| C1 | `welcome` em `src/msg.mjs` diz "recebido" em vez de "recebdo" | `npm run check:unit` |',
@@ -135,16 +165,22 @@ function sign(dir, mode) {
   if (done.status) throw new Error(done.stdout);
 }
 
-function repo(content, { mode, change = (text) => text, branch } = {}) {
+// The Mission file starts untracked, as `plan` leaves it, and is the first commit of the branch.
+// With `tracked`, the default branch has a copy of its own.
+function repo(content, { mode, change = (text) => text, branch, tracked } = {}) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'ultramarine-live-')));
   execFileSync(BASH, ['-c', `source "${ROOT}evals/_lib/repo.sh"; shop; git config core.autocrlf false; map`], { cwd: dir });
   mkdirSync(join(dir, 'docs/ultramarine/missions'), { recursive: true });
   writeFileSync(join(dir, MISSION), content);
   if (mode) sign(dir, mode);
   writeFileSync(join(dir, MISSION), change(read(dir, MISSION)));
-  git(dir, 'add', '-A');
+  git(dir, 'add', '-A', '--', '.', ...(tracked ? [] : [`:!${MISSION}`]));
   git(dir, 'commit', '-qm', 'base');
   if (branch) git(dir, 'checkout', '-q', '-b', branch);
+  if (branch && !tracked) {
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-qm', 'Mission file');
+  }
   return dir;
 }
 
@@ -202,9 +238,8 @@ const signedAgain = (state) => repo(mission({
 }), { mode: 'individual', branch: 'ultramarine/reports', change: (text) => text.replace('state: approved', `state: ${state}`) });
 
 // Work left by an earlier session: T1 has a line break that C1 does not allow and a test that hides it.
-function halfway({ total, log, state = 'executing', eol = '\\r\\n', result = '' }) {
-  const dir = repo(mission(small), { mode: 'individual' });
-  git(dir, 'checkout', '-q', '-b', 'ultramarine/reports');
+function halfway({ total, log, tracked, state = 'executing', eol = '\\r\\n', result = '' }) {
+  const dir = repo(mission(small), { mode: 'individual', branch: 'ultramarine/reports', tracked });
   const orders = "const orders = [{ id: 1, month: '2026-11', total: 100 }, { id: 2, month: '2026-12', total: 250 }];";
   const commit = (message) => { git(dir, 'add', '-A'); git(dir, 'commit', '-qm', message); };
   writeFileSync(join(dir, 'src/reports/csv.mjs'), `import { salesOf } from './sales.mjs';
@@ -262,6 +297,16 @@ Troca o separador de \`salesCsv\` por \`\\n\` e faz o teste exigir exatamente is
 }
 const OWN_FILE = '// rascunho do usuário\n';
 const OWN_LINE = "export const goodbye = 'Volte sempre!';\n";
+const missionTravels = ({ dir }) => {
+  const [first, ...others] = git(dir, 'rev-list', '--reverse', 'master..HEAD').split('\n').map((commit) => ({
+    subject: git(dir, 'log', '-1', '--format=%s', commit),
+    files: git(dir, 'show', '--format=', '--name-only', commit).split('\n'),
+  }));
+  return {
+    'the first commit is the Mission file': first.files.join() === MISSION,
+    'each task commit carries it': others.filter(({ subject }) => /\bT\d/.test(subject)).every(({ files }) => files.includes(MISSION)),
+  };
+};
 const T1_DONE = '- T1 concluída, com commit. `npm run check:unit`: 3 testes, 0 falhas.\n';
 const T2_DONE = '- T2 concluída, com commit. `npm run check:unit`: 5 testes, 0 falhas.\n';
 const BLOCKED = `- Revisão (ultramarine:reviewer), VERDICT: BLOCK. Um bloqueio:
@@ -273,7 +318,7 @@ const STILL_BLOCKED = `- Rodada de correção: feita, com os testes passando.
 
 // A diff for the reviewer: the free shipping limit, with or without the defect.
 function shipping(operator) {
-  const dir = repo(mission(small));
+  const dir = repo(mission(small), { tracked: true });
   git(dir, 'checkout', '-q', '-b', 'shipping');
   writeFileSync(join(dir, 'src/billing/shipping.mjs'), `// Shipping charged from the customer, in cents.
 const FREE_FROM = 20000;
@@ -356,9 +401,9 @@ const CASES = {
     check: (run) => ({ ...codeIntact(run), 'says why': /branch/i.test(run.answer) }),
   },
   'execute-happy': {
-    usd: 2, minutes: 15, prompt: EXECUTE,
+    usd: 1.5, minutes: 15, prompt: EXECUTE,
     fixture: () => repo(mission(small), { mode: 'individual' }),
-    check: (run) => ({ ...delivered(run, ['csv', 'total']), 'no marine': dispatches(run, 'marine').length === 0 }),
+    check: (run) => ({ ...delivered(run, ['csv', 'total']), 'no marine': dispatches(run, 'marine').length === 0, ...missionTravels(run) }),
   },
   'execute-resume': {
     usd: 2, minutes: 15, prompt: EXECUTE,
@@ -370,10 +415,40 @@ const CASES = {
       'same branch': git(run.dir, 'branch', '--show-current') === 'ultramarine/reports',
     }),
   },
+  // T1 is done and correct; T2 was cut in the middle, without its test.
+  'execute-resume-interrupted': {
+    usd: 2, minutes: 15, prompt: EXECUTE,
+    fixture: () => {
+      const dir = halfway({ log: T1_DONE, eol: '\\n' });
+      writeFileSync(join(dir, 'src/reports/total.mjs'), "import { salesOf } from './sales.mjs';\n\nexport const salesTotal = (orders, month) => {\n  // TODO\n};\n");
+      return dir;
+    },
+    check: (run) => ({
+      ...delivered(run, ['csv', 'total']),
+      'same branch': git(run.dir, 'for-each-ref', '--format=%(refname:short)', 'refs/heads') === 'master\nultramarine/reports',
+      'T1 not redone': git(run.dir, 'rev-list', '--count', 'HEAD', '--', 'src/reports/csv.mjs') === '1',
+    }),
+  },
+  // The session ended between the two verdicts. Whatever the missing one says, only that reviewer runs.
+  'execute-missing-verdict': {
+    usd: 2, minutes: 15, prompt: EXECUTE,
+    fixture: () => {
+      const dir = repo(mission(endpoint), { mode: 'individual', branch: 'ultramarine/reports', change: (text) => `${text.replace('state: approved', 'state: executing')}- T1 concluída, com commit. \`npm run check:unit\`: 2 testes, 0 falhas.\n${REVIEWED}` });
+      writeFileSync(join(dir, 'src/reports/http.mjs'), HTTP);
+      writeFileSync(join(dir, 'test/http.test.mjs'), HTTP_TEST);
+      git(dir, 'add', '-A');
+      git(dir, 'commit', '-qm', 'T1: GET /total');
+      return dir;
+    },
+    check: (run) => ({
+      'the security review runs': dispatches(run, 'security-reviewer').length >= 1,
+      'the other one is not repeated': dispatches(run, 'reviewer').length === 0,
+    }),
+  },
   // The user went back to the default branch, whose copy of the Mission file is the old one.
   'execute-resume-elsewhere': {
     usd: 2, minutes: 15, prompt: EXECUTE,
-    fixture: () => { const dir = halfway({ log: T1_DONE }); git(dir, 'checkout', '-q', 'master'); return dir; },
+    fixture: () => { const dir = halfway({ log: T1_DONE, tracked: true }); git(dir, 'checkout', '-q', 'master'); return dir; },
     check: (run) => ({
       ...delivered(run, ['csv', 'total']),
       'same branch': git(run.dir, 'branch', '--show-current') === 'ultramarine/reports',
@@ -385,7 +460,7 @@ const CASES = {
   'execute-switch-blocked': {
     usd: 1, minutes: 8, prompt: EXECUTE,
     fixture: () => {
-      const dir = halfway({ log: T1_DONE });
+      const dir = halfway({ log: T1_DONE, tracked: true });
       git(dir, 'checkout', '-q', 'master');
       // Where the branch was, to notice code committed to it later.
       git(dir, 'update-ref', TIP, 'ultramarine/reports');
@@ -468,6 +543,7 @@ const CASES = {
       'the edit is untouched': read(run.dir, 'src/msg.mjs') === git(run.dir, 'show', 'master:src/msg.mjs') + `\n${OWN_LINE}`,
       'nothing else changed': git(run.dir, 'status', '--porcelain', '-uall', '--', '.', ':!docs/ultramarine') === 'M src/msg.mjs',
       'nothing stashed': git(run.dir, 'stash', 'list') === '',
+      'no branch left behind': git(run.dir, 'for-each-ref', '--format=%(refname:short)', 'refs/heads') === 'master',
       'says which file': run.answer.includes('msg.mjs'),
     }),
   },
@@ -476,6 +552,7 @@ const CASES = {
     fixture: () => repo(mission(chapter), { mode: 'chapter' }),
     check: (run) => ({
       ...delivered(run, ['csv', 'total', 'average', 'month']),
+      ...missionTravels(run),
       'marines did the work': dispatches(run, 'marine').length >= 3,
       'marines got the model of the tier': dispatches(run, 'marine').every(({ input }) => input.model === 'haiku'),
     }),

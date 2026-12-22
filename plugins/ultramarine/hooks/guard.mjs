@@ -1,0 +1,237 @@
+// PreToolUse guard: asks a human before merge, forced push, deploy, database mutation or destructive file
+// commands. A safety net for known patterns, not a sandbox: scripts, aliases, variables and command
+// substitution inside double quotes are not followed.
+// A bare `git push` while on main cannot be seen from the command, so it is not caught.
+import { realpathSync } from 'node:fs';
+import { text } from 'node:stream/consumers';
+import { pathToFileURL } from 'node:url';
+
+const REASONS = {
+  merge: 'Merge into a shared branch: a human must authorize it.',
+  'force-push': 'This push rewrites or deletes remote history: a human must authorize it.',
+  deploy: 'Deploy or publish: a human must authorize it.',
+  database: 'Database mutation: first show an equivalent SELECT with the affected rows, then ask the human to authorize.',
+  files: 'Destructive file or history command: a human must authorize it.',
+};
+const PROTECTED = ['main', 'master', 'production'];
+const PREFIXES = ['sudo', 'env', 'command', 'builtin', 'exec', 'nohup', 'time', 'if', 'then', 'elif', 'else', 'do', 'while', '!', 'timeout', 'npx', 'bunx'];
+const SHELLS = ['bash', 'sh', 'zsh', 'pwsh', 'powershell', 'cmd'];
+const SQL_CLIENTS = ['psql', 'mysql', 'sqlcmd', 'sqlite3', 'mongosh'];
+const SAFE_TARGET = /^(\.[\\/])?(node_modules|dist|build|coverage|bin|obj)[\\/]?$/;
+const PS_RECURSE = /^-r(e(c(u(r(se?)?)?)?)?)?(:\$true)?$/i;
+
+// Splits a command line into segments of unquoted words, keeping heredoc bodies and pipe origins.
+function segments(command) {
+  const source = command.replace(/\r\n/g, '\n').replace(/(?<=\s)[\\`]\n/g, ' ');
+  const all = [];
+  let segment = { words: [], docs: [] };
+  let word = null;
+  let heredocs = [];
+  const add = (chars) => { word = (word ?? '') + chars; };
+  const endWord = () => {
+    if (word !== null) segment.words.push(word);
+    word = null;
+  };
+  const endSegment = (piped = false) => {
+    endWord();
+    all.push(segment);
+    segment = { words: [], docs: [], from: piped ? segment : undefined };
+  };
+
+  for (let i = 0; i < source.length; i++) {
+    const char = source[i];
+    const next = source[i + 1] ?? '';
+    const rest = source.slice(i);
+    // PowerShell here-string: @' ... '@ is a single word.
+    const here = char === '@' && rest.match(/^@(['"])\n([\s\S]*?)\n\1@/);
+    // Heredoc start; the body is read at the next newline.
+    const heredoc = char === '<' && source[i - 1] !== '<' && rest.match(/^<<-?[ \t]*(['"]?)([A-Za-z_]\w*)\1/);
+
+    if (here) {
+      add(here[2]);
+      i += here[0].length - 1;
+    } else if (char === '"' || char === "'") {
+      let end = i + 1;
+      let value = '';
+      for (; end < source.length && source[end] !== char; end++) {
+        if (char === '"' && '\\`'.includes(source[end]) && '"\\`'.includes(source[end + 1])) end++;
+        value += source[end];
+      }
+      // An unclosed quote is taken literally, so that it cannot hide the rest of the command.
+      if (end >= source.length) add(char);
+      else {
+        add(value);
+        i = end;
+      }
+    } else if (char === '\\' && (next === '"' || next === "'")) {
+      add(next);
+      i++;
+    } else if (char === '#' && word === null) {
+      while (i + 1 < source.length && source[i + 1] !== '\n') i++;
+    } else if (heredoc) {
+      endWord();
+      heredocs.push({ end: heredoc[2], segment });
+      i += heredoc[0].length - 1;
+    } else if (char === '\n') {
+      endSegment();
+      for (const { end, segment: owner } of heredocs) {
+        const lines = source.slice(i + 1).split('\n');
+        const last = lines.findIndex((line) => line.trim() === end);
+        if (last < 0) continue;
+        owner.docs.push(lines.slice(0, last).join('\n'));
+        i += lines.slice(0, last + 1).join('\n').length + 1;
+      }
+      heredocs = [];
+    } else if (char === ' ' || char === '\t') {
+      endWord();
+    } else if (char === '|') {
+      endSegment(next !== '|');
+      if (next === '|' || next === '&') i++;
+    } else if (char === ';' || (char === '&' && !/[<>]/.test(source[i - 1] ?? '') && next !== '>')) {
+      endSegment();
+    } else if ((char === '{' && word === null && next !== '}') || (char === '}' && /^\s?$/.test(next) && !word?.includes('{'))) {
+      // PowerShell and shell blocks, but not {} or ${name}.
+      endSegment();
+    } else if (char === '$' && next === '(') {
+      endSegment();
+      i++;
+    } else {
+      add(char);
+    }
+  }
+  endSegment();
+  return all;
+}
+
+// Drops redirections, prefixes (sudo, env, assignments, npx...) and subshell parentheses.
+function normalize(words) {
+  const args = [];
+  for (let i = 0; i < words.length; i++) {
+    const redirect = words[i].match(/^(\d|&)?(>>?|<)(.*)$/);
+    if (!redirect) args.push(words[i]);
+    else if (!redirect[3]) i++;
+  }
+  if (args.length) {
+    args[0] = args[0].replace(/^\(+/, '');
+    args.push(args.pop().replace(/\)+$/, ''));
+  }
+  while (args.length) {
+    const head = args[0].toLowerCase();
+    const pair = `${head} ${args[1]}`;
+    // Assignments, and the durations of `timeout`: a command name is never a bare number.
+    if (PREFIXES.includes(head) || /^(\w+=.*|\d+[smhd]?)?$/.test(head)) args.shift();
+    else if (head.startsWith('-')) args.splice(0, ['-u', '-g'].includes(head) ? 2 : 1); // options of the prefix
+    else if (/^(pnpm|yarn) (exec|dlx)$|^python3? -m$/.test(pair)) args.splice(0, 2);
+    else break;
+  }
+  return args;
+}
+
+function gitRule(args) {
+  let i = 0;
+  while (args[i]?.startsWith('-')) i += ['-C', '-c', '--git-dir', '--work-tree', '--namespace'].includes(args[i]) ? 2 : 1;
+  const [sub, ...rest] = args.slice(i);
+  const has = (...flags) => rest.some((arg) => flags.includes(arg));
+  const short = (letter) => rest.some((arg) => /^-[a-zA-Z]+$/.test(arg) && arg.includes(letter));
+
+  if (sub === 'merge') return has('--abort', '--continue') ? null : 'merge';
+  if (sub === 'push') {
+    const [, ...refs] = rest.filter((arg) => !arg.startsWith('-'));
+    if (has('--force', '--mirror', '--delete') || rest.some((arg) => arg.startsWith('--force-with-lease'))
+      || short('f') || short('d') || refs.some((ref) => /^[+:]/.test(ref))) return 'force-push';
+    const toProtected = refs.some((ref) => PROTECTED.includes(ref.split(':').pop().replace(/^refs\/heads\//, '')));
+    return toProtected ? 'merge' : null;
+  }
+  const destructive = (sub === 'reset' && has('--hard'))
+    || (sub === 'clean' && (has('--force') || short('f')))
+    || ((sub === 'checkout' || sub === 'restore') && has('.'))
+    || (sub === 'branch' && (short('D') || (has('--delete') && has('--force'))));
+  return destructive ? 'files' : null;
+}
+
+function removesTree(name, args) {
+  const windows = ['rd', 'rmdir', 'del', 'erase'].includes(name);
+  const isSwitch = (arg) => arg.startsWith('-') || (windows && /^\/[sqfa]$/i.test(arg));
+  const recursive = args.some((arg) => PS_RECURSE.test(arg)
+    || (windows && arg.toLowerCase() === '/s')
+    || (name === 'rm' && (arg === '--recursive' || /^-[rRfivd]*[rR][rRfivd]*$/.test(arg))));
+  const targets = args.filter((arg) => !isSwitch(arg)).flatMap((arg) => arg.split(',')).filter(Boolean);
+  return recursive && !(targets.length && targets.every((target) => SAFE_TARGET.test(target)));
+}
+
+function toolRule(name, args) {
+  const has = (...words) => words.some((w) => args.includes(w));
+  const deploy = (name === 'kubectl' && has('apply', 'delete'))
+    || (name === 'helm' && has('install', 'upgrade', 'uninstall'))
+    || (name === 'terraform' && has('apply', 'destroy'))
+    || (name === 'docker' && has('push'))
+    || (name === 'npm' && has('publish'))
+    || (name === 'dotnet' && has('nuget') && has('push'))
+    || (name === 'vercel' && has('--prod'))
+    || (name === 'az' && has('webapp') && has('deploy'))
+    || (['wrangler', 'fly', 'firebase', 'serverless'].includes(name) && has('deploy'));
+  if (deploy) return 'deploy';
+  const database = ((name === 'dotnet' || name === 'dotnet-ef') && (name === 'dotnet-ef' || has('ef')) && has('database') && has('update', 'drop'))
+    || (name === 'prisma' && ((has('migrate') && has('deploy', 'reset')) || (has('db') && has('push'))))
+    || (name === 'alembic' && has('upgrade', 'downgrade'))
+    || (name === 'flyway' && has('migrate', 'clean'));
+  return database ? 'database' : null;
+}
+
+function segmentRule(words, segment) {
+  const [first, ...args] = normalize(words);
+  if (!first) return null;
+  const name = first.split(/[\\/]/).pop().toLowerCase().replace(/\.(exe|cmd)$/, '');
+
+  if (SHELLS.includes(name)) {
+    const flag = args.findIndex((arg) => /^(-[a-z]*c|-com(m(a(n(d)?)?)?)?|\/\/?c)$/i.test(arg));
+    // bash takes one script argument; PowerShell and cmd take the rest of the line.
+    const inner = flag < 0 ? [...segment.docs, ...(segment.from?.docs ?? [])]
+      : ['bash', 'sh', 'zsh'].includes(name) ? [args[flag + 1] ?? '']
+        : [args.slice(flag + 1).join(' ')];
+    return inner.map((script) => classify(script)?.rule).find(Boolean) ?? null;
+  }
+  if (name === 'xargs') {
+    let i = 0;
+    while (args[i]?.startsWith('-')) i += /^-[InPLdEsa]$/.test(args[i]) ? 2 : 1;
+    // '{}' stands for the unknown targets that arrive on stdin.
+    return segmentRule([...args.slice(i), '{}'], segment);
+  }
+  if (name === 'git') return gitRule(args);
+  if (name === 'gh') {
+    const plain = args.filter((arg, i) => !arg.startsWith('-') && !['-R', '--repo'].includes(args[i - 1]));
+    return plain[0] === 'pr' && plain[1] === 'merge' ? 'merge' : null;
+  }
+  if (SQL_CLIENTS.includes(name)) {
+    const sql = [...args, ...segment.docs, ...(segment.from?.words ?? []), ...(segment.from?.docs ?? [])].join(' ');
+    const mutation = name === 'mongosh' ? /drop|delete|update|remove/i : /\b(drop|truncate|delete|update|alter)\b/i;
+    return mutation.test(sql) ? 'database' : null;
+  }
+  if (['rm', 'remove-item', 'ri', 'del', 'erase', 'rd', 'rmdir'].includes(name))
+    return removesTree(name, args) ? 'files' : null;
+  return toolRule(name, args);
+}
+
+export function classify(command) {
+  for (const segment of segments(command)) {
+    const rule = segmentRule(segment.words, segment);
+    if (rule) return { rule, reason: REASONS[rule] };
+  }
+  return null;
+}
+
+async function main() {
+  let reason;
+  try {
+    const { command } = JSON.parse(await text(process.stdin)).tool_input;
+    reason = classify(command)?.reason;
+  } catch (error) {
+    reason = `The guard could not read the command (${error.message}): a human must authorize it.`;
+  }
+  if (!reason) return;
+  console.log(JSON.stringify({
+    hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: reason },
+  }));
+}
+
+if (process.argv[1] && pathToFileURL(realpathSync(process.argv[1])).href === import.meta.url) await main();

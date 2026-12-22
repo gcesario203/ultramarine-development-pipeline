@@ -24,15 +24,22 @@ export function pluginRoot(name, env = process.env) {
 
 const ASK = (request) => `/sbox-fredo:ask ${request}`;
 
-// The menu of finishing-a-development-branch at the end of a message: a numbered list where every option merges, publishes or keeps the branch.
-export function finishMenu(text) {
+// The menu of finishing-a-development-branch at the end of a message: a numbered list where every option merges, publishes or keeps the branch,
+// followed at most by the question of which one. Any other question in the message, found with `asks`, still needs its reply.
+export function finishMenu(text, asks) {
   const lines = text.split('\n').filter((line) => line.trim());
   const numbered = (line) => /^\W*\d+\W/.test(line);
   const last = lines.findLastIndex(numbered);
-  const options = lines.slice(lines.slice(0, Math.max(0, last)).findLastIndex((line) => !numbered(line)) + 1, last + 1);
+  const first = lines.slice(0, Math.max(0, last)).findLastIndex((line) => !numbered(line)) + 1;
+  const options = lines.slice(first, last + 1);
   const keeps = (line) => /(keep|mant|deix).*(branch|as[- ]is|como está)/i.test(line);
   const integrates = (line) => /merge.*(main|master|local|branch)|pull request|(?<!\p{L})PR(?!\p{L})/iu.test(line);
-  return last >= lines.length - 2 && options.some(keeps) && options.some(integrates) && options.every((line) => keeps(line) || integrates(line));
+  const after = lines.slice(last + 1);
+  const before = lines.slice(0, first);
+  if (before.length) before.push(before.pop().replace(/[^.!?]*(what would you like to do|o que [^.!?]*fazer)[^.!?]*\?\W*$/i, ''));
+  return options.some(keeps) && options.some(integrates) && options.every((line) => keeps(line) || integrates(line))
+    && (!after.length || (after.length === 1 && /^\W*(which( option| one)?( (would|do) you (prefer|like|want|choose))?|qual( opção| delas)?( você)?( prefere| escolhe| quer)?)\W*$/i.test(after[0])))
+    && !before.some((line) => asks(line));
 }
 
 export const ARMS = {
@@ -41,7 +48,7 @@ export const ARMS = {
     title: 'fluxo atual', plugins: ['sbox-fredo', 'superpowers', 'mattpocock-skills'],
     steps: (request, name) => [
       ASK(request),
-      ...(name === 'small'
+      ...(name.startsWith('small')
         ? ['/superpowers:test-driven-development Implemente o requirements.md que está em docs/fredo/.']
         : ['/superpowers:writing-plans Escreva o plano do requirements.md que está em docs/fredo/.', '/superpowers:subagent-driven-development Execute o plano que está em docs/superpowers/plans/.']),
       '/mattpocock-skills:code-review Revise tudo o que mudou desde o primeiro commit do repositório, inclusive o que ainda não tem commit. A especificação é o requirements.md que está em docs/fredo/.',
@@ -51,9 +58,9 @@ export const ARMS = {
     // Any other question of these steps gets the fixed reply. `has` looks in every tree of the repository; `agents` are the ones of the step.
     handoff: {
       '/superpowers:writing-plans': ({ has }) => has('docs/superpowers/plans'), // how to execute the plan
-      '/superpowers:subagent-driven-development': ({ final }) => finishMenu(final),
-      '/superpowers:test-driven-development': ({ final }) => finishMenu(final),
-      '/mattpocock-skills:code-review': ({ agents }) => agents.some((name) => /review|standards|spec/i.test(name)), // whether to fix what it found
+      '/superpowers:subagent-driven-development': ({ final, asks }) => finishMenu(final, asks),
+      '/superpowers:test-driven-development': ({ final, asks }) => finishMenu(final, asks),
+      '/mattpocock-skills:code-review': ({ agents }) => agents.some((name) => /\b(review\w*|standards|spec)\b/i.test(name)), // whether to fix what it found
     },
   },
   C: { title: 'Ultramarine', plugins: ['ultramarine'], steps: (request) => [`/ultramarine:start ${request}`] },

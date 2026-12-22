@@ -17,16 +17,24 @@ const CONCURRENCY = 2;
 const MAX_REPLIES = 6; // per step
 // Of a whole run, the same for every arm. --max-budget-usd limits one message, also with --resume (checked with a real session, CLI 2.1.356),
 // so each message gets what is left and the number of messages of an arm does not change its ceiling.
-const CEILINGS = { small: { usd: 6, minutes: 40 } };
+const SMALL = { usd: 6, minutes: 40 };
+const CEILINGS = { small: SMALL, 'small-text': SMALL };
 const DEFAULT_CEILING = { usd: 25, minutes: 120 };
 // `bash` is for the scripts some flows ship. It could start anything, network included: the list says what needs no approval and is not a sandbox.
 const SHELL = ['node', 'bash', 'npm test', 'npm run', 'git', 'ls', 'cat', 'head', 'tail', 'wc', 'grep', 'mkdir', 'pwd', 'cd', 'echo', 'date', 'test', 'basename', 'dirname'];
 const TOOLS = ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'Skill', 'Agent', 'Task', ...SHELL.map((command) => `Bash(${command}:*)`)];
 const NOT_OFFERED = ['PowerShell', 'WebFetch', 'WebSearch'];
 const REVIEW = /review|challenge|conform|guard|:egm-/i;
+// "Fix review findings" is work, unless the agent itself is a reviewer.
+const FIXES = /^\W*(fix|address|apply|resolve|implement|correct|corrig|aplic|resolv)/i;
+function isReview(name) {
+  const [, type, task] = name.match(/^(\S+): (.+)$/s) ?? [undefined, name, ''];
+  return REVIEW.test(type) || (REVIEW.test(task) && !FIXES.test(task));
+}
 const DOCUMENT = /\.(md|markdown|txt)$/i;
 // Not a document, nor what tools keep in folders and files that start with a dot.
 const isCode = (file) => !DOCUMENT.test(file) && !/(^|[\\/])(\.|node_modules[\\/])/.test(file);
+const inTree = (path) => path.replace(/^.*[\\/]\.?worktrees[\\/][^\\/]+[\\/]/, '');
 // The harness and the cases change with the checkout, ultramarine too; the version of a plugin does not.
 const commitOfCheckout = () => git(CHECKOUT, 'describe', '--always', '--dirty', '--exclude=*');
 
@@ -63,7 +71,7 @@ export function summarize(events, { timedOut = false, error, reason, seconds = 0
     .filter(({ type }) => type === 'tool_use').map((block) => [block.id, block]));
   const skills = [...calls.values()].filter(({ name }) => name === 'Skill').map(nameOf);
   const agents = [...calls.values()].filter(({ name }) => ['Agent', 'Task'].includes(name)).map(nameOf);
-  const reviewNames = [...skills, ...agents].filter((name) => REVIEW.test(name));
+  const reviewNames = [...skills, ...agents].filter(isReview);
   const cut = timedOut ? 'time' : reason ?? (last?.subtype === 'error_max_budget_usd' ? 'budget' : 'error');
   const denials = [...new Map(results.flatMap((event) => event.permission_denials ?? [])
     .map(({ tool_use_id: id, tool_name: tool, tool_input: input }) => [id, { tool, input: JSON.stringify(input ?? {}).slice(0, 300) }])).values()];
@@ -101,11 +109,11 @@ function reviewRounds(events) {
     for (const block of event.message.content) {
       if (block.type !== 'tool_use' || seen.has(block.id)) continue;
       seen.add(block.id);
-      if (REVIEW.test(nameOf(block) ?? '')) {
+      if (isReview(nameOf(block) ?? '')) {
         if (!open) rounds++;
         open = true;
       } else if (event.parent_tool_use_id) continue;
-      else if (['Agent', 'Task', 'SendMessage'].includes(block.name) || (['Write', 'Edit', 'NotebookEdit'].includes(block.name) && isCode(block.input.file_path ?? block.input.notebook_path ?? ''))) open = false;
+      else if (['Agent', 'Task', 'SendMessage'].includes(block.name) || (['Write', 'Edit', 'NotebookEdit'].includes(block.name) && isCode(inTree(block.input.file_path ?? block.input.notebook_path ?? '')))) open = false;
     }
   }
   return rounds;
@@ -355,7 +363,7 @@ export async function runOne({ arm, name, n, usd, minutes }, { model, transcript
       if (summarize(events, exit).status === 'incomplete' || !asked) break;
       const answered = handoff?.[step.split(/\s/, 1)[0]];
       const has = (folder) => trees(dir).some(({ path }) => path && existsSync(join(path, folder)));
-      if (answered?.({ final, has, agents: summarize(events.slice(stepStart)).agents })) { steplog.at(-1).answeredByNextStep = true; break; }
+      if (answered?.({ final, asks, has, agents: summarize(events.slice(stepStart)).agents })) { steplog.at(-1).answeredByNextStep = true; break; }
       if (messages.length > MAX_REPLIES) { steplog.at(-1).stillAsking = true; break; }
     }
     if (summarize(events, exit).status === 'incomplete') break;

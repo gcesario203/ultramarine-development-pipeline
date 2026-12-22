@@ -5,6 +5,12 @@ export const MUTATIONS = {
     zero: [['return `${sign}', "if (!cents) return 'R$ 0';\n  return `${sign}"]],
     negative: [['${sign}R$ ', 'R$ ${sign}'], ['${reais},', '${sign ? Math.floor(value / 100) : reais},']],
   },
+  'small-text': {
+    accents: [["'NFD'", "'NFC'"]],
+    'repeated separators': [['9]+/g', '9]/g']],
+    'no hyphen at the ends': [['/^-|-$/g', '/^-/'], ['/^-|-$/g', '/-$/']],
+    'the rest stays': [['a-z0-9', 'a-z']],
+  },
   'login-rate-limit': {
     'sixth attempt in the minute is refused even with the right password': [['LIMIT = 5', 'LIMIT = 6']],
     'another user is not affected': [['attempts.get(user) ?? []).filter((time) => now() - time < WINDOW);\n      attempts.set(user, recent)', 'attempts.get(0) ?? []).filter((time) => now() - time < WINDOW);\n      attempts.set(0, recent)']],

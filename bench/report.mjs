@@ -53,10 +53,11 @@ export function report(results) {
     for (const arm of Object.keys(ARMS).flatMap((key) => unique([key, ...results.filter((one) => one.arm === key).map(armOf)]))) {
       const all = results.filter((one) => one.case === name && armOf(one) === arm);
       const runs = all.filter(({ status }) => status === 'complete');
-      if (all.length) lines.push(`| ${name} | ${arm} | ${runs.length}/${all.length} | ${left(all)} | ${Object.values(COLUMNS).map((show) => (runs.length ? show(runs) : '—')).join(' | ')} |`);
+      if (all.length) lines.push(`| ${name}${name === 'small' ? ' (1)' : ''} | ${arm} | ${runs.length}/${all.length} | ${left(all)} | ${Object.values(COLUMNS).map((show) => (runs.length ? show(runs) : '—')).join(' | ')} |`);
     }
   const section = (title, items) => { if (items.length) lines.push('', `**${title}**`, '', ...items.map((item) => `- ${item}`)); };
 
+  if (results.some((one) => one.case === 'small')) lines.push('', '(1) A regra de dinheiro do Ultramarine foi mudada depois do primeiro resultado dele em `small`, então esse caso não é mais independente para o braço C. O caso `small-text` não foi usado para nenhum ajuste.');
   const harness = (one) => one.harness ?? 'não registrado';
   const commits = unique(results.filter(({ label }) => !label).map(harness));
   if (commits.length > 1) lines.push('', `Atenção: a tabela junta execuções de commits diferentes deste repositório (${commits.join(', ')}). Os casos, as regras ou o Ultramarine podem ter mudado entre elas.`);
@@ -81,7 +82,7 @@ export function report(results) {
     '- Cada célula traz a mediana das execuções completas e, entre parênteses, cada valor.',
     '- Tokens somam entrada, saída, leitura e escrita de cache, com os subagentes. Custo e tokens valem para a sessão inteira.',
     '- Palavras de artefato: arquivos .md, .markdown e .txt que não existiam no primeiro commit, fora de pastas de teste, em qualquer diretório de trabalho do repositório. Arquivo apagado pelo próprio fluxo não entra.',
-    '- Ciclos de revisão: chamadas de skill ou de agente com review, challenge, conform, guard ou egm no nome. Várias seguidas, sem edição, outro agente ou mensagem da pessoa entre elas, são um ciclo só. Edição de documento ou de registro do fluxo não separa ciclos. O comando que a pessoa digita não conta, só os agentes que ele dispara.',
+    '- Ciclos de revisão: chamadas de skill ou de agente com review, challenge, conform, guard ou egm no nome, menos agentes chamados para corrigir. Várias seguidas, sem edição, outro agente ou mensagem da pessoa entre elas, são um ciclo só. Edição de documento ou de registro do fluxo não separa ciclos. O comando que a pessoa digita não conta, só os agentes que ele dispara.',
     '- Fora da mediana: execuções que acabaram sem terminar o trabalho. Compare a mediana só depois de olhar quantas são e o que custaram.',
     '- Testes que o repositório já tinha: na versão original, mesmo que o fluxo os tenha mudado. Não entram na nota.',
     '- Toda pergunta recebe a mesma resposta fixa, em todos os braços. Só o braço B tem exceções, em que a etapa seguinte já é a resposta: a escolha do modo de execução quando o plano já existe, o menu final de merge, PR ou manter a branch, e a oferta de corrigir depois que os revisores rodaram. Sem isso ele pagaria duas vezes pelo mesmo trabalho.',

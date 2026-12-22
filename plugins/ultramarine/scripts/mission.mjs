@@ -54,10 +54,23 @@ export function approve(text, { name, mode, authorizes, date }) {
   const eol = front.includes('\r\n') ? '\r\n' : '\n';
   const kept = block.split(/\r?\n/).filter((line) => !Object.hasOwn(values, line.split(':')[0]));
   const lines = [...kept, ...Object.entries(values).map(([key, value]) => `${key}: ${value.trim()}`)];
-  // The Log is the last section. Execution counts failures and reviews only after the last of these lines.
-  const signOff = `- ${date.trim()} sign-off: ${name.trim()}, ${mode}${eol}`;
-  const body = text.slice(front.length);
-  return ['---', ...lines, '---', ''].join(eol) + body + (body.endsWith('\n') ? '' : eol) + signOff;
+  // Execution counts failures and reviews only after the last of these lines.
+  return append(['---', ...lines, '---', ''].join(eol) + text.slice(front.length), `${date.trim()} sign-off: ${name.trim()}, ${mode}`);
+}
+
+// The Log is the last section, so a new entry is always the last line of the file.
+function append(text, entry) {
+  const eol = text.match(FRONTMATTER)[0].includes('\r\n') ? '\r\n' : '\n';
+  return `${text}${text.endsWith('\n') ? '' : eol}- ${entry}${eol}`;
+}
+
+export function log(text, { entry, date }) {
+  const broken = structureErrors(text);
+  if (broken.length) throw new Error(broken.join('; '));
+  const line = (entry ?? '').replace(/\s*[\r\n\u2028\u2029]\s*/g, ' ').trim();
+  if (!line) throw new Error('the text of the entry is required');
+  if (/^[^\p{L}\p{N}]*sign-off[^\p{L}\p{N}]*:/iu.test(line)) throw new Error('only `approve` records a sign-off');
+  return append(text, `${date} ${line}`);
 }
 
 export function gate(text) {
@@ -171,16 +184,20 @@ function main(args) {
     allowPositionals: true,
     options: { name: { type: 'string' }, mode: { type: 'string' }, authorizes: { type: 'string' }, all: { type: 'boolean' } },
   });
-  const [command, file] = positionals;
+  const [command, file, ...entry] = positionals;
   if (command === 'list') {
     for (const line of listMissions(process.cwd(), values.all)) console.log(line);
     return [];
   }
-  if (!['approve', 'gate', 'close', 'lessons'].includes(command) || !file)
-    throw new Error('usage: mission.mjs approve <file> --name <n> --mode individual|chapter --authorizes <text> | gate|close|lessons <file> | list [--all]');
+  if (!['approve', 'gate', 'close', 'lessons', 'log'].includes(command) || !file || entry.length !== (command === 'log' ? 1 : 0))
+    throw new Error('usage: mission.mjs approve <file> --name <n> --mode individual|chapter --authorizes <text> | log <file> <text> | gate|close|lessons <file> | list [--all]');
   const text = readFileSync(file, 'utf8');
   if (command === 'approve') {
     writeFileSync(file, approve(text, { ...values, date: today() }));
+    return [];
+  }
+  if (command === 'log') {
+    writeFileSync(file, log(text, { entry: entry[0], date: today() }));
     return [];
   }
   if (command === 'gate') return gate(text);

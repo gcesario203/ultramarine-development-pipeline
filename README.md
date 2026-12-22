@@ -66,7 +66,7 @@ Tudo fica no projeto em que você trabalha, para entrar no Git:
 | `docs/ultramarine/lessons.md` | Lições, até 30 |
 | `.claude/skills/` | Skills criadas a partir de Lições, com Visto |
 
-O arquivo atual de uma Missão em andamento é o da branch dela.
+O arquivo atual de uma Missão em andamento é o da branch dela. O mapa e as Lições de uma Missão ainda sem merge também ficam só nessa branch: a próxima Missão não os vê.
 
 ## Limites
 

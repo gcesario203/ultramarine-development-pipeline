@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parse, planHash, approve, gate, closeCheck, lessonsCheck } from '../plugins/ultramarine/scripts/mission.mjs';
+import { parse, planHash, approve, gate, closeCheck, lessonsCheck, log } from '../plugins/ultramarine/scripts/mission.mjs';
 
 const path = (rel) => fileURLToPath(new URL(rel, import.meta.url));
 const SCRIPT = path('../plugins/ultramarine/scripts/mission.mjs');
@@ -283,3 +283,42 @@ test('list --all: closed Missions too, with what is missing in their delivery', 
   save('2026-12-21-login.md', 'draft');
   assert.deepEqual(all().at(-1), ['draft', 'working tree', undefined]);
 }));
+
+test('log appends one dated line at the end, and the gate still passes', () => {
+  const signed = approve(MISSION, OK);
+  const out = log(signed, { entry: 'T1 done: `npm test`, 3 pass', date: '2026-12-23' });
+  assert.equal(out, `${signed}- 2026-12-23 T1 done: \`npm test\`, 3 pass\n`);
+  assert.deepEqual(gate(out), []);
+  // A file that does not end in a line break.
+  assert.equal(log(signed.trimEnd(), { entry: 'T1', date: '2026-12-23' }), `${signed}- 2026-12-23 T1\n`);
+});
+test('log keeps CRLF and flattens line breaks', () => {
+  const signed = approve(MISSION.replace(/\n/g, '\r\n'), OK);
+  const out = log(signed, { entry: ' BLOCK:\r\n  one\n\ntwo\u2028three\n- 2026-12-23 sign-off: x ', date: '2026-12-23' });
+  assert.equal(out, `${signed}- 2026-12-23 BLOCK: one two three - 2026-12-23 sign-off: x\r\n`);
+  assert.deepEqual(gate(out), []);
+});
+test('log refuses a sign-off, an empty text and a broken file', () => {
+  const signed = approve(MISSION, OK);
+  for (const entry of ['sign-off: Ana, individual', '  Sign-off : Ana', '\nsign-off: Ana', '**sign-off:** Ana', '- sign-off: Ana'])
+    assert.throws(() => log(signed, { entry, date: '2026-12-23' }), /approve/, entry);
+  for (const entry of ['', ' \n ', undefined]) assert.throws(() => log(signed, { entry, date: '2026-12-23' }), /text/);
+  assert.throws(() => log('no frontmatter', { entry: 'x', date: '2026-12-23' }), /frontmatter/);
+});
+test('CLI: log writes the file, and leaves it alone on refusal', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ultramarine-'));
+  const file = join(dir, 'mission.md');
+  const run = (...args) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8' }).status;
+  try {
+    writeFileSync(file, approve(MISSION, OK));
+    assert.equal(run('log', file, 'T1 feita: `npm test`, 0 falhas'), 0);
+    assert.match(readFileSync(file, 'utf8'), /\n- \d{4}-\d{2}-\d{2} T1 feita: `npm test`, 0 falhas\n$/);
+    const before = readFileSync(file, 'utf8');
+    assert.equal(run('log', file, 'sign-off: Ana'), 1);
+    assert.equal(run('log', file), 1);
+    assert.equal(run('log', file, 'two', 'texts'), 1);
+    assert.equal(readFileSync(file, 'utf8'), before);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

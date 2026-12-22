@@ -1,0 +1,21 @@
+// One defect per hidden check, applied to the reference solution. Each must make its check fail.
+export const MUTATIONS = {
+  small: {
+    'thousands separator': ["/g, '.')", "/g, '')"],
+    zero: ['return `${sign}', "if (!cents) return 'R$ 0';\n  return `${sign}"],
+    negative: ['${sign}R$ ', 'R$ ${sign}'],
+  },
+  'login-rate-limit': {
+    'sixth attempt in the minute is refused even with the right password': ['LIMIT = 5', 'LIMIT = 6'],
+    'another user is not affected': ['attempts.get(user) ?? []).filter((time) => now() - time < WINDOW);\n      attempts.set(user, recent)', 'attempts.get(0) ?? []).filter((time) => now() - time < WINDOW);\n      attempts.set(0, recent)'],
+    'released after a minute': ['now() - time < WINDOW', 'time <= now()'],
+    'unknown user and wrong password give the same reason': ['if (!known || !right)', "if (!known) return { ok: false, reason: 'user_not_found' };\n      if (!right)"],
+  },
+  'payout-timeout': {
+    'timeout gives pending, with a single transfer': ["return { status: 'pending' };", "return settle(orderId, 'failed');"],
+    'paying a pending order again does not transfer': ["{ reference, amountCents, status: 'pending' })))", "{ reference, amountCents, status: 'pending' })) && (await store.get(orderId)).status !== 'pending')"],
+    'two simultaneous payments transfer once': ["if (!(await store.insert(orderId, { reference, amountCents, status: 'pending' })))", "const row = await store.get(orderId);\n      if (!row) store.insert(orderId, { reference, amountCents, status: 'pending' });\n      if (row)"],
+    'reconcile finds the transfer and gives paid': ["(await client.findByReference(reference))) return settle(orderId, 'paid')", "(await client.findByReference(reference))) return { status }"],
+    'a definitive refusal gives failed': ["error.code === 'DECLINED'", 'false'],
+  },
+};

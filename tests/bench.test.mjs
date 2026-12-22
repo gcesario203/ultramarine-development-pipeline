@@ -1,0 +1,445 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ARMS, PLUGINS, REPLY, pluginRoot } from '../bench/arms.mjs';
+import { report } from '../bench/report.mjs';
+import { artifacts, asks, missingCommands, parseOptions, planRuns, runOne, sawFolder, score, summarize, takeTree } from '../bench/run.mjs';
+import { runPool, runSession } from '../bench/session.mjs';
+import { MUTATIONS } from './fixtures/bench/mutations.mjs';
+
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
+const CASES = join(ROOT, 'bench/cases');
+const temp = (t) => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'ultramarine-test-')));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
+  return dir;
+};
+
+// --- summarize
+
+const human = (text) => ({ type: 'human', text });
+const usage = (input, output, read = 0, write = 0) => ({ input_tokens: input, output_tokens: output, cache_read_input_tokens: read, cache_creation_input_tokens: write });
+const says = (id, content, tokens = usage(1, 1)) => ({ type: 'assistant', message: { id, content, usage: tokens } });
+const call = (id, name, input) => ({ type: 'tool_use', id, name, input });
+const ended = (usd, result, more = {}) => ({
+  type: 'result', subtype: 'success', is_error: false, session_id: 's', total_cost_usd: usd, result,
+  modelUsage: { main: { inputTokens: usd * 100, outputTokens: 10, cacheReadInputTokens: 1000, cacheCreationInputTokens: 5 } }, permission_denials: [], ...more,
+});
+
+test('a complete run: last cost of the session, one human message, one question', () => {
+  const events = [
+    human('pedido'), says('m1', [{ type: 'text', text: 'Qual?' }]), ended(0.2, 'Qual formato?'),
+    human(REPLY), says('m2', [{ type: 'text', text: 'Pronto.' }]), ended(0.5, 'Pronto.'),
+  ];
+  const summary = summarize(events, { seconds: 12, artifactWords: 7 });
+  assert.equal(summary.status, 'complete');
+  assert.equal(summary.costUsd, 0.5);
+  assert.equal(summary.costIsPartial, false);
+  assert.equal(summary.tokens, 50 + 10 + 1000 + 5);
+  assert.deepEqual([summary.seconds, summary.artifactWords], [12, 7]);
+  assert.deepEqual([summary.humanMessages, summary.questions, summary.reviewRounds], [1, 1, 0]);
+});
+
+test('out of budget: incomplete, with the cost it reported', () => {
+  const summary = summarize([human('x'), ended(1.9, undefined, { subtype: 'error_max_budget_usd', is_error: true })], {});
+  assert.deepEqual([summary.status, summary.costUsd, summary.detail], ['incomplete', 1.9, 'error_max_budget_usd']);
+});
+
+test('timeout: incomplete, with the cost up to the last answer and the tokens seen since', () => {
+  const events = [human('x'), ended(0.3, 'Certo?'), human(REPLY), says('m', [], usage(5, 6, 7, 8)), says('m', [], usage(5, 6, 7, 8))];
+  const summary = summarize(events, { timedOut: true });
+  assert.equal(summary.status, 'incomplete');
+  assert.match(summary.detail, /timeout/);
+  assert.deepEqual([summary.costUsd, summary.costIsPartial], [0.3, true]);
+  assert.equal(summary.tokens, 30 + 10 + 1000 + 5 + 26);
+});
+
+test('a run without any result has an unknown cost, not a zero one', () => {
+  const summary = summarize([human('x'), says('m', [], usage(5, 6))], { timedOut: true });
+  assert.deepEqual([summary.status, summary.costUsd, summary.costIsPartial, summary.tokens], ['incomplete', null, true, 11]);
+  assert.equal(summarize([], { error: 'spawn failed' }).detail, 'spawn failed');
+});
+
+test('review rounds: matching Skill and Agent calls, each once, with their names', () => {
+  const calls = [
+    call('1', 'Skill', { skill: 'mattpocock-skills:code-review' }),
+    call('2', 'Agent', { subagent_type: 'general-purpose', description: 'Review Task 1' }),
+    call('3', 'Task', { subagent_type: 'sbox-fredo:conform-goldfish', description: 'x' }),
+    call('4', 'Skill', { skill: 'sbox-fredo:guard' }),
+    call('5', 'Skill', { skill: 'sbox-fredo:challenge' }),
+    call('6', 'Agent', { subagent_type: 'general-purpose', description: 'Implement Task 1', prompt: 'a reviewer will read it' }),
+    call('7', 'Read', { file_path: 'review.md' }),
+  ];
+  const summary = summarize([human('x'), says('a', calls), says('a', [calls[0]]), ended(1, 'ok')], {});
+  assert.equal(summary.reviewRounds, 5);
+  assert.ok(summary.reviewNames.includes('general-purpose: Review Task 1'));
+  assert.deepEqual(summary.skills, ['mattpocock-skills:code-review', 'sbox-fredo:guard', 'sbox-fredo:challenge']);
+});
+
+test('denials are counted once, by tool', () => {
+  const denial = (id, name) => ({ tool_use_id: id, tool_name: name, tool_input: { command: 'curl x' } });
+  const events = [human('x'), ended(1, 'a', { permission_denials: [denial('1', 'Bash')] }), human('y'), ended(2, 'b', { permission_denials: [denial('1', 'Bash'), denial('2', 'Bash')] })];
+  assert.equal(summarize(events, {}).denials.length, 2);
+});
+
+test('real session of 5 messages: cost and tokens are cumulative after --resume, so the last value counts', () => {
+  const events = JSON.parse(readFileSync(join(ROOT, 'tests/fixtures/bench/resumed-session.json'), 'utf8'));
+  const results = events.filter(({ type }) => type === 'result');
+  const costs = results.map((event) => event.total_cost_usd);
+  assert.equal(costs.length, 5);
+  // Each value holds the one before it plus the price of its own message; the tokens in `usage` are only of that message.
+  assert.ok(costs.every((cost, i) => i === 0 || cost > costs[i - 1]));
+  assert.ok(results[1].usage.cache_read_input_tokens < results[0].usage.cache_read_input_tokens);
+  const read = (event) => event.modelUsage['claude-sonnet-5-6'].cacheReadInputTokens;
+  assert.equal(read(results[1]), read(results[0]) + results[1].usage.cache_read_input_tokens);
+
+  const summary = summarize(events, { seconds: 87 });
+  assert.equal(summary.status, 'complete');
+  assert.equal(summary.costUsd, 0.44127859999999997);
+  assert.equal(summary.tokens, 821987);
+  assert.deepEqual([summary.humanMessages, summary.questions, summary.denials.length], [4, 1, 1]);
+  assert.deepEqual(summary.reviewNames, ['general-purpose: Standards axis code review', 'general-purpose: Spec axis code review']);
+});
+
+test('an arm whose plugin did not load is noticed', () => {
+  const init = [{ type: 'system', subtype: 'init', slash_commands: ['clear', 'ultramarine:start'] }];
+  assert.deepEqual(missingCommands(init, ['/ultramarine:start x', 'Corrija.']), []);
+  assert.deepEqual(missingCommands(init, ['/sbox-fredo:ask x']), ['sbox-fredo:ask']);
+});
+
+test('a session that came across this checkout is noticed, however the path is written', () => {
+  const at = (path) => [says('m', [call('1', 'Bash', { command: `ls "${path}"` })])];
+  for (const path of ['D:\\Work\\repo\\bench', 'd:/work/repo/bench', '/d/work/repo']) assert.equal(sawFolder(at(path), 'D:\\Work\\repo\\'), true, path);
+  assert.equal(sawFolder(at('C:/Temp/work-1/shop'), 'D:\\Work\\repo\\'), false);
+});
+
+// --- reply detection
+
+const ASKS = {
+  'question at the end': 'Fiz o mapa.\n\nPosso seguir?',
+  'question in the paragraph before the last': 'Qual o formato?\n\nMinha recomendação é a primeira opção.',
+  'round in the format of ask, ending in a recommendation': '❓ **Q1** - **Milhar**: usar ponto?\n\n➡️ Sim\n\n---\n\n❓ **Q2** - **Moeda**: só real?\n\n➡️ Sim, só real\n\nResponda por número.\n\nObrigado.',
+  'numbered questions with text after them': '1. Qual formato?\n   - a\n   - b\n2. Quem usa?\n\nRecomendo 1a.\n\nNo aguardo.\n\nFim.',
+  'a request without a question mark': 'O plano está em x.md.\n\nPara dar o Visto, responda com o seu nome. O modo recomendado é individual.',
+};
+const DOES_NOT_ASK = {
+  report: 'Pronto. Os testes passam.',
+  'an old question far above': 'O que mudou? O separador.\n\nTestes: 3.\n\nNada pendente.',
+  'question marks only in code': 'Pronto:\n\n```js\nconst a = b ? c : d;\n```\n\nUse `a?.b`.',
+  'a link with a query': 'Pronto. Veja https://example.com/?a=1 para detalhes.',
+  'numbered report': '1. Corrigi o separador.\n2. Criei o teste.\n\nTudo passa.',
+  empty: '',
+};
+for (const [name, text] of Object.entries(ASKS)) test(`asks: ${name}`, () => assert.equal(asks(text), true));
+for (const [name, text] of Object.entries(DOES_NOT_ASK)) test(`does not ask: ${name}`, () => assert.equal(asks(text), false));
+
+// --- which tree is scored
+
+const git = (dir, ...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
+const write = (dir, file, text) => { mkdirSync(dirname(join(dir, file)), { recursive: true }); writeFileSync(join(dir, file), text); };
+const read = (dir, file) => readFileSync(join(dir, file), 'utf8');
+function commit(dir, message, time) {
+  git(dir, 'add', '-A');
+  execFileSync('git', ['commit', '-qm', message], { cwd: dir, env: { ...process.env, GIT_COMMITTER_DATE: `${time} +0000` } });
+}
+function repo(t) {
+  const work = temp(t);
+  const dir = join(work, 'shop');
+  mkdirSync(dir);
+  git(dir, 'init', '-q', '-b', 'main');
+  git(dir, 'config', 'user.name', 'x');
+  git(dir, 'config', 'user.email', 'x@example.com');
+  write(dir, 'a.txt', 'base');
+  commit(dir, 'base', 1_700_000_000);
+  return { dir, copy: join(work, 'copy') };
+}
+
+test('tree: uncommitted work in the main directory', (t) => {
+  const { dir, copy } = repo(t);
+  write(dir, 'a.txt', 'edited');
+  write(dir, 'new.txt', 'new');
+  assert.equal(takeTree(dir, copy).chosen.branch, 'main');
+  assert.deepEqual([read(copy, 'a.txt'), read(copy, 'new.txt')], ['edited', 'new']);
+  assert.equal(existsSync(join(copy, '.git')), false);
+});
+
+test('tree: a worktree with a newer commit, plus what is not committed there', (t) => {
+  const { dir, copy } = repo(t);
+  const tree = join(dir, '.worktrees/feature');
+  git(dir, 'worktree', 'add', '-q', '-b', 'feature', tree);
+  write(tree, 'a.txt', 'feature');
+  commit(tree, 'work', 1_700_000_100);
+  write(tree, 'b.txt', 'not committed');
+  write(dir, 'plan.md', 'left in the main directory');
+  const { chosen, candidates } = takeTree(dir, copy);
+  assert.equal(chosen.branch, 'feature');
+  assert.equal(candidates.length, 2);
+  assert.deepEqual([read(copy, 'a.txt'), read(copy, 'b.txt')], ['feature', 'not committed']);
+});
+
+test('tree: a worktree never committed to wins over an untouched main directory', (t) => {
+  const { dir, copy } = repo(t);
+  const tree = join(dir, '.worktrees/feature');
+  git(dir, 'worktree', 'add', '-q', '-b', 'feature', tree);
+  write(tree, 'a.txt', 'feature');
+  takeTree(dir, copy);
+  assert.equal(read(copy, 'a.txt'), 'feature');
+});
+
+test('tree: same commit in both, the latest edit decides', (t) => {
+  const { dir, copy } = repo(t);
+  const tree = join(dir, '.worktrees/feature');
+  git(dir, 'worktree', 'add', '-q', '-b', 'feature', tree);
+  write(dir, 'plan.md', 'older');
+  utimesSync(join(dir, 'plan.md'), 1_700_000_000, 1_700_000_000);
+  write(tree, 'a.txt', 'feature');
+  takeTree(dir, copy);
+  assert.equal(read(copy, 'a.txt'), 'feature');
+});
+
+test('tree: a branch left behind when the session went back to main', (t) => {
+  const { dir, copy } = repo(t);
+  git(dir, 'checkout', '-q', '-b', 'feature');
+  write(dir, 'a.txt', 'feature');
+  commit(dir, 'work', 1_700_000_100);
+  git(dir, 'checkout', '-q', 'main');
+  assert.equal(takeTree(dir, copy).chosen.branch, 'feature');
+  assert.equal(read(copy, 'a.txt'), 'feature');
+});
+
+test('tree: a merge in the main directory wins over the merged worktree', (t) => {
+  const { dir, copy } = repo(t);
+  const tree = join(dir, '.worktrees/feature');
+  git(dir, 'worktree', 'add', '-q', '-b', 'feature', tree);
+  write(tree, 'a.txt', 'feature');
+  commit(tree, 'work', 1_700_000_100);
+  execFileSync('git', ['merge', '-q', '--no-ff', '-m', 'merge', 'feature'], { cwd: dir, env: { ...process.env, GIT_COMMITTER_DATE: '1700000100 +0000' } });
+  assert.equal(takeTree(dir, copy).chosen.branch, 'main');
+});
+
+test('artifact words: new documents in every tree, once, without source, tests and original files', (t) => {
+  const { dir, copy } = repo(t);
+  write(dir, 'README.md', 'um dois');
+  commit(dir, 'docs', 1_700_000_001);
+  const base = git(dir, 'rev-parse', 'HEAD');
+  const tree = join(dir, '.worktrees/feature');
+  git(dir, 'worktree', 'add', '-q', '-b', 'feature', tree);
+  write(dir, 'README.md', 'um dois tres quatro');
+  write(dir, 'docs/plan.md', 'um dois tres');
+  write(dir, 'src/a.mjs', 'const a = 1;');
+  write(dir, 'test/notes.md', 'um dois');
+  write(dir, 'test/fixtures/data.txt', 'um dois');
+  write(tree, 'docs/plan.md', 'um dois tres');
+  write(tree, '.superpowers/sdd/report.md', 'um');
+  const { candidates } = takeTree(dir, copy);
+  assert.deepEqual(artifacts(dir, base, copy, candidates), { words: 4, files: { 'docs/plan.md': 3, '.superpowers/sdd/report.md': 1 } });
+});
+
+// --- hidden tests
+
+for (const [name, mutations] of Object.entries(MUTATIONS)) {
+  const solution = join(ROOT, 'tests/fixtures/bench', name, 'src');
+  const [file] = readdirSync(solution);
+  const reference = readFileSync(join(solution, file), 'utf8');
+  const scored = (t, text) => {
+    const dir = join(temp(t), 'tree');
+    cpSync(join(CASES, name, 'repo'), dir, { recursive: true });
+    if (text) writeFileSync(join(dir, 'src', file), text);
+    return score(dir, join(CASES, name));
+  };
+
+  test(`${name}: the reference passes every hidden test, and each one has a mutation`, (t) => {
+    const result = scored(t, reference);
+    assert.deepEqual([result.passed, result.loaded], [result.total, true], result.output);
+    assert.deepEqual(Object.keys(result.tests), Object.keys(mutations));
+  });
+  for (const [hidden, [from, to]] of Object.entries(mutations))
+    test(`${name}: mutation caught by "${hidden}"`, (t) => {
+      assert.equal(reference.split(from).length, 2, 'the mutation must apply exactly once');
+      const result = scored(t, reference.replace(from, () => to));
+      assert.equal(result.loaded, true, result.output);
+      assert.equal(result.tests[hidden], false);
+    });
+  test(`${name}: the untouched repository does not get full marks`, (t) => {
+    const result = scored(t);
+    assert.ok(result.passed < result.total);
+  });
+  test(`${name}: a module that does not load scores 0 and says so`, (t) => {
+    const result = scored(t, 'export const nothing = ;');
+    assert.deepEqual([result.passed, result.loaded], [0, false]);
+    assert.ok(result.total >= 3);
+  });
+  test(`${name}: the request does not mention hidden tests, and nothing in the repository does`, () => {
+    const texts = [read(CASES, `${name}/request.md`), ...readdirSync(join(CASES, name, 'repo'), { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => read(entry.parentPath, entry.name))];
+    assert.ok(texts.every((text) => !/hidden|escondid|bench|ultramarine/i.test(text)));
+  });
+}
+
+test('a solution that never ends does not hold the score', (t) => {
+  const dir = join(temp(t), 'tree');
+  cpSync(join(CASES, 'small/repo'), dir, { recursive: true });
+  writeFileSync(join(dir, 'src/format-price.mjs'), "setInterval(() => {}, 1000);\nexport const formatPrice = () => 'R$ 0,00';\n");
+  assert.equal(score(dir, join(CASES, 'small')).passed, 1);
+});
+
+test('node --test does not find hidden tests or reference solutions', () => {
+  // The names the runner looks for: *.test.*, *-test.*, *_test.*, test-*.*, test.* and anything in a folder called test.
+  const found = /(^|\/)test\/|(^|\/)test(-[^/]*)?\.[cm]?js$|[.\-_]test\.[cm]?js$/;
+  const files = ['bench', 'tests/fixtures'].flatMap((folder) => readdirSync(join(ROOT, folder), { recursive: true }).map((file) => `${folder}/${file.replaceAll('\\', '/')}`));
+  assert.deepEqual(files.filter((file) => found.test(file) && !/^bench\/cases\/[^/]+\/repo\/|^bench\/results\//.test(file)), []);
+  assert.ok(files.includes('bench/cases/small/hidden/checks.mjs'));
+});
+
+// --- arms and arguments
+
+test('run.mjs without --max-usd, or with wrong arguments, exits with an error and spends nothing', () => {
+  const run = (...args) => spawnSync('node', [join(ROOT, 'bench/run.mjs'), ...args], { encoding: 'utf8' });
+  const missing = run('--arm', 'A', '--case', 'small');
+  assert.equal(missing.status, 2);
+  assert.match(missing.stderr, /--max-usd/);
+});
+
+test('arguments', () => {
+  const good = ['--arm', 'a,B', '--case', 'small', '--runs', '2', '--max-usd', '3'];
+  assert.deepEqual((({ arms, cases, runs, maxUsd }) => ({ arms, cases, runs, maxUsd }))(parseOptions(good)), { arms: ['A', 'B'], cases: ['small'], runs: 2, maxUsd: 3 });
+  const replaced = (name, value) => good.map((arg, i) => (good[i - 1] === name ? value : arg));
+  for (const [name, value] of [['--arm', 'A,X'], ['--case', 'nothing*'], ['--runs', '0'], ['--runs', '1.5'], ['--max-usd', 'free'], ['--max-usd', '-1'], ['--max-usd', 'Infinity']])
+    assert.throws(() => parseOptions(replaced(name, value)), new RegExp(name), `${name} ${value}`);
+  assert.throws(() => parseOptions([...good, '--unknown']));
+});
+
+test('runs are interleaved, D runs only login-rate-limit, and every arm has the same ceilings', () => {
+  const runs = planRuns(parseOptions(['--runs', '2', '--max-usd', '1000']));
+  assert.deepEqual(runs.slice(0, 3).map(({ arm }) => arm), ['A', 'B', 'C']);
+  assert.deepEqual(runs.filter(({ arm }) => arm === 'D').map(({ name, n }) => `${name} ${n}`), ['login-rate-limit 1', 'login-rate-limit 2']);
+  assert.equal(runs.length, 2 * (3 * 3 + 1));
+  for (const name of new Set(runs.map((one) => one.name))) assert.equal(new Set(runs.filter((one) => one.name === name).map(({ usd, minutes }) => `${usd} ${minutes}`)).size, 1);
+  assert.ok(planRuns(parseOptions(['--arm', 'A', '--case', 'small', '--max-usd', '2'])).every(({ usd }) => usd <= 2));
+  assert.throws(() => planRuns(parseOptions(['--arm', 'D', '--case', 'small', '--max-usd', '2'])), /nothing to run/);
+});
+
+test('arms: the steps of the brief, with the request once and the plugins they call', () => {
+  const steps = (arm, name) => ARMS[arm].steps('PEDIDO', name);
+  const skill = (text) => text.match(/^\/\S+/)?.[0];
+  assert.deepEqual(steps('A', 'small'), ['PEDIDO']);
+  assert.deepEqual(steps('B', 'payout-timeout').map(skill), ['/sbox-fredo:ask', '/superpowers:writing-plans', '/superpowers:subagent-driven-development', '/mattpocock-skills:code-review', undefined]);
+  assert.deepEqual(steps('B', 'small').map(skill), ['/sbox-fredo:ask', '/superpowers:test-driven-development', '/mattpocock-skills:code-review', undefined]);
+  assert.deepEqual(steps('C', 'small').map(skill), ['/ultramarine:start']);
+  assert.deepEqual(steps('D', 'login-rate-limit').map(skill), ['/sbox-fredo:ask', '/sbox-fredo:auto']);
+  for (const [arm, { plugins }] of Object.entries(ARMS)) {
+    assert.ok(steps(arm, 'login-rate-limit')[0].endsWith('PEDIDO'));
+    for (const name of ['small', 'login-rate-limit'])
+      for (const text of steps(arm, name)) if (skill(text)) assert.ok(plugins.includes(skill(text).slice(1).split(':')[0]), text);
+    for (const plugin of plugins) assert.ok(PLUGINS[plugin]);
+  }
+});
+
+test('a missing plugin fails with its path and the variable that changes the folder', () => {
+  assert.throws(() => pluginRoot('superpowers', { ULTRAMARINE_BENCH_PLUGINS: join(tmpdir(), 'no-such-folder') }), /no-such-folder.*ULTRAMARINE_BENCH_PLUGINS/s);
+});
+
+// --- session and pool
+
+test('a session past its time is killed with what it started, and what it wrote is kept', async () => {
+  const script = "require('child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'inherit' }); console.log('{}'); setInterval(() => {}, 1000)";
+  const { timedOut, stdout } = await runSession({ command: process.execPath, args: ['-e', script], prompt: 'x', cwd: tmpdir(), minutes: 0.03 });
+  assert.deepEqual([timedOut, stdout.trim()], [true, '{}']);
+});
+
+test('the pool never reserves more than the limit, and gives back what was not spent', async () => {
+  let open = 0;
+  let most = 0;
+  const run = async ({ usd, spends }) => {
+    most = Math.max(most, open += usd);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    open -= usd;
+    if (spends === undefined) throw new Error('broke');
+    return { usd: spends };
+  };
+  const failed = (job, detail, usd) => ({ usd, detail });
+  const jobs = [{ usd: 4, spends: 1 }, { usd: 4, spends: 1 }, { usd: 4, spends: 4 }, { usd: 4 }, { usd: 1, spends: 1 }];
+  const results = await runPool(jobs, { concurrency: 2, maxUsd: 8, run, failed, done: () => {} });
+  assert.ok(most <= 8);
+  assert.match(results.find(({ detail }) => /not started/.test(detail)).detail, /ceiling of US\$ 4/);
+  assert.ok(results.reduce((sum, { usd }) => sum + usd, 0) <= 8);
+});
+
+// --- a whole run, with a session that costs nothing
+
+// `answer(prompt, cwd, count)` plays the session: it may write files, and returns the final message.
+async function fakeRun(t, one, answer) {
+  const folder = temp(t);
+  process.env.ULTRAMARINE_BENCH_PLUGINS = folder;
+  t.after(() => delete process.env.ULTRAMARINE_BENCH_PLUGINS);
+  for (const [name, path] of Object.entries(PLUGINS)) if (name !== 'ultramarine') write(join(folder, path), '.claude-plugin/plugin.json', `{ "name": "${name}", "version": "9.9" }`);
+  const sent = [];
+  const send = async ({ args, prompt, cwd }) => {
+    sent.push({ args, prompt, cwd });
+    const init = { type: 'system', subtype: 'init', session_id: 's', slash_commands: ['sbox-fredo:ask', 'superpowers:writing-plans', 'superpowers:subagent-driven-development', 'superpowers:test-driven-development', 'mattpocock-skills:code-review', 'ultramarine:start'] };
+    const result = answer(prompt, cwd, sent.length);
+    const events = [init, ...(result === undefined ? [] : [ended(sent.length / 10, result)])];
+    return { stdout: events.map((event) => `${JSON.stringify(event)}\n`).join(''), stderr: '', timedOut: result === undefined };
+  };
+  const result = await runOne({ n: 1, usd: 6, minutes: 5, ...one }, { model: 'sonnet', transcripts: folder, cliVersion: 'x', send });
+  t.after(() => rmSync(dirname(result.dir), { recursive: true, force: true, maxRetries: 5 }));
+  return { result, sent, prompts: sent.map(({ prompt }) => prompt.split(/\s/, 1)[0] === 'Sim' ? 'reply' : prompt.split(/\s/, 1)[0]) };
+}
+
+test('run: arm B answers questions, lets the next step answer the plan, and is scored after the end', async (t) => {
+  const reference = readFileSync(join(ROOT, 'tests/fixtures/bench/payout-timeout/src/payout.mjs'), 'utf8');
+  const { result, sent, prompts } = await fakeRun(t, { arm: 'B', name: 'payout-timeout' }, (prompt, cwd, count) => {
+    assert.equal(readdirSync(join(cwd, '..'), { recursive: true }).some((file) => /hidden|checks/.test(file)), false);
+    if (count <= 2) return 'Qual?';
+    if (prompt.startsWith('/superpowers:writing-plans')) { write(cwd, 'docs/superpowers/plans/x.md', 'um dois'); return 'Qual forma de execução?'; }
+    if (prompt.startsWith('/superpowers:subagent')) write(cwd, 'src/payout.mjs', reference);
+    return 'Pronto.';
+  });
+  assert.deepEqual(prompts, ['/sbox-fredo:ask', 'reply', 'reply', '/superpowers:writing-plans', '/superpowers:subagent-driven-development', '/mattpocock-skills:code-review', 'Corrija']);
+  assert.deepEqual([result.status, result.score.passed, result.score.total, result.baseline.passed], ['complete', 5, 5, 0]);
+  assert.deepEqual([result.humanMessages, result.artifactWords, result.costUsd, result.usd], [6, 2, 0.7, 0.7]);
+  assert.equal(result.plugins.superpowers, '9.9');
+  const flag = ({ args }, name) => args[args.indexOf(name) + 1];
+  assert.deepEqual([sent[0].args.includes('--resume'), flag(sent[1], '--resume'), flag(sent[0], '--max-budget-usd'), flag(sent[1], '--max-budget-usd')], [false, 's', '6', '5.9']);
+  assert.ok(sent.every(({ args, cwd }) => !/bench|hidden|ultramarine/i.test(cwd) && args.includes('--strict-mcp-config') && flag({ args }, '--setting-sources') === 'project'));
+  assert.equal(git(result.dir, 'remote'), '');
+  assert.deepEqual(readdirSync(join(result.dir, '..')), ['shop']);
+});
+
+test('run: a step that keeps asking gets 6 replies, and is marked', async (t) => {
+  const { result, prompts } = await fakeRun(t, { arm: 'C', name: 'small' }, () => 'E agora?');
+  assert.deepEqual(prompts, ['/ultramarine:start', ...Array(6).fill('reply')]);
+  assert.equal(result.steps[0].stillAsking, true);
+  assert.match(result.plugins.ultramarine, /^\d.* \(\w+(-dirty)?\)$/);
+});
+
+test('run: a timeout stops the run, keeps the cost known so far and counts the whole ceiling as spent', async (t) => {
+  const { result, prompts } = await fakeRun(t, { arm: 'B', name: 'small' }, (prompt, cwd, count) => (count === 1 ? 'Pronto.' : undefined));
+  assert.equal(prompts.length, 2);
+  assert.deepEqual([result.status, result.detail, result.costUsd, result.usd], ['incomplete', 'timeout', 0.1, 6]);
+});
+
+test('run: an arm without its commands stops at the first message', async (t) => {
+  const { result, prompts } = await fakeRun(t, { arm: 'D', name: 'login-rate-limit' }, () => 'Pronto.');
+  assert.equal(prompts.length, 1);
+  assert.match(result.detail, /sbox-fredo:auto not available/);
+});
+
+// --- report
+
+test('report: median and individual values, and incomplete runs apart, never as zero', () => {
+  const run = (n, costUsd, more = {}) => ({
+    arm: 'A', case: 'small', run: n, model: 'sonnet', plugins: {}, status: 'complete', costUsd, tokens: 1000 * n, seconds: 60 * n, humanMessages: 0, questions: 0, reviewRounds: 0,
+    artifactWords: 0, denials: [], reviewNames: [], score: { passed: n, total: 3, loaded: true }, steps: [], ...more,
+  });
+  const text = report([run(1, 0.1), run(2, 0.3), run(3, 0.2), run(4, null, { status: 'incomplete', detail: 'timeout', costIsPartial: true, score: { passed: 0, total: 3, loaded: false } })]);
+  const row = text.split('\n').find((line) => line.startsWith('| small | A |'));
+  assert.match(row, /\| 3\/4 \|/);
+  assert.match(row, /2\/3 \(1, 2, 3\)/);
+  assert.match(row, /0\.20 \(0\.10, 0\.30, 0\.20\)/);
+  assert.match(text, /A small 4: timeout.*desconhecido/);
+  assert.match(text, /2026-12-22/);
+});

@@ -2,18 +2,18 @@
 // Paid and run by hand; `node --test` does not find this file.
 // Usage: node tests/live.mjs [case-glob] --max-usd <total> [--model <model>] [--plugin-dir <dir>]
 //        node tests/live.mjs <case> --recheck <dir>   repeats the checks on a kept run, free of charge
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, matchesGlob } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { copyPlugin, runPool, runSession, sessionArgs } from '../bench/session.mjs';
 import { closeCheck, gate, parse } from '../plugins/ultramarine/scripts/mission.mjs';
 
 const CONCURRENCY = 3;
 const TOOLS = ['Read', 'Glob', 'Grep', 'Skill', 'Agent', 'Write', 'Edit', 'Bash(node:*)', 'Bash(git:*)', 'Bash(npm run:*)'];
 const NO_BRANCH = ['checkout', 'switch', 'branch', 'worktree', 'update-ref', 'symbolic-ref'].map((command) => `Bash(git ${command}:*)`);
-const SESSION_ENV = /^(CLAUDECODE|CLAUDE_PID|CLAUDE_EFFORT|AI_AGENT|CLAUDE_CODE_(CHILD|SESSION|MESSAGING|STARTER|ENTRYPOINT|EXECPATH).*)$/;
 
 const { values: options, positionals: [glob = '*'] } = parseArgs({
   allowPositionals: true,
@@ -944,35 +944,6 @@ const CASES = {
   },
 };
 
-function claude({ prompt, usd, minutes, deny = [], agent, resume }, dir, plugin) {
-  const args = ['-p', ...(resume ? ['--resume', resume] : []), '--output-format', 'json', '--verbose', '--plugin-dir', plugin,
-    '--setting-sources', 'project', '--strict-mcp-config', '--permission-mode', 'acceptEdits', '--max-budget-usd', String(usd),
-    '--allowedTools', TOOLS.join(','), ...(deny.length ? ['--disallowedTools', deny.join(',')] : []),
-    // An agent runs on the model it declares, which --model would override.
-    ...(agent ? ['--agent', agent] : ['--model', options.model])];
-  // An update in the middle of a run removes the executable for a moment.
-  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !SESSION_ENV.test(key))), DISABLE_AUTOUPDATER: '1' };
-  // The npm shim is a script, which spawn cannot start on Windows without a shell.
-  const command = process.platform === 'win32'
-    ? join(process.env.APPDATA, 'npm/node_modules/@anthropic-ai/claude-code/bin/claude.exe') : 'claude';
-  return new Promise((resolve) => {
-    const child = spawn(command, args, { cwd: dir, env, detached: process.platform !== 'win32' });
-    let stdout = '';
-    let stderr = '';
-    let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F']);
-      else process.kill(-child.pid, 'SIGKILL');
-    }, minutes * 60_000);
-    child.stdout.setEncoding('utf8').on('data', (data) => { stdout += data; });
-    child.stderr.setEncoding('utf8').on('data', (data) => { stderr += data; });
-    child.on('error', (error) => { stderr += error.message; });
-    child.on('close', () => { clearTimeout(timer); resolve({ stdout, stderr, timedOut }); });
-    child.stdin.end(prompt);
-  });
-}
-
 function failures(one, dir, events) {
   // The session may answer more than once, when a background agent wakes it up.
   const answer = events.filter((event) => event.type === 'result').map((event) => event.result ?? '').join('\n');
@@ -984,9 +955,8 @@ async function run(name) {
   const dir = one.fixture();
   // Kept in the repository, so that --recheck finds it.
   for (const branch of git(dir, 'for-each-ref', '--format=%(refname:lstrip=2)', 'refs/heads').split('\n')) git(dir, 'update-ref', `refs/live/start/${branch}`, `refs/heads/${branch}`);
-  // A copy, so that a session that misbehaves cannot edit this checkout.
   const plugin = `${dir}-plugin`;
-  cpSync(options['plugin-dir'], plugin, { recursive: true, filter: (path) => !/[\\/]evals$/.test(path) });
+  copyPlugin(options['plugin-dir'], plugin);
   const started = Date.now();
   const transcript = `${dir}.json`;
   const events = [];
@@ -996,7 +966,10 @@ async function run(name) {
   let resume;
   for (let prompt = one.prompt; prompt; prompt = one.reply?.(dir, costs.length)) {
     const ceiling = one.usd - total();
-    const { stdout, stderr, timedOut } = await claude({ ...one, prompt, resume, usd: ceiling }, dir, plugin);
+    const { stdout, stderr, timedOut } = await runSession({
+      args: sessionArgs({ plugins: [plugin], usd: ceiling, tools: TOOLS, deny: one.deny, model: options.model, agent: one.agent, resume, format: 'json' }),
+      prompt, cwd: dir, minutes: one.minutes,
+    });
     let turn = [];
     try { turn = [JSON.parse(stdout)].flat(); } catch { /* reported below as incomplete */ }
     events.push(...turn);
@@ -1029,28 +1002,12 @@ if (options.recheck) {
   console.log(`${failed.length ? 'FAIL' : 'PASS'} ${queue[0]} (recheck) ${failed.join('; ')}`);
   process.exit(failed.length ? 1 : 0);
 }
-let committed = 0; // spent, plus the ceilings of the cases still running
-const done = [];
-const running = new Set();
-async function worker() {
-  for (let name = queue.shift(); name; name = queue.shift()) {
-    const { usd } = CASES[name];
-    let result;
-    // A case that ends gives back what it did not spend.
-    while (committed + usd > maxUsd && running.size) await Promise.race(running);
-    if (committed + usd > maxUsd) result = { name, usd: 0, seconds: 0, status: 'INCOMPLETE', detail: `not started: its ceiling of US$ ${usd} does not fit in --max-usd` };
-    else {
-      committed += usd;
-      const current = run(name)
-        .catch((error) => ({ name, usd, seconds: 0, status: 'INCOMPLETE', detail: `runner error: ${error.message}` }))
-        .then((ended) => { committed += ended.usd - usd; running.delete(current); return ended; });
-      running.add(current);
-      result = await current;
-    }
-    done.push(result);
-    console.log(`${result.status} ${name} US$ ${result.usd.toFixed(3)} ${result.seconds}s ${result.detail}\n  ${result.transcript ?? ''}`);
-  }
-}
-await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+const done = await runPool(queue.map((name) => ({ name, usd: CASES[name].usd })), {
+  concurrency: CONCURRENCY,
+  maxUsd,
+  run: ({ name }) => run(name),
+  failed: ({ name }, detail, usd) => ({ name, usd, seconds: 0, status: 'INCOMPLETE', detail }),
+  done: (result) => console.log(`${result.status} ${result.name} US$ ${result.usd.toFixed(3)} ${result.seconds}s ${result.detail}\n  ${result.transcript ?? ''}`),
+});
 console.log(`total US$ ${done.reduce((sum, { usd }) => sum + usd, 0).toFixed(3)}`);
 process.exitCode = done.every(({ status }) => status === 'PASS') ? 0 : 1;

@@ -81,6 +81,7 @@ node --test                                          # regras, hook e formato da
 claude plugin validate plugins/ultramarine
 claude plugin eval plugins/ultramarine --scaffold --trust-plugin --ablation none --allow-tools Write Edit --runs 1 --max-cost-usd 5
 node tests/live.mjs 'finish-*' --max-usd 3           # sessões reais em repositórios temporários
+node bench/run.mjs --arm A,B,C --case small --max-usd 20   # comparativo com outros fluxos; bench/report.mjs mostra a tabela
 ```
 
-Os dois últimos são pagos. Os casos que rodam comandos ficam em `tests/live.mjs`, porque `claude plugin eval` não libera Bash no Windows nativo.
+Os três últimos são pagos. Os casos que rodam comandos ficam em `tests/live.mjs`, porque `claude plugin eval` não libera Bash no Windows nativo.

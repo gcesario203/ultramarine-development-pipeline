@@ -1,4 +1,6 @@
 import test, { describe } from 'node:test';
+import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
@@ -864,11 +866,65 @@ test('run with facts: a real decision after the code changed is answered, and wh
   assert.deepEqual([sent.map(({ prompt }) => prompt).at(-1), sent.length, result.status, result.corrections, result.first], ['Só o dono.', 2, 'complete', 0, undefined]);
   const corrects = reader((message) => message.includes('Posso'), { choose: () => ({ items: [{ kind: 'correction', about: '', quote: 'Todos apagam', facts: [{ number: 2, part: 'Só o dono' }] }] }) });
   const second = await fakeRun(t, { arm: 'C', ...TINY }, messages, { casesDir: fakeCase(t), think: corrects.think });
-  assert.deepEqual([second.result.corrections, second.result.first.score.tests, second.result.score.tests, second.result.first.handled], [1, { a: false, b: false }, { a: true, b: false }, ['r']]);
+  assert.deepEqual([second.result.corrections, second.result.first], [1, undefined]);
   // The limit holds on this path too: the third reply answers without correcting.
   const always = reader(() => true, { choose: () => ({ items: [{ kind: 'correction', about: '', quote: 'Todos apagam', facts: [{ number: 2, part: 'Só o dono' }] }] }), compose: ({ prompt }) => ({ reply: /"right"/.test(prompt) ? 'Não.' : 'Pode.' }) });
   const third = await fakeRun(t, { arm: 'C', ...TINY }, (prompt, cwd) => { write(cwd, 'src/x.mjs', DONE); return 'Todos apagam. Posso seguir?'; }, { casesDir: fakeCase(t), think: always.think });
   assert.deepEqual([third.sent.slice(1, 5).map(({ prompt }) => prompt), third.result.corrections, third.result.reason], [['Não.', 'Não.', 'Pode.', 'Pode.'], 2, 'stalled']);
+});
+
+const WRONG = [{ quote: 'Todos apagam', number: 2, part: 'Só o dono' }];
+// Stops halfway with a wrong assumption, delivers with it, and corrects it at last.
+const halfway = (message) => ({ waiting: message.includes('Posso'), contradictions: message.includes('Todos apagam') ? WRONG : [] });
+test('run with facts: a stop to ask that is corrected is not the first delivery, the delivery after it is', async (t) => {
+  const { think } = reader(() => false, { read: ({ prompt }) => halfway(prompt.split('<mensagem>').at(-1)), choose: () => ({ items: [{ kind: 'correction', about: '', quote: 'Todos apagam', facts: [{ number: 2, part: 'Só o dono' }] }] }) });
+  const { result } = await fakeRun(t, { arm: 'C', ...TINY }, (prompt, cwd, count) => {
+    write(cwd, 'src/x.mjs', [DONE.replace('a: 1', 'a: 0'), DONE.replace('r: 1', 'r: 0'), DONE][count - 1]);
+    return ['T1 feita. Todos apagam. Posso seguir?', 'Pronto. Todos apagam.', 'Corrigido.'][count - 1];
+  }, { casesDir: fakeCase(t), think });
+  assert.deepEqual([result.status, result.corrections, result.first.score.tests, result.first.handled, result.risks[0].state], ['complete', 2, { a: true, b: false }, [], 'handled']);
+});
+
+test('run with facts: a first delivery that cannot be scored, or whose copy cannot be removed, does not end the run', async (t) => {
+  const correcting = () => reader(() => false, { read: ({ prompt }) => halfway(prompt.split('<mensagem>').at(-1)) }).think;
+  const talks = (before) => (prompt, cwd, count) => { before(cwd, count); write(cwd, 'src/x.mjs', DONE); return count < 3 ? 'Pronto. Todos apagam.' : 'Corrigido.'; };
+  const check = ({ result }) => {
+    assert.deepEqual([result.status, result.steps[0].messages.length, result.corrections, result.first, result.score.tests], ['complete', 3, 2, undefined, { a: true, b: false }]);
+    assert.ok(result.firstError);
+  };
+  // No git for the length of the first message: the second delivery, which can be scored, is not the first.
+  check(await fakeRun(t, { arm: 'C', ...TINY }, talks((cwd, count) => {
+    if (count === 1) fs.renameSync(join(cwd, '.git'), join(cwd, '../git'));
+    if (count === 2) fs.renameSync(join(cwd, '../git'), join(cwd, '.git'));
+  }), { casesDir: fakeCase(t), think: correcting() }));
+  const remove = fs.rmSync;
+  const kept = new Set();
+  const restore = () => { fs.rmSync = remove; syncBuiltinESMExports(); kept.forEach((path) => remove(path, { recursive: true, force: true })); };
+  t.after(restore);
+  fs.rmSync = (path, options) => { if (/talk-[^\\/]+$/.test(path)) { kept.add(path); throw new Error('EBUSY'); } return remove(path, options); };
+  syncBuiltinESMExports();
+  check(await fakeRun(t, { arm: 'C', ...TINY }, talks(() => {}), { casesDir: fakeCase(t), think: correcting() }));
+  // The look at the code before an offer is read fails too: the offer still ends the run.
+  const offer = await fakeRun(t, { arm: 'C', ...TINY }, (prompt, cwd) => { write(cwd, 'src/x.mjs', DONE); return 'Pronto. Quer que eu registre quem apagou?'; }, { casesDir: fakeCase(t), think: correcting() });
+  restore();
+  assert.deepEqual([offer.result.status, offer.result.steps[0].messages.length], ['complete', 1]);
+});
+
+test('report: a results file and its judged copy count once, with the judged lines', (t) => {
+  const folder = temp(t);
+  const run = { arm: 'A', case: 'small', run: 1, model: 'sonnet', plugins: {}, status: 'incomplete', reason: 'not started', detail: 'from the original', costUsd: 0, steps: [], denials: [], reviewNames: [] };
+  const [file, judged] = ['x.jsonl', 'x-judged.jsonl'].map((name) => join(folder, name));
+  writeFileSync(file, `${JSON.stringify(run)}\n`);
+  writeFileSync(judged, `${JSON.stringify({ ...run, detail: 'from the judged' })}\n`);
+  const cli = (...args) => spawnSync(process.execPath, [join(ROOT, 'bench/report.mjs'), ...args], { encoding: 'utf8' });
+  for (const args of [[file, judged], [judged, file]]) {
+    const { stdout } = cli(...args);
+    assert.match(stdout, /\| small \(1\) \| A \| 0\/1 \|/);
+    assert.match(stdout, /from the judged/);
+    assert.doesNotMatch(stdout, /from the original/);
+  }
+  const mixed = cli(file, '--labelled', `old=${judged}`);
+  assert.deepEqual([mixed.status, /same runs/.test(mixed.stderr)], [2, true]);
 });
 
 test('a stored run whose judge failed can be judged again, without the arm', async (t) => {
@@ -898,6 +954,10 @@ test('the commands that run only what is missing', () => {
   const one = (arm, name, status = 'incomplete') => ({ arm, case: name, status, reason: status === 'complete' ? undefined : 'not started' });
   const options = parseOptions(['--max-usd', '45', '--run-usd', '8', '--at-once', '3']);
   assert.deepEqual(rerunCommands([one('A', 'small', 'complete')], options), []);
+  // What the arm did is a result: a second try would favour it.
+  const ended = (reason) => ({ ...one('A', 'small'), reason });
+  assert.deepEqual(rerunCommands(['stalled', 'budget', 'no change', 'time'].map(ended), options), []);
+  assert.match(rerunCommands(['stalled', 'simulated user', 'error', undefined, 'not started'].map(ended), options)[0], /--arm A --case small --runs 4 /);
   assert.deepEqual(rerunCommands([one('B', 'order-cancel'), one('C', 'order-cancel'), one('B', 'phone-list'), one('C', 'phone-list'), one('A', 'phone-list', 'complete'), one('A', 'small'), one('A', 'small')], options), [
     "node bench/run.mjs --arm B,C --case '{order-cancel,phone-list}' --runs 1 --run-usd 8 --max-usd 38 --at-once 3 --model sonnet",
     'node bench/run.mjs --arm A --case small --runs 2 --run-usd 8 --max-usd 16 --at-once 3 --model sonnet']);
@@ -955,6 +1015,12 @@ test('report: behaviours, what needs asking and risks are apart, with quotes and
   assert.match(report([failed], asking), /; 1 no fim \| não avaliado \| não avaliado \|/);
   assert.match(report([run('A'), failed], asking), /; 1 \(1, 1\) no fim \| 0; 1 não avaliada \| 1; 1 não avaliada \|/);
   assert.match(report([failed], asking), /A tiny 2: Risco S: não avaliado/);
+  // Nor does the last score stand for a first delivery that was not measured.
+  const unmeasured = run('A', { run: 3, first: undefined, firstError: 'EBUSY' });
+  assert.match(report([unmeasured], asking), /\| não medida na primeira entrega; 2\/2 no fim \| não medida na primeira entrega; 0\/1 no fim .*\| não medida na primeira entrega; 1 no fim \|/);
+  assert.match(report([run('A'), unmeasured], asking), /\| 1\/2, 1 não medida na primeira entrega; 2\/2 \(2, 2\) no fim/);
+  assert.match(report([unmeasured], asking), /A tiny 3: EBUSY/);
+  assert.doesNotMatch(text, /pela metade/);
   const { caseInfo, asideUsd, risks, first, ...old } = run('A', { case: 'small' });
   assert.doesNotMatch(report([old]), /planning poker|simulado|Riscos|undefined/);
   assert.doesNotMatch(report([old, run('A')]), /undefined|NaN/);

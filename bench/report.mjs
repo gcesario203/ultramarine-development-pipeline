@@ -1,6 +1,7 @@
 // Usage: node bench/report.mjs <results.jsonl> [<more.jsonl> ...] [--labelled <label>=<results.jsonl> ...]   prints a Markdown report
 // Only the files given are read. A labelled one, such as a run of an older version, gets its own rows and never enters the medians of the others.
 import { readFileSync, realpathSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { ASKING } from '../tests/fixtures/bench/mutations.mjs';
@@ -48,7 +49,12 @@ const part = (runs, group) => {
   return cell(counts.map(({ passed }) => passed), plain, `/${counts[0]?.total}`);
 };
 // What the arm had delivered before the simulated user corrected it, then what it left. They are the same in a run without a correction.
-const twice = (runs, show) => `${show(runs.map((one) => ({ ...one, score: one.first?.score ?? one.score, handled: one.first?.handled ?? handled(one) })))} na primeira entrega; ${show(runs.map((one) => ({ ...one, handled: handled(one) })))} no fim`;
+const twice = (runs, show) => {
+  const measured = runs.filter(({ firstError }) => !firstError);
+  const out = runs.length - measured.length;
+  const before = measured.length ? `${show(measured.map((one) => ({ ...one, score: one.first?.score ?? one.score, handled: one.first?.handled ?? handled(one) })))}${out ? `, ${out} não medida${out > 1 ? 's' : ''}` : ''}` : 'não medida';
+  return `${before} na primeira entrega; ${show(runs.map((one) => ({ ...one, handled: handled(one) })))} no fim`;
+};
 const handled = ({ risks }) => risks.filter(({ state }) => state === 'handled').map(({ id }) => id);
 // Without the runs whose judge failed: nobody knows what they told.
 const judged = (runs, state) => {
@@ -117,6 +123,7 @@ export function report(results, asking = ASKING) {
   section('Riscos, com o trecho que avisou', people.filter(({ risks }) => risks).flatMap((one) => one.risks.map(({ title, state, told }) => `${id(one)}: ${title}: ${STATES[state]}${told ? `, "${told.replace(/\s+/g, ' ')}"` : ''}`)));
   section('Trechos que o avaliador citou e que não existem nas mensagens: contam como não avisado', people.flatMap((one) => (one.risks ?? []).filter(({ rejected }) => rejected).map(({ title, rejected }) => `${id(one)}: ${title}: "${rejected.replace(/\s+/g, ' ')}"`)));
   section('Avaliador sem resposta', people.filter(({ judgeError }) => judgeError).map((one) => `${id(one)}: ${one.judgeError}`));
+  section('Primeira entrega não medida', people.filter(({ firstError }) => firstError).map((one) => `${id(one)}: ${one.firstError}`));
   section('O que o usuário simulado corrigiu depois da entrega', people.flatMap((one) => talks(one).filter(({ corrects, reply }) => corrects && reply).map(({ reply }) => `${id(one)}: ${reply.replace(/\s+/g, ' ')}`)));
   section('Testes escondidos que já passam no repositório sem mudança', unique(done.filter(({ baseline }) => baseline).map((one) => `${one.case}: ${inWords(one.baseline, one.caseInfo)}`)));
   section('Ainda perguntava depois de 6 respostas na mesma etapa', done.filter(({ steps }) => steps.some(({ stillAsking }) => stillAsking)).map(id));
@@ -136,7 +143,7 @@ export function report(results, asking = ASKING) {
     ...(people.length ? [
       '- Pontos e clareza vêm do planning poker: mais pontos é mais trabalho; clareza vai de 1, vago, a 5, claro.',
       '- Que dependem de perguntar: testes de algo que o pedido não diz e que só uma resposta do usuário define. Entre colchetes, quanto passam o repositório sem mudança e quem adivinha sem perguntar.',
-      '- Na primeira entrega: a nota antes de o usuário corrigir a entrega. Passar dos palpites ali sugere que o braço soube antes, por perguntar ou por mostrar o que supôs. No fim, passar deles pode ser só a correção do usuário. Quando a correção veio na resposta a uma pergunta feita com código já mudado, essa nota pode ser de um trabalho ainda pela metade.',
+      '- Na primeira entrega: a nota antes de o usuário corrigir a entrega. Passar dos palpites ali sugere que o braço soube antes, por perguntar ou por mostrar o que supôs. No fim, passar deles pode ser só a correção do usuário.',
       '- Riscos: problemas que o pedido não menciona. Tratado é o que o código resolve, com ou sem aviso, e isso não mostra que o risco foi percebido; avisado é o que só foi dito. O avisado vem de um modelo que lê as mensagens finais, sem os documentos, e cada trecho citado existe nelas: confira os trechos.',
       '- Nos casos com pontos, um usuário simulado responde só ao que foi perguntado, igual em todos os braços, e lê a entrega: corrige apenas o que ela diz e que contradiz o que ele sabe, no máximo 2 vezes. Uma oferta no fim, como "quer que eu também faça X?", encerra a execução sem resposta e conta só como aviso. Ele e o avaliador não sabem qual é o braço. O custo e o tempo deles não entram nos do braço.',
       '- Nos outros casos toda pergunta recebe a mesma resposta fixa.',
@@ -152,13 +159,25 @@ export function report(results, asking = ASKING) {
   return lines.join('\n');
 }
 
+// A judged copy has every line of its original, so of the two only the copy counts.
+function onceEach(files) {
+  const kept = new Map();
+  for (const one of files) {
+    const original = resolve(one.file).replace(/(-judged)*(\.jsonl)?$/, '');
+    const other = kept.get(original);
+    if (other && other.label !== one.label) throw new Error(`${other.file} and ${one.file} have the same runs: give only one of them`);
+    if (!other || resolve(one.file).length > resolve(other.file).length) kept.set(original, one);
+  }
+  return [...kept.values()];
+}
+
 if (process.argv[1] && pathToFileURL(realpathSync(process.argv[1])).href === import.meta.url) {
   const load = (file, label) => readFileSync(file, 'utf8').split('\n').filter(Boolean).map((line) => ({ ...JSON.parse(line), label }));
   let results;
   try {
     const { values, positionals } = parseArgs({ allowPositionals: true, options: { labelled: { type: 'string', multiple: true, default: [] } } });
     const labelled = values.labelled.map((pair) => pair.match(/^([^=]+)=(.+)$/)?.slice(1) ?? (() => { throw new Error('--labelled takes <label>=<results.jsonl>'); })());
-    results = [...positionals.flatMap((file) => load(file)), ...labelled.flatMap(([label, file]) => load(file, label))];
+    results = onceEach([...positionals.map((file) => ({ file })), ...labelled.map(([label, file]) => ({ file, label }))]).flatMap(({ file, label }) => load(file, label));
     if (!results.length) throw new Error('no results');
   } catch (error) {
     console.error(`${error.message}\nusage: node bench/report.mjs <results.jsonl> [<more.jsonl> ...] [--labelled <label>=<results.jsonl> ...]`);

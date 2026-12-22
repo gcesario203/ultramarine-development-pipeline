@@ -341,11 +341,13 @@ export function scoreText({ score: scored, risks, caseInfo }) {
   return `stated ${stated.passed}/${stated.total}, asking ${asking.passed}/${asking.total}, risks ${count('handled')} handled ${count('told')} told ${count('neither')} neither${count('unknown') ? ` ${count('unknown')} not judged` : ''}`;
 }
 
-// The commands that run only what is not complete, each with a total that lets all of its runs start.
+// The commands that run only what gave no result of the arm, each with a total that lets all of its runs start.
+// An arm that stalled, spent its limit or changed nothing is a result: a second try would favour it.
+const NO_RESULT = ['not started', 'simulated user', 'error'];
 export function rerunCommands(results, { runUsd, atOnce, model }) {
   const groups = new Map(); // the same arms, missing the same number of runs
   for (const name of new Set(results.map((one) => one.case))) {
-    const missing = (arm) => results.filter((one) => one.case === name && one.arm === arm && one.status !== 'complete').length;
+    const missing = (arm) => results.filter((one) => one.case === name && one.arm === arm && one.status !== 'complete' && NO_RESULT.includes(one.reason ?? 'error')).length;
     for (const runs of new Set(Object.keys(ARMS).map(missing).filter(Boolean))) {
       const key = JSON.stringify([Object.keys(ARMS).filter((arm) => missing(arm) === runs), runs]);
       groups.set(key, [...(groups.get(key) ?? []), name]);
@@ -439,18 +441,25 @@ export async function runOne({ arm, name, n, usd: total, aside = 0, minutes }, {
   let talkedMs = 0; // of the simulated user, which is not time of the arm
   let corrections = 0;
   let first; // what the first delivery scored, when the person corrected it
-  // Copies the tree out of the reach of the arm, for a moment. Not time of the arm either.
+  let firstError;
+  // Copies the tree out of the reach of the arm, for a moment. Not time of the arm either. A failure here is not one of the run.
   const withTree = async (use) => {
     const from = Date.now();
-    const folder = mkdtempSync(join(tmpdir(), 'talk-'));
+    let value;
     try {
-      const tree = join(folder, 'tree');
-      takeTree(dir, tree);
-      return changedCode(tree, join(caseDir, 'repo')).length ? await use(tree) : undefined;
+      const folder = mkdtempSync(join(tmpdir(), 'talk-'));
+      try {
+        const tree = join(folder, 'tree');
+        takeTree(dir, tree);
+        value = await use(tree);
+      } finally {
+        rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
+      }
+      return { value };
     } catch (error) {
-      exit.error = `not scored: ${error.message}`; // what it cost is still known
+      console.log(`  ${arm} ${name} ${n}: copy of the tree failed, the run goes on: ${error.message}`);
+      return { error: error.message };
     } finally {
-      rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
       talkedMs += Date.now() - from;
     }
   };
@@ -459,7 +468,6 @@ export async function runOne({ arm, name, n, usd: total, aside = 0, minutes }, {
     return { score: { passed, total: count, tests }, handled: handled(caseInfo.risks, risks) };
   };
   // What the person says next, or undefined to go on. Its cost and the facts it used stay in the raw data.
-  const countCorrection = async () => { corrections++; first ??= await withTree(scoreFirst); };
   const talk = async (how, message, mayCorrect) => {
     const from = Date.now();
     const { reply, error, ...said } = await person[how](conversation, USER_USD - spentAside.user, mayCorrect);
@@ -505,12 +513,18 @@ export async function runOne({ arm, name, n, usd: total, aside = 0, minutes }, {
       let next;
       // A delivery: the last step, and an end without a question or with code changed. It is read for a decision left to the person, or for something
       // that contradicts the facts. A question that is only an offer ends the run, or the person would order what the arm was to decide.
-      const delivered = person && step === all.at(-1) && (!asked || await withTree(() => true));
-      if (exit.error) break;
-      if (delivered) {
+      const changed = async () => { const { value, error } = await withTree((tree) => changedCode(tree, join(caseDir, 'repo')).length > 0); return value || Boolean(error); }; // when unknown, the reader decides
+      if (person && step === all.at(-1) && (!asked || await changed())) {
         next = await talk('read', messages.at(-1), corrections < MAX_CORRECTIONS);
         if (!next) break;
-        if (!messages.at(-1).user.waiting) { await countCorrection(); prompt = exit.error ? undefined : next; continue; }
+        const { waiting } = messages.at(-1).user;
+        if (!waiting) {
+          corrections++;
+          // Only here: a stop to ask is unfinished work, not a delivery.
+          if (!first && !firstError) ({ value: first, error: firstError } = await withTree(scoreFirst));
+          prompt = next;
+          continue;
+        }
       } else if (!asked) break;
       const answered = handoff?.[step.split(/\s/, 1)[0]];
       const has = (folder) => trees(dir).some(({ path }) => path && existsSync(join(path, folder)));
@@ -522,8 +536,7 @@ export async function runOne({ arm, name, n, usd: total, aside = 0, minutes }, {
         break;
       }
       replies++;
-      if (user?.corrects) await countCorrection();
-      if (exit.error) break;
+      if (user?.corrects) corrections++;
       prompt = next ?? (person ? await talk('answer', messages.at(-1)) : REPLY);
     }
     if (summarize(events, exit).status === 'incomplete') break;
@@ -559,7 +572,7 @@ export async function runOne({ arm, name, n, usd: total, aside = 0, minutes }, {
   return {
     arm, case: name, run: n, model, ceiling: { usd, minutes }, cliVersion, harness, plugins: versions, startedAt: new Date(started).toISOString(), ...summary,
     ...found, steps: steplog, dir, transcript, sawCheckout: sawFolder(events, CHECKOUT),
-    ...(caseInfo ? { caseInfo: { points: caseInfo.points, clarity: caseInfo.clarity, asking: caseInfo.asking }, corrections, first, asideUsd: spentAside } : {}),
+    ...(caseInfo ? { caseInfo: { points: caseInfo.points, clarity: caseInfo.clarity, asking: caseInfo.asking }, corrections, first, firstError, asideUsd: spentAside } : {}),
     // A message without a result has an unknown cost: count the whole ceiling as spent.
     usd: (summary.costIsPartial ? usd : summary.costUsd ?? usd) + spentAside.user + spentAside.judge,
   };
@@ -596,7 +609,8 @@ async function main(args) {
   });
   console.log(`counted as spent: US$ ${results.reduce((sum, { usd }) => sum + usd, 0).toFixed(3)}\n${file}`);
   const missing = rerunCommands(results, options);
-  if (missing.length) console.log(`not complete: ${results.filter(({ status }) => status !== 'complete').map((one) => `${one.arm} ${one.case} (${one.reason ?? 'error'})`).join(', ')}\nto run only these:\n${missing.join('\n')}`);
+  if (results.some(({ status }) => status !== 'complete')) console.log(`not complete: ${results.filter(({ status }) => status !== 'complete').map((one) => `${one.arm} ${one.case} (${one.reason ?? 'error'})`).join(', ')}`);
+  if (missing.length) console.log(`to repeat only the ones that gave no result of the arm:\n${missing.join('\n')}`);
   return results.every(({ status }) => status === 'complete') ? 0 : 1;
 }
 

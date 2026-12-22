@@ -1,6 +1,8 @@
-// Usage: node bench/report.mjs <results.jsonl> [<more.jsonl> ...]   prints a Markdown report
+// Usage: node bench/report.mjs <results.jsonl> [<more.jsonl> ...] [--labelled <label>=<results.jsonl> ...]   prints a Markdown report
+// Only the files given are read. A labelled one, such as a run of an older version, gets its own rows and never enters the medians of the others.
 import { readFileSync, realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
 import { ARMS } from './arms.mjs';
 
 const HISTORY = JSON.parse(readFileSync(new URL('./fredo-history.json', import.meta.url), 'utf8'));
@@ -31,7 +33,7 @@ const left = (runs) => Object.entries(REASONS).flatMap(([reason, title]) => {
 
 const COLUMNS = {
   'Testes escondidos': (runs) => cell(runs.map(({ score }) => score.passed), plain, `/${runs[0]?.score.total}`),
-  'Testes que o repositório já tinha': (runs) => cell(runs.map(({ visible }) => visible?.passed ?? 0), plain, `/${runs[0]?.visible?.total}`),
+  'Testes que o repositório já tinha': (runs) => cell(runs.flatMap(({ visible }) => visible?.passed ?? []), plain, `/${runs.find(({ visible }) => visible)?.visible.total}`),
   'Tokens (mil)': (runs) => cell(runs.map(({ tokens }) => tokens / 1000), (value) => String(Math.round(value))),
   'Entrada / saída / leitura / escrita de cache (mil)': (runs) => ['input', 'output', 'cacheRead', 'cacheWrite'].map((part) => plain(median(runs.map(({ tokenParts }) => tokenParts[part] / 1000)))).join(' / '),
   'US$': (runs) => cell(runs.map(({ costUsd }) => costUsd), (value) => value.toFixed(2)),
@@ -44,16 +46,22 @@ const COLUMNS = {
 };
 
 export function report(results) {
-  const id = ({ arm, case: name, run }) => `${arm} ${name} ${run}`;
+  const armOf = ({ arm, label }) => (label ? `${arm} (${label})` : arm);
+  const id = (one) => `${armOf(one)} ${one.case} ${one.run}`;
   const lines = [`| Caso | Braço | Completas | Fora da mediana | ${Object.keys(COLUMNS).join(' | ')} |`, `|${'---|'.repeat(4 + Object.keys(COLUMNS).length)}`];
   for (const name of unique(results.map((one) => one.case)))
-    for (const arm of Object.keys(ARMS)) {
-      const all = results.filter((one) => one.case === name && one.arm === arm);
+    for (const arm of Object.keys(ARMS).flatMap((key) => unique([key, ...results.filter((one) => one.arm === key).map(armOf)]))) {
+      const all = results.filter((one) => one.case === name && armOf(one) === arm);
       const runs = all.filter(({ status }) => status === 'complete');
       if (all.length) lines.push(`| ${name} | ${arm} | ${runs.length}/${all.length} | ${left(all)} | ${Object.values(COLUMNS).map((show) => (runs.length ? show(runs) : '—')).join(' | ')} |`);
     }
   const section = (title, items) => { if (items.length) lines.push('', `**${title}**`, '', ...items.map((item) => `- ${item}`)); };
 
+  const harness = (one) => one.harness ?? 'não registrado';
+  const commits = unique(results.filter(({ label }) => !label).map(harness));
+  if (commits.length > 1) lines.push('', `Atenção: a tabela junta execuções de commits diferentes deste repositório (${commits.join(', ')}). Os casos, as regras ou o Ultramarine podem ter mudado entre elas.`);
+  if (commits.some((commit) => commit.endsWith('-dirty'))) lines.push('', 'Atenção: havia mudança sem commit neste repositório durante alguma execução, então o commit registrado não diz tudo o que rodou.');
+  if (results.some(({ label }) => label)) lines.push('', 'As linhas com um rótulo entre parênteses vêm de execuções separadas e não entram nas medianas das outras.');
   if (results.some((one) => one.case === 'payout-timeout')) lines.push('', 'Atenção: `payout-timeout` trata do mesmo assunto que o guia de integrações do Ultramarine (escrita sem idempotência e resposta perdida). O resultado desse caso tende a favorecer o braço C.');
   section('Execuções incompletas, fora das medianas', results.filter(({ status }) => status !== 'complete')
     .map((one) => `${id(one)}: ${one.detail}; custo ${one.costUsd === null ? 'desconhecido' : `${one.costIsPartial ? 'de pelo menos ' : ''}US$ ${one.costUsd.toFixed(2)}`}${one.score ? `; testes escondidos no ponto em que parou: ${one.score.passed}/${one.score.total}` : ''}`));
@@ -68,14 +76,16 @@ export function report(results) {
   section('Permissões negadas', done.filter(({ denials }) => denials.length).map((one) => `${id(one)}: ${count(one.denials.map(({ tool }) => tool)).join('; ')}`));
   section('Árvore avaliada fora do diretório principal', done.filter(({ tree }) => tree && !tree.chosen.main)
     .map((one) => `${id(one)}: ${one.tree.chosen.branch}`));
-  section('Versões', unique(results.map((one) => [`modelo da sessão principal: ${one.model}`, one.cliVersion, ...Object.entries(one.plugins ?? {}).map(([plugin, version]) => `${plugin} ${version}`)].filter(Boolean).join('; '))));
+  section('Versões', unique(results.map((one) => [`modelo da sessão principal: ${one.model}`, one.cliVersion, `repositório do comparativo ${harness(one)}`, ...Object.entries(one.plugins ?? {}).map(([plugin, version]) => `${plugin} ${version}`)].filter(Boolean).join('; '))));
   lines.push('', '**Como ler**', '',
     '- Cada célula traz a mediana das execuções completas e, entre parênteses, cada valor.',
     '- Tokens somam entrada, saída, leitura e escrita de cache, com os subagentes. Custo e tokens valem para a sessão inteira.',
     '- Palavras de artefato: arquivos .md, .markdown e .txt que não existiam no primeiro commit, fora de pastas de teste, em qualquer diretório de trabalho do repositório. Arquivo apagado pelo próprio fluxo não entra.',
-    '- Ciclos de revisão: chamadas de skill ou de agente com review, challenge, conform, guard ou egm no nome. Várias seguidas, sem edição, outro agente ou mensagem da pessoa entre elas, são um ciclo só. O comando que a pessoa digita não conta, só os agentes que ele dispara.',
+    '- Ciclos de revisão: chamadas de skill ou de agente com review, challenge, conform, guard ou egm no nome. Várias seguidas, sem edição, outro agente ou mensagem da pessoa entre elas, são um ciclo só. Edição de documento ou de registro do fluxo não separa ciclos. O comando que a pessoa digita não conta, só os agentes que ele dispara.',
     '- Fora da mediana: execuções que acabaram sem terminar o trabalho. Compare a mediana só depois de olhar quantas são e o que custaram.',
     '- Testes que o repositório já tinha: na versão original, mesmo que o fluxo os tenha mudado. Não entram na nota.',
+    '- Toda pergunta recebe a mesma resposta fixa, em todos os braços. Só o braço B tem exceções, em que a etapa seguinte já é a resposta: a escolha do modo de execução quando o plano já existe, o menu final de merge, PR ou manter a branch, e a oferta de corrigir depois que os revisores rodaram. Sem isso ele pagaria duas vezes pelo mesmo trabalho.',
+    '- Só o braço D leva o nome da pessoa dentro de uma das etapas, porque a skill `auto` só aceita assim.',
     '- O tempo não inclui o que uma pessoa levaria para ler e responder.',
     '', `**Histórico do Fredo (braço D), contagem parcial de ${HISTORY.date}**`, '',
     `- ${HISTORY.tickets} tickets reais, de outros tamanhos: serve de contexto, não de comparação direta.`,
@@ -86,10 +96,16 @@ export function report(results) {
 }
 
 if (process.argv[1] && pathToFileURL(realpathSync(process.argv[1])).href === import.meta.url) {
-  const files = process.argv.slice(2);
-  if (!files.length) {
-    console.error('usage: node bench/report.mjs <results.jsonl> [<more.jsonl> ...]');
+  const load = (file, label) => readFileSync(file, 'utf8').split('\n').filter(Boolean).map((line) => ({ ...JSON.parse(line), label }));
+  let results;
+  try {
+    const { values, positionals } = parseArgs({ allowPositionals: true, options: { labelled: { type: 'string', multiple: true, default: [] } } });
+    const labelled = values.labelled.map((pair) => pair.match(/^([^=]+)=(.+)$/)?.slice(1) ?? (() => { throw new Error('--labelled takes <label>=<results.jsonl>'); })());
+    results = [...positionals.flatMap((file) => load(file)), ...labelled.flatMap(([label, file]) => load(file, label))];
+    if (!results.length) throw new Error('no results');
+  } catch (error) {
+    console.error(`${error.message}\nusage: node bench/report.mjs <results.jsonl> [<more.jsonl> ...] [--labelled <label>=<results.jsonl> ...]`);
     process.exit(2);
   }
-  console.log(report(files.flatMap((file) => readFileSync(file, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line)))));
+  console.log(report(results));
 }

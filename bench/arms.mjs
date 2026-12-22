@@ -24,6 +24,17 @@ export function pluginRoot(name, env = process.env) {
 
 const ASK = (request) => `/sbox-fredo:ask ${request}`;
 
+// The menu of finishing-a-development-branch at the end of a message: a numbered list where every option merges, publishes or keeps the branch.
+export function finishMenu(text) {
+  const lines = text.split('\n').filter((line) => line.trim());
+  const numbered = (line) => /^\W*\d+\W/.test(line);
+  const last = lines.findLastIndex(numbered);
+  const options = lines.slice(lines.slice(0, Math.max(0, last)).findLastIndex((line) => !numbered(line)) + 1, last + 1);
+  const keeps = (line) => /(keep|mant|deix).*(branch|as[- ]is|como está)/i.test(line);
+  const integrates = (line) => /merge.*(main|master|local|branch)|pull request|(?<!\p{L})PR(?!\p{L})/iu.test(line);
+  return last >= lines.length - 2 && options.some(keeps) && options.some(integrates) && options.every((line) => keeps(line) || integrates(line));
+}
+
 export const ARMS = {
   A: { title: 'Claude sem plugin', plugins: [], steps: (request) => [request] },
   B: {
@@ -36,9 +47,14 @@ export const ARMS = {
       '/mattpocock-skills:code-review Revise tudo o que mudou desde o primeiro commit do repositório, inclusive o que ainda não tem commit. A especificação é o requirements.md que está em docs/fredo/.',
       'Corrija os problemas reais.',
     ],
-    // Steps that end by asking what the next step answers, where the fixed reply would make the arm do and pay for the same work twice.
-    // writing-plans asks how to execute, once there is a plan in the folder; code-review asks whether to fix what it found.
-    handoff: { '/superpowers:writing-plans': 'docs/superpowers/plans', '/mattpocock-skills:code-review': '.' },
+    // Questions that the next step answers, where the fixed reply would choose nothing or make the arm do and pay for the same work twice.
+    // Any other question of these steps gets the fixed reply. `has` looks in every tree of the repository; `agents` are the ones of the step.
+    handoff: {
+      '/superpowers:writing-plans': ({ has }) => has('docs/superpowers/plans'), // how to execute the plan
+      '/superpowers:subagent-driven-development': ({ final }) => finishMenu(final),
+      '/superpowers:test-driven-development': ({ final }) => finishMenu(final),
+      '/mattpocock-skills:code-review': ({ agents }) => agents.some((name) => /review|standards|spec/i.test(name)), // whether to fix what it found
+    },
   },
   C: { title: 'Ultramarine', plugins: ['ultramarine'], steps: (request) => [`/ultramarine:start ${request}`] },
   D: {

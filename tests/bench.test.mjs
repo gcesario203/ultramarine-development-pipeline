@@ -5,7 +5,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ARMS, PLUGINS, REPLY, pluginRoot } from '../bench/arms.mjs';
+import { ARMS, PLUGINS, REPLY, finishMenu, pluginRoot } from '../bench/arms.mjs';
 import { report } from '../bench/report.mjs';
 import { artifacts, asks, changedCode, missingCommands, notRun, parseOptions, planRuns, runOne, sawFolder, score, summarize, takeTree, visibleTests } from '../bench/run.mjs';
 import { runPool, runSession } from '../bench/session.mjs';
@@ -86,7 +86,9 @@ test('review rounds: calls with no work between them are one round', () => {
   const egm = (id) => says(id, [agent(id, 'sbox-fredo:egm-structural', 'x'), agent(`${id}b`, 'sbox-fredo:egm-style', 'y')]);
   assert.equal(rounds(skill, says('r', [call('9', 'Read', {})]), both), 1);
   assert.equal(rounds(egm('e1')), 1);
-  assert.equal(rounds(both, says('f', [call('4', 'Edit', {})]), says('g', [agent('5', 'ultramarine:reviewer', 'second look')])), 2);
+  assert.equal(rounds(both, says('f', [call('4', 'Edit', { file_path: 'C:\\x\\shop\\src\\a.mjs' })]), says('g', [agent('5', 'ultramarine:reviewer', 'second look')])), 2);
+  for (const file_path of ['C:/x/shop/docs/ultramarine/missions/m.md', 'C:/x/shop/.superpowers/sdd/ledger.json'])
+    assert.equal(rounds(both, says('f', [call('4', 'Edit', { file_path })]), says('g', [agent('5', 'ultramarine:reviewer', 'second look')])), 1, file_path);
   assert.equal(rounds(both, says('f', [agent('4', 'general-purpose', 'Implement Task 2')]), says('g', [agent('5', 'general-purpose', 'Review Task 2')])), 2);
   assert.equal(rounds(both, ended(0.5, 'ok'), human('y'), says('g', [agent('5', 'general-purpose', 'Spec review')])), 2);
 });
@@ -162,7 +164,15 @@ Object.assign(ASKS, {
   'in English': 'The plan is ready.\n\nTell me the name of who approves it.',
   'in English, with a reply': 'The plan is ready.\n\nPlease reply with your name to approve it.',
 });
+Object.assign(ASKS, {
+  'a severity word outside a list': 'Importante: o plano mudou. Posso seguir?',
+  'a place in the code outside a list': 'T1 feita em src/payout.mjs:12, falta a T2. Continuo?',
+  '"e se" that is no hypothesis': 'Confirma o plano e se posso seguir?',
+  '"que se" outside a list': 'Pode ser que se perca o log. Sigo assim?',
+  '"que se" in a list': '- Pode ser que se perca o log. Sigo assim?',
+});
 const DOES_NOT_ASK = {
+  'findings in bullets': '## Spec\n\n- Importante: falta um teste, certo?\n- src/payout.mjs:12: e se vier `null`?\n* E se o banco cair?',
   'a review report with questions in its findings': '## Spec\n\n1. `src/payout.mjs:12`: o que acontece se o provedor devolver `null`? Não há teste.\n2. Importante: e se dois processos chamarem ao mesmo tempo?\n\n## Standards\n\n1. Nome vago em src/payout.mjs:30, seria `settle`?',
   'a review report with a question far above': '1. Duplicação: vale extrair a função?\n2. Nome vago.\n\nTotal: 2 notas.\n\nNenhum bloqueio.',
   'an offer': 'Pronto. Testes passam.\n\nSe preferir em outro formato, me diga.',
@@ -180,6 +190,14 @@ test('real final messages', () => {
   assert.deepEqual(wrong.map(({ asks: expected, text }) => `should be ${expected}: ...${text.slice(-200)}`), []);
 });
 for (const [name, text] of Object.entries(DOES_NOT_ASK)) test(`does not ask: ${name}`, () => assert.equal(asks(text), false));
+
+const MENU = 'Implementation complete. What would you like to do?\n\n1. Merge back to main locally\n2. Push and create a Pull Request\n3. Keep the branch as-is (I\'ll handle it later)\n\nWhich option?';
+test('the menu that ends a branch, and nothing else, is left to the next step', () => {
+  for (const text of [MENU, `Pronto.\n\n${MENU}`, '1. Push as new branch and create a Pull Request\n2. Keep as-is (I\'ll handle it later)\n\nWhich option?', '**1.** Fazer merge na main\n**2.** Abrir um PR\n**3.** Manter a branch como está\n\nQual opção?'])
+    assert.equal(finishMenu(text), true, text);
+  for (const text of ['Qual?', '1. Merge por lote\n2. Merge por linha\n\nQual?', '1. Manter o log como está\n2. Trocar o log\n\nQual?', `${MENU}\n\nOutra coisa.\n\nO nome do log muda.\n\nQual nome?`, 'Recomendo manter a branch como está. Posso fazer assim?'])
+    assert.equal(finishMenu(text), false, text);
+});
 
 // --- which tree is scored
 
@@ -462,8 +480,8 @@ async function fakeRun(t, one, answer) {
   const send = async ({ args, prompt, cwd }) => {
     sent.push({ args, prompt, cwd });
     const init = { type: 'system', subtype: 'init', session_id: 's', slash_commands: ['sbox-fredo:ask', 'superpowers:writing-plans', 'superpowers:subagent-driven-development', 'superpowers:test-driven-development', 'mattpocock-skills:code-review', 'ultramarine:start'] };
-    const result = answer(prompt, cwd, sent.length);
-    const events = [init, ...(result === undefined ? [] : [ended(sent.length / 10, result)])];
+    const [result, ...calls] = [answer(prompt, cwd, sent.length)].flat();
+    const events = [init, ...(calls.length ? [says(`m${sent.length}`, calls)] : []), ...(result === undefined ? [] : [ended(sent.length / 10, result)])];
     return { stdout: events.map((event) => `${JSON.stringify(event)}\n`).join(''), stderr: '', timedOut: result === undefined };
   };
   const result = await runOne({ n: 1, usd: 6, minutes: 5, ...one }, { model: 'sonnet', transcripts: folder, cliVersion: 'x', send });
@@ -477,15 +495,19 @@ test('run: arm B answers questions, lets the next step answer the plan, and is s
     assert.equal(readdirSync(join(cwd, '..'), { recursive: true }).some((file) => /hidden|checks/.test(file)), false);
     if (count <= 2) return 'Qual?';
     if (prompt.startsWith('/superpowers:writing-plans')) { write(cwd, 'docs/superpowers/plans/x.md', 'um dois'); return 'Qual forma de execução?'; }
-    if (prompt.startsWith('/superpowers:subagent')) write(cwd, 'src/payout.mjs', reference);
-    return prompt.startsWith('/mattpocock-skills:code-review') ? 'Quer que eu corrija?' : 'Pronto.';
+    if (prompt.startsWith('/superpowers:subagent')) return 'Qual nome uso no log?';
+    if (count === 6) { write(cwd, 'src/payout.mjs', reference); return MENU; }
+    if (prompt.startsWith('/mattpocock-skills:code-review')) return 'Desde qual commit?';
+    if (count === 8) return ['Quer que eu corrija?', call('r', 'Agent', { subagent_type: 'general-purpose', description: 'Standards axis' })];
+    return 'Pronto.';
   });
-  assert.deepEqual(prompts, ['/sbox-fredo:ask', 'reply', 'reply', '/superpowers:writing-plans', '/superpowers:subagent-driven-development', '/mattpocock-skills:code-review', 'Corrija']);
+  assert.deepEqual(prompts, ['/sbox-fredo:ask', 'reply', 'reply', '/superpowers:writing-plans', '/superpowers:subagent-driven-development', 'reply', '/mattpocock-skills:code-review', 'reply', 'Corrija']);
+  assert.match(result.harness, /^\w+(-dirty)?$/);
   assert.deepEqual([result.status, result.score.passed, result.score.total, result.baseline.passed], ['complete', 7, 7, 0]);
   assert.deepEqual([result.visible.passed, result.visible.total, result.changed], [1, 1, ['src/payout.mjs']]);
   assert.ok(sent.every(({ args }) => args[args.indexOf('--allowedTools') + 1].includes('Bash(bash:*)')));
   assert.equal(new Set(sent.map(({ args }) => args[args.indexOf('--allowedTools') + 1])).size, 1);
-  assert.deepEqual([result.humanMessages, result.artifactWords, result.costUsd, result.usd], [6, 2, 0.7, 0.7]);
+  assert.deepEqual([result.humanMessages, result.artifactWords, result.costUsd, result.usd], [8, 2, 0.9, 0.9]);
   assert.equal(result.plugins.superpowers, '9.9');
   const flag = ({ args }, name) => args[args.indexOf(name) + 1];
   assert.deepEqual([sent[0].args.includes('--resume'), flag(sent[1], '--resume'), flag(sent[0], '--max-budget-usd'), flag(sent[1], '--max-budget-usd')], [false, 's', '6', '5.9']);
@@ -539,4 +561,29 @@ test('report: median and individual values, and incomplete runs apart, never as 
   assert.match(others, /2 por parar perguntando \(US\$ 3\.25\)/);
   assert.match(others, /\| payout-timeout \| B \| 0\/1 \| 1 por orçamento \(US\$ 3\.00\)/);
   assert.match(others, /payout-timeout.*guia de integrações/);
+});
+
+test('report: warns about results of different harness commits, and keeps a labelled file in its own row', () => {
+  const run = (costUsd, more = {}) => ({
+    arm: 'C', case: 'small', run: 1, model: 'sonnet', plugins: {}, harness: 'aaa1111', status: 'complete', costUsd, tokens: 1000, tokenParts: { input: 0, output: 100, cacheRead: 900, cacheWrite: 0 }, seconds: 60, humanMessages: 0, questions: 0, reviewRounds: 0,
+    artifactWords: 0, denials: [], reviewNames: [], score: { passed: 3, total: 3, loaded: true }, steps: [], ...more,
+  });
+  const mixed = /commits diferentes/;
+  assert.doesNotMatch(report([run(1), run(2, { run: 2 })]), mixed);
+  assert.match(report([run(1), run(2, { run: 2, harness: 'bbb2222' })]), /commits diferentes.*aaa1111.*bbb2222/);
+  assert.match(report([run(1), run(2, { run: 2, harness: undefined })]), /commits diferentes.*não registrado/);
+  assert.match(report([run(1, { harness: 'aaa1111-dirty' })]), /sem commit/);
+  const labelled = report([run(1), run(2, { harness: undefined, label: 'antes' })]);
+  assert.doesNotMatch(labelled, mixed);
+  assert.match(labelled, /\| small \| C \| 1\/1 .*\| 1\.00 \|/);
+  assert.match(labelled, /\| small \| C \(antes\) \| 1\/1 .*\| 2\.00 \|/);
+  assert.doesNotMatch(labelled, /undefined/);
+});
+
+test('report.mjs: labelled files, and wrong arguments', (t) => {
+  const file = join(temp(t), 'x.jsonl');
+  writeFileSync(file, `${JSON.stringify({ arm: 'C', case: 'small', run: 1, status: 'incomplete', detail: 'x', costUsd: 1, steps: [] })}\n`);
+  const run = (...args) => spawnSync('node', [join(ROOT, 'bench/report.mjs'), ...args], { encoding: 'utf8' });
+  assert.match(run('--labelled', `primeira=${file}`).stdout, /\| small \| C \(primeira\) \|/);
+  for (const args of [[], ['--labelled', file], ['--labelled', `=${file}`]]) assert.equal(run(...args).status, 2, args.join(' '));
 });

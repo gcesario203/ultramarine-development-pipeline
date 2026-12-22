@@ -25,6 +25,10 @@ const TOOLS = ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'Skill', 'Agent', 'Task'
 const NOT_OFFERED = ['PowerShell', 'WebFetch', 'WebSearch'];
 const REVIEW = /review|challenge|conform|guard|:egm-/i;
 const DOCUMENT = /\.(md|markdown|txt)$/i;
+// Not a document, nor what tools keep in folders and files that start with a dot.
+const isCode = (file) => !DOCUMENT.test(file) && !/(^|[\\/])(\.|node_modules[\\/])/.test(file);
+// The harness and the cases change with the checkout, ultramarine too; the version of a plugin does not.
+const commitOfCheckout = () => git(CHECKOUT, 'describe', '--always', '--dirty', '--exclude=*');
 
 // --- what a run says about itself
 
@@ -86,7 +90,7 @@ export function summarize(events, { timedOut = false, error, reason, seconds = 0
 
 const nameOf = ({ name, input }) => (name === 'Skill' ? input.skill : ['Agent', 'Task'].includes(name) ? [input.subagent_type ?? 'general-purpose', input.description].filter(Boolean).join(': ') : undefined);
 
-// Matching calls are one round until something is worked on: an edit in the main session, an agent that does not review, or a message of the person.
+// Matching calls are one round until something is worked on: an edit of source or tests in the main session, an agent that does not review, or a message of the person.
 function reviewRounds(events) {
   const seen = new Set();
   let rounds = 0;
@@ -100,7 +104,8 @@ function reviewRounds(events) {
       if (REVIEW.test(nameOf(block) ?? '')) {
         if (!open) rounds++;
         open = true;
-      } else if (!event.parent_tool_use_id && ['Write', 'Edit', 'NotebookEdit', 'Agent', 'Task', 'SendMessage'].includes(block.name)) open = false;
+      } else if (event.parent_tool_use_id) continue;
+      else if (['Agent', 'Task', 'SendMessage'].includes(block.name) || (['Write', 'Edit', 'NotebookEdit'].includes(block.name) && isCode(block.input.file_path ?? block.input.notebook_path ?? ''))) open = false;
     }
   }
   return rounds;
@@ -119,17 +124,20 @@ const REQUEST = [
 ];
 // "Se preferir um PR, me diga" is an offer. It asks nothing unless it wants a name.
 const OFFER = /^\W*(se|caso|if)(?!\p{L})(?!.*(nome|name))(?!.*(escolher|opção))/iu;
-// A reviewer writes questions too: with a place in the code, a severity, or a hypothesis.
-const FINDING = /\w\.\w+:\d+|^\W*(\d+\W+)?(blocker|note|nit|critical|important|minor|high|medium|low|crítico|importante|menor|bug|risco|achado|dúvida do revisor)(?!\p{L})|(e se|o que acontece|what if|what happens)(?!\p{L})/iu;
+// A reviewer writes questions too, in lists: with a place in the code, a severity, or a hypothesis.
+const LISTED = /^\s*([-*+•–]\s|\W*Q?\d+\W)/u;
+const FINDING = /\w\.\w+:\d+|^\W*(\d+\W+)?(blocker|note|nit|critical|important|minor|high|medium|low|crítico|importante|menor|bug|risco|achado|dúvida do revisor)(?!\p{L})|(?<!\p{L})(e se|o que acontece|what if|what happens)(?!\p{L})/iu;
 // What only a round of questions has: options to pick, or how to answer.
 const ROUND = /^\W*[a-e]\)|➡️|❓|(?<!\p{L})responda|"sim" aceita|accepts? (all|the) recommend/imu;
+
+const isFinding = (line) => LISTED.test(line) && FINDING.test(line);
 
 export function asks(text) {
   const plain = text.replace(/```[\s\S]*?(```|$)/g, '').replace(/https?:\/\/\S+/g, '');
   const place = plain.replace(/`([^`\n]*)`/g, (_, code) => (/\w\.\w+:\d+/.test(code) ? code : 'x').replaceAll('?', '')).replace(/"[^"\n]*\?[^"\n]*"/g, 'x');
   const numbered = place.split('\n').filter((line) => /^\W*Q?\d+\W.*\?\W*$/u.test(line));
-  const round = ROUND.test(plain) || (numbered.length > 1 && !numbered.some((line) => FINDING.test(line)));
-  const question = (line) => line.includes('?') && (round || !FINDING.test(line));
+  const round = ROUND.test(plain) || (numbered.length > 1 && !numbered.some(isFinding));
+  const question = (line) => line.includes('?') && (round || !isFinding(line));
   const ending = place.split(/\n\s*\n/).filter((paragraph) => /[\p{L}\p{N}?]/u.test(paragraph)).slice(-2).join('\n').split('\n');
   return ending.some(question)
     || (round && place.split('\n').some((line) => /^\W*(❓|Q?\d+\W)/u.test(line) && question(line)))
@@ -209,11 +217,11 @@ export function artifacts(dir, base, copy, candidates) {
   return { words: Object.values(files).reduce((sum, count) => sum + count, 0), files };
 }
 
-// Files that differ from the original repository, without documents and what tools keep in folders and files that start with a dot.
+// Files that differ from the original repository, only the ones of isCode.
 export function changedCode(copy, original) {
   const files = (root) => new Map(readdirSync(root, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
     .map((entry) => relative(root, join(entry.parentPath, entry.name)).replaceAll('\\', '/'))
-    .filter((file) => !DOCUMENT.test(file) && !/(^|\/)(\.|node_modules\/)/.test(file)).map((file) => [file, readFileSync(join(root, file), 'utf8')]));
+    .filter(isCode).map((file) => [file, readFileSync(join(root, file), 'utf8')]));
   const [before, after] = [files(original), files(copy)];
   return [...new Set([...before.keys(), ...after.keys()])].filter((file) => before.get(file) !== after.get(file));
 }
@@ -284,7 +292,7 @@ export function planRuns({ arms, cases, runs, maxUsd, runUsd }) {
 // A run that did not start spent nothing. One that broke may have spent up to its ceiling.
 export function notRun({ arm, name, n }, detail, usd, model) {
   const idle = usd === 0;
-  return { ...summarize([], { error: detail, reason: idle ? 'not started' : 'error' }), ...(idle ? { costUsd: 0, costIsPartial: false } : {}), arm, case: name, run: n, model, usd };
+  return { ...summarize([], { error: detail, reason: idle ? 'not started' : 'error' }), ...(idle ? { costUsd: 0, costIsPartial: false } : {}), arm, case: name, run: n, model, harness: commitOfCheckout(), usd };
 }
 
 const parseLines = (text) => text.split('\n').flatMap((line) => { try { return [JSON.parse(line)]; } catch { return []; } });
@@ -301,13 +309,13 @@ export async function runOne({ arm, name, n, usd, minutes }, { model, transcript
   git(dir, 'commit', '-qm', 'Initial version');
   const base = git(dir, 'rev-parse', 'HEAD');
 
+  const harness = commitOfCheckout();
   const versions = {};
   const pluginDirs = plugins.map((plugin) => {
     const to = join(work, 'plugins', plugin);
     copyPlugin(pluginRoot(plugin), to);
     versions[plugin] = JSON.parse(readFileSync(join(to, '.claude-plugin/plugin.json'), 'utf8')).version;
-    // Its version does not change with each commit.
-    if (plugin === 'ultramarine') versions[plugin] += ` (${git(CHECKOUT, 'describe', '--always', '--dirty', '--exclude=*')})`;
+    if (plugin === 'ultramarine') versions[plugin] += ` (${harness})`;
     return to;
   });
 
@@ -320,6 +328,7 @@ export async function runOne({ arm, name, n, usd, minutes }, { model, transcript
   let session;
   for (const step of steps(request, name)) {
     const messages = [];
+    const stepStart = events.length;
     steplog.push({ step, messages });
     for (let prompt = step; ; prompt = REPLY) {
       const spent = summarize(events).costUsd ?? 0;
@@ -345,7 +354,8 @@ export async function runOne({ arm, name, n, usd, minutes }, { model, transcript
       if (missing.length) exit.error = `arm not set up: ${missing.join(', ')} not available`;
       if (summarize(events, exit).status === 'incomplete' || !asked) break;
       const answered = handoff?.[step.split(/\s/, 1)[0]];
-      if (answered && trees(dir).some(({ path }) => path && existsSync(join(path, answered)))) { steplog.at(-1).answeredByNextStep = true; break; }
+      const has = (folder) => trees(dir).some(({ path }) => path && existsSync(join(path, folder)));
+      if (answered?.({ final, has, agents: summarize(events.slice(stepStart)).agents })) { steplog.at(-1).answeredByNextStep = true; break; }
       if (messages.length > MAX_REPLIES) { steplog.at(-1).stillAsking = true; break; }
     }
     if (summarize(events, exit).status === 'incomplete') break;
@@ -373,7 +383,7 @@ export async function runOne({ arm, name, n, usd, minutes }, { model, transcript
   // The repository of the run stays, so that a result can be looked at.
   for (const used of [copy, untouched, join(work, 'plugins')]) rmSync(used, { recursive: true, force: true, maxRetries: 5 });
   return {
-    arm, case: name, run: n, model, ceiling: { usd, minutes }, cliVersion, plugins: versions, startedAt: new Date(started).toISOString(), ...summary,
+    arm, case: name, run: n, model, ceiling: { usd, minutes }, cliVersion, harness, plugins: versions, startedAt: new Date(started).toISOString(), ...summary,
     ...found, steps: steplog, dir, transcript, sawCheckout: sawFolder(events, CHECKOUT),
     // A message without a result has an unknown cost: count the whole ceiling as spent.
     usd: summary.costIsPartial ? usd : summary.costUsd ?? usd,

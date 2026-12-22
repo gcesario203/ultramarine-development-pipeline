@@ -5,7 +5,7 @@ description: Entry point of the Ultramarine pipeline. Use when the user asks for
 
 # Start
 
-The Theoretical ends in a chosen approach and criteria for "solved"; the Practical answers each criterion with evidence. Avoid both extremes: Activism, action without reflection, teaches nothing; Verbalism, reflection without action, changes nothing. Depart from these steps only when that helps the user's problem, and say so; the floor in section 1 and the human sign-off allow no exception.
+The Theoretical ends in a chosen approach and criteria for "solved"; the Practical answers each criterion with evidence. Avoid both Activism, action without reflection, and Verbalism, reflection without action. Depart from these steps only when that helps the user's problem, and say so; the floor in section 1 and the human sign-off allow no exception.
 
 Use the user's language, level names included: in Portuguese, Patrulha, Missão, Campanha, and Visto for the sign-off.
 
@@ -19,7 +19,9 @@ If the message resumes a Mission or a Campaign, or brings the result of a check 
 | Mission | One delivery that needs decisions or a plan before the code |
 | Campaign | A broad request holding several deliveries that are useful on their own |
 
-Start from the lowest level and go up only for a reason you can name: moving up later is cheap, unneeded process is not. The one floor: a change that touches money, authentication, personal data or a migration is at least a Mission, whatever its size, because a mistake there is costly.
+Start low and go up only for a reason you can name: moving up later is cheap. The one floor: a change that touches authentication, personal data or a migration, or affects how money is calculated, charged, moved or stored, is at least a Mission, whatever its size, because a mistake there is costly.
+
+Changing only how an amount is displayed does not count, unless the number itself changes (rounding, currency conversion, hiding or summing amounts). If the displayed value may also be stored or used in a calculation, check who uses it before you settle the level.
 
 ## 2. Patrol
 
@@ -30,7 +32,7 @@ Ask at most one question, and only if the answer changes what you do. Create no 
 
 ## 3. Missions that already exist
 
-Before a new Mission or Campaign, or to go on with one:
+Before a new Mission or Campaign, or to resume one:
 
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" list --all
@@ -48,7 +50,7 @@ To resume:
 - `approved` or `executing`: `ultramarine:execute`, even if every criterion has a result
 - `stopped`: `ultramarine:finish` if the Log says that a named person accepted the blocker. Otherwise say why it stopped. The way on is `ultramarine:plan` and a new sign-off or, if a blocker remained after the review, `ultramarine:execute`, which records that a named person accepts it as it is
 
-If the newest Mission is `done` or `partial` and no Log says whether defects were found after that delivery, ask it once, in the first message of the new Mission that already asks something, outside the limit of questions of that phase. As soon as the new Mission has its file, log the answer there, never in the old one:
+If the newest Mission is `done` or `partial` and no Log says whether defects were found after that delivery, ask it once, in the first message of the new Mission that already asks something, outside that phase's limit. Once the new Mission has its file, log the answer there, never in the old one:
 
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" log "<new file>" <<'EOF'
@@ -58,15 +60,15 @@ EOF
 
 ## 4. Mission
 
-Be on the project's default branch first, because the new Mission branch will start there. Stay where you are only if the request builds on work not merged yet, or if uncommitted changes block the switch; say which.
+Be on the project's default branch first: the Mission branch starts there. Stay where you are only if the request builds on work not merged yet, or if uncommitted changes block the switch; say which.
 
 Invoke these skills in order with the Skill tool. Stop only where a phase needs a person's answer.
 
-1. `ultramarine:recon`: where the work happens
-2. `ultramarine:define`: what solved means
-3. `ultramarine:plan`: how, ending in the human sign-off
-4. `ultramarine:execute`: the change, with evidence
-5. `ultramarine:finish`: delivery and lessons
+1. `ultramarine:recon`
+2. `ultramarine:define`
+3. `ultramarine:plan`, ending in the human sign-off
+4. `ultramarine:execute`
+5. `ultramarine:finish`
 
 Code changes only in `execute`, after the sign-off.
 

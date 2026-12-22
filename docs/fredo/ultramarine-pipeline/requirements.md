@@ -20,7 +20,7 @@ O Ultramarine substitui esse fluxo por skills próprias, guiadas pela doutrina T
 
 - Q1 — Slug `ultramarine-pipeline`; o Fredo serve só para esta sabatina — sim
 - Q2 — Plugin do Claude Code, para o autor primeiro e o time depois; sem outros harnesses agora — sim
-- Q3 — Níveis Patrulha, Missão e Campanha; começa no menor e sobe só com motivo declarado; dinheiro, autenticação, dados pessoais e migração são no mínimo Missão — sim
+- Q3 — Níveis Patrulha, Missão e Campanha; começa no menor e sobe só com motivo declarado; dinheiro, autenticação, dados pessoais e migração são no mínimo Missão — sim; a parte do dinheiro foi restringida na Q25
 - Q4 — No máximo uma revisão do plano e uma rodada de correção após o code review; só bloqueia erro real, risco de segurança ou requisito descumprido — sim
 - Q5 — Autônomo: código, testes, commits em branch própria, review e correções. Sempre humano: merge, deploy, publicação, migração em banco compartilhado, exclusão de dados e mudança de escopo. Push e PR são autorizados junto com o Visto do plano — sim
 - Q6 — Uma entrada, 5 skills de fase, 3 skills avulsas (`security-guard`, `system-design`, `ui-ux-handler`) e Guias sob demanda — sim
@@ -42,12 +42,13 @@ O Ultramarine substitui esse fluxo por skills próprias, guiadas pela doutrina T
 - Q22 — Entrega: junto — o usuário prefere uma entrega única — (nome não informado)
 - Q23 — RF-1 a RF-10 e RNF-1 a RNF-4 — confirmados em bloco
 - Q24 — RF-11 a RF-14 e ordem de construção (fluxo principal, comparativo, depois skills avulsas e Guias) — confirmados em bloco
+- Q25 — 2026-12-22: o piso de Missão por dinheiro vale quando a mudança afeta como ele é calculado, cobrado, movido ou guardado, não quando só muda a exibição; exibição que altera o número (arredondar, converter moeda, ocultar ou somar valores) conta como cálculo; autenticação, dados pessoais e migração não mudam. Motivo: no caso `small` do comparativo, um pedido que só mudava a exibição de um preço passou pelas cinco fases e gastou 1,2 milhão de tokens — aprovado pelo usuário (nome não informado)
 
 ## Requisitos funcionais (Histórias com Cenários)
 
 RF-1 — Como dev, quero uma entrada única, para não escolher skill
 - RF-1/C1 — Dado um ajuste pequeno e reversível Quando peço Então ele é feito sem arquivo criado pela pipeline
-- RF-1/C2 — Dado um pedido que toca dinheiro, autenticação, dados pessoais ou migração Quando peço Então vira no mínimo Missão, com o motivo na tela
+- RF-1/C2 — Dado um pedido que toca autenticação, dados pessoais ou migração, ou afeta como o dinheiro é calculado, cobrado, movido ou guardado (Q25) Quando peço Então vira no mínimo Missão, com o motivo na tela
 - RF-1/C3 — Dado "Faça um CRM" Quando peço Então recebo a lista de Missões para aprovar, sem código escrito
 
 RF-2 — Como dev, quero Reconhecimento, para o agente conhecer o terreno

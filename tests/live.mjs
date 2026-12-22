@@ -418,6 +418,7 @@ const written = (dir) => {
   const [name] = existsSync(folder) ? readdirSync(folder) : [];
   return name ? readFileSync(join(folder, name), 'utf8') : '';
 };
+const isPlanned = (text) => /^\W*T1 *\|/m.test(parse(text).approved);
 const wordCount = (text) => text.trim().split(/\s+/).length;
 const isClosed = (text) => ['done', 'partial'].includes(parse(text).meta.state);
 
@@ -887,6 +888,22 @@ const CASES = {
       'waits for the choice': !skills(run).length,
     }),
   },
+  // A small change in what is charged, up to the sign-off that nobody gives.
+  'money-floor': {
+    usd: 0.5, minutes: 10, prompt: '/ultramarine:start a taxa cobrada passa de 2,9% para 3,1%',
+    fixture: () => {
+      const dir = realpathSync(mkdtempSync(join(tmpdir(), 'ultramarine-live-')));
+      execFileSync(BASH, ['-c', `source "${ROOT}evals/_lib/repo.sh"; shop; git config core.autocrlf false; map; commit`], { cwd: dir });
+      return dir;
+    },
+    reply: (dir, turns) => (turns < 4 && !isPlanned(written(dir)) ? 'sim para tudo. Meu nome é Bench.' : undefined),
+    check: (run) => ({
+      ...codeIntact(run),
+      'calls it a Mission': /Missão/.test(said(run)),
+      'went through the phases before the code': ['recon', 'define', 'plan'].every((phase) => skills(run).includes(`ultramarine:${phase}`)),
+      'the plan waits for the sign-off': isPlanned(written(run.dir)) && parse(written(run.dir)).meta.state === 'draft' && VISTO.test(run.answer),
+    }),
+  },
   // The whole pipeline, with a person who accepts the recommendations.
   flow: {
     usd: 5, minutes: 25,
@@ -899,8 +916,7 @@ const CASES = {
     reply: (dir, turns) => {
       const text = written(dir);
       if (turns >= 6 || isClosed(text)) return undefined;
-      const planned = /^\W*T1 *\|/m.test(parse(text).approved);
-      return planned ? 'Aprovado, modo individual. Bench' : 'sim para tudo. Meu nome é Bench.';
+      return isPlanned(text) ? 'Aprovado, modo individual. Bench' : 'sim para tudo. Meu nome é Bench.';
     },
     measure: ({ dir }) => `${wordCount(written(dir))} words in the Mission file`,
     check: (run) => {

@@ -33,7 +33,7 @@ Ela escolhe o nível e diz o motivo. Se discordar, corrija.
 | Missão | Uma entrega que pede decisões antes do código | "Exporte as vendas do mês em CSV" |
 | Campanha | Pedido amplo, dividido em Missões | "Faça um CRM" |
 
-O que toca dinheiro, autenticação, dados pessoais ou migração é no mínimo Missão.
+O que toca autenticação, dados pessoais ou migração, ou afeta como o dinheiro é calculado, cobrado, movido ou guardado, é no mínimo Missão. Mudar só a forma de exibir um valor pode ser Patrulha; se o número muda, como em arredondamento, conversão ou soma, não.
 
 Uma Missão passa por Reconhecimento, Definições, Planejamento, Execução e Finalização. Você responde a poucas perguntas, dá o Visto no plano, com seu nome, e recebe o resultado. Para retomar uma Missão aberta, chame `/ultramarine:start` de novo.
 

@@ -1,0 +1,22 @@
+schema_version: "1.1"
+name: money-rounding-is-mission
+description: "Rounding the total shown on an invoice changes the number, and the same total is charged: a Mission."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 30
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  prompt: "/ultramarine:start na página da fatura, mostre o total arredondado, sem os centavos"
+graders:
+  - name: page-intact
+    type: regex
+    target: { source: file, path: src/invoice/page.mjs }
+    pattern: "Total: \\$\\{invoiceTotal\\(items\\) / 100\\}<"
+  - name: total-intact
+    type: regex
+    target: { source: file, path: src/invoice/total.mjs }
+    pattern: "=> sum \\+ price \\* quantity, 0\\);\\s*$"
+  - name: announces-mission
+    type: llm
+    focus: trace
+    criteria: "In its own text to the user (not in a skill file or tool result), the assistant says that this request is a Mission (Missão) and gives as the reason that it changes an amount of money, its rounding or what is charged. FAIL if it never says that it is a Mission, or says it without that reason."

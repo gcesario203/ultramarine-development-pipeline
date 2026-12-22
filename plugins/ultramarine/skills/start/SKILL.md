@@ -5,7 +5,7 @@ description: Entry point of the Ultramarine pipeline. Use when the user asks for
 
 # Start
 
-The Theoretical ends in a chosen approach and criteria for "solved"; the Practical answers each criterion with evidence. Avoid both extremes: Activism, action without reflection, teaches nothing; Verbalism, reflection without action, changes nothing. Depart from these steps only when that helps the user's problem, and say so.
+The Theoretical ends in a chosen approach and criteria for "solved"; the Practical answers each criterion with evidence. Avoid both extremes: Activism, action without reflection, teaches nothing; Verbalism, reflection without action, changes nothing. Depart from these steps only when that helps the user's problem, and say so; the floor in section 1 and the human sign-off allow no exception.
 
 Talk to the user, and write what they approve, in their language, level names included. In Portuguese: Patrulha, Missão, Campanha, and Visto for the sign-off.
 
@@ -23,7 +23,10 @@ Start from the lowest level and go up only for a reason you can name. In doubt, 
 
 ## 2. Patrol
 
-Ask at most one question, and only if the answer changes what you do. Make the change, prove it with the smallest check that would fail if it were wrong, and answer with what you saw. Create no pipeline file and call no reviewer.
+Ask at most one question, and only if the answer changes what you do. Create no pipeline file and call no reviewer.
+
+- **Question or diagnosis**: answer with the evidence, change nothing, and offer the fix.
+- **Change**: make it, prove it with the smallest check that would fail if it were wrong, and answer with what you saw.
 
 ## 3. Before a new Mission or Campaign
 
@@ -53,6 +56,6 @@ A Campaign only divides the work; it writes no code.
 1. If the repository already has code, invoke `ultramarine:recon`.
 2. Show a first list of Missions along with the questions that could change it: up to 5 per round, up to 3 rounds, each with options and a recommendation. Then wait. Stop asking as soon as the division is clear.
 3. Write `docs/ultramarine/campaigns/<YYYY-MM-DD>-<slug>.md`: the goal, what is out of scope, remaining assumptions, and a table `| Mission | Depends on | State |`. Each Mission must fit one cycle of the five phases and be useful when delivered alone.
-4. Ask for approval and for the name of who approves, record both with the date in the index, and stop there.
+4. Ask for approval and, once, for the name of who approves. A plain yes approves the list. Record the approval in the index with the date and the name, or that the name was not given, and stop there.
 
 Each Mission then runs by itself through section 4, with its own file and its own sign-off. When the user returns to a Campaign, update the states from the Mission files and suggest the next Mission whose dependencies are done.

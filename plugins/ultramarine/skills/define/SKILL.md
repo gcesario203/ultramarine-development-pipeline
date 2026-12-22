@@ -9,7 +9,7 @@ Settle what must be solved, for whom, and how everyone will know it is solved. H
 
 ## Ask
 
-Read `docs/ultramarine/recon.md` (if it is missing, invoke `ultramarine:recon` first) and the code involved. What they answer is not a question for the user.
+Read `docs/ultramarine/recon.md` (invoke `ultramarine:recon` first if it is missing, or if `Confirmed by:` is empty and this conversation has not asked for it) and the code involved. What they answer is not a question for the user.
 
 Look for gaps in five places: actors, data, artifacts (screens, files, endpoints), non-functional requirements, and out of scope. Ask only where a different answer would change the result.
 

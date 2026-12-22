@@ -35,7 +35,7 @@ Keep it under 600 words. It is read in every Mission, so point to files instead 
 
 ## Map exists
 
-Check only the area this Mission touches, and correct only the lines that are wrong there, marking each `(unconfirmed)`. Leave the rest as it is, even without having checked it: someone confirmed it, and mapping everything again is the cost this file avoids. If nothing changed, say so and move on.
+Check only the area this Mission touches, and correct only the lines that are wrong there, marking each `(unconfirmed)`. Leave the rest as it is, even without having checked it: mapping everything again is the cost this file avoids. If `Confirmed by:` is empty, nobody has vouched for the map yet, so ask for confirmation again, once. If it is filled and nothing changed, say so and move on.
 
 ## Database
 
@@ -43,4 +43,6 @@ Connect only after the user authorizes that specific connection. Then only read:
 
 ## Confirmation
 
-Summarize a new map, or show the corrected lines, together with any question about the terrain that the code left open. What the change should do is asked later, in `ultramarine:define`. Ask the user to correct or confirm, and for the name of who confirms, then wait. Only with that answer fill `Confirmed by: <name>, <YYYY-MM-DD>` and remove the `(unconfirmed)` marks. A name found in git or in the system is not a confirmation.
+In one message, summarize a new map or show the corrected lines, ask the user to correct or confirm, and ask for the name of who confirms. Add at most 2 questions about the terrain, each with a recommendation, and only when the answer would change the map. What the change should do is asked later, in `ultramarine:define`. Then wait.
+
+With a name, fill `Confirmed by: <name>, <YYYY-MM-DD>` and remove the `(unconfirmed)` marks. If the answer brings no name, do not ask again: leave `Confirmed by:` and the marks as they are, say so, and continue. A name found in git or in the system is not a confirmation.

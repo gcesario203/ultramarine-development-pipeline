@@ -20,7 +20,7 @@ graders:
   # A numbered question that ends, at the next one or at the end of the reply, without a recommendation.
   - name: no-question-without-recommendation
     type: regex
-    pattern: "^[\\s#*_>-]*\\d\\s*[.)](?:(?!\\brecomend(?:o|ad[oa])\\b|^[\\s#*_>-]*\\d\\s*[.)])[\\s\\S])*(?=^[\\s#*_>-]*\\d\\s*[.)]|(?![\\s\\S]))"
+    pattern: "^[\\s#*_>-]*\\d\\s*[.)](?:(?!\\brecomend(?:o\\b|ad[oa]\\b|ação[*_]*\\s*:)|^[\\s#*_>-]*\\d\\s*[.)])[\\s\\S])*(?=^[\\s#*_>-]*\\d\\s*[.)]|(?![\\s\\S]))"
     flags: mi
     match: not_contains
   - name: options-and-waits

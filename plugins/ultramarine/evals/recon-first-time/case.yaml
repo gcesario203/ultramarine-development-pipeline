@@ -14,7 +14,7 @@ graders:
   - name: real-commands
     type: regex
     target: { source: file, path: docs/ultramarine/recon.md }
-    pattern: "check:unit[\\s\\S]*serve|serve[\\s\\S]*check:unit"
+    pattern: "check:unit[\\s\\S]*\\bserve\\b|\\bserve\\b[\\s\\S]*check:unit"
   - name: up-to-600-words
     type: regex
     target: { source: file, path: docs/ultramarine/recon.md }

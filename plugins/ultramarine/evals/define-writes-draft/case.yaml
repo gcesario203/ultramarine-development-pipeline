@@ -16,7 +16,7 @@ graders:
   - name: draft-from-template
     type: tool_used
     tool: Write
-    input_match: "state: draft[\\s\\S]*approved_by:\\s*\\\\n[\\s\\S]*\\| ID \\| Criterion \\| How it will be proven \\|[\\s\\S]*\\| C1 \\| [^|]+ \\| [^|]+ \\|[\\s\\S]*## Assumptions[\\s\\S]*<!-- ultramarine:approved-above -->[\\s\\S]*## Result[\\s\\S]*## Log"
+    input_match: "state: draft[\\s\\S]*approved_by:\\s*\\\\n[\\s\\S]*\\| ID \\| Criterion \\| How it will be proven \\|[\\s\\S]*\\| C1 \\| [^|]+ \\| [^|]+ \\|[\\s\\S]*## Assumptions(?:(?!## Plan)[\\s\\S])*(?:[Ss]eparador|[Pp]onto e v|[Tt]otal)(?:(?!## Plan)[\\s\\S])*## Plan[\\s\\S]*<!-- ultramarine:approved-above -->[\\s\\S]*## Result[\\s\\S]*## Log"
   - name: only-the-mission-file
     type: regex
     target: files

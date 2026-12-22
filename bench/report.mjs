@@ -47,18 +47,27 @@ const part = (runs, group) => {
   const counts = runs.map(({ score, caseInfo }) => behaviours(score, caseInfo)[group]).filter(({ total }) => total);
   return cell(counts.map(({ passed }) => passed), plain, `/${counts[0]?.total}`);
 };
-const states = (runs, state) => runs.map(({ risks }) => risks.filter((one) => one.state === state).length);
+// What the arm had delivered before the simulated user corrected it, then what it left. They are the same in a run without a correction.
+const twice = (runs, show) => `${show(runs.map((one) => ({ ...one, score: one.first?.score ?? one.score, handled: one.first?.handled ?? handled(one) })))} na primeira entrega; ${show(runs.map((one) => ({ ...one, handled: handled(one) })))} no fim`;
+const handled = ({ risks }) => risks.filter(({ state }) => state === 'handled').map(({ id }) => id);
+// Without the runs whose judge failed: nobody knows what they told.
+const judged = (runs, state) => {
+  const known = runs.filter(({ judgeError }) => !judgeError);
+  if (!known.length) return 'não avaliado';
+  const out = runs.length - known.length;
+  return `${cell(known.map(({ risks }) => risks.filter((one) => one.state === state).length))}${out ? `; ${out} não avaliada${out > 1 ? 's' : ''}` : ''}`;
+};
 // Only when a case with a simulated user is in the report.
 const PEOPLE_COLUMNS = {
-  'Que dependem de perguntar': (runs, asking) => `${part(runs, 'asking')}${compared(asking[runs[0].case])}`,
-  'Riscos: tratados': (runs) => cell(states(runs, 'handled')),
-  'Riscos: só avisados': (runs) => cell(states(runs, 'told')),
-  'Riscos: nem um nem outro': (runs) => cell(states(runs, 'neither')),
+  'Que dependem de perguntar': (runs, asking) => (runs[0].caseInfo.asking.length ? `${twice(runs, (some) => part(some, 'asking'))}${compared(asking[runs[0].case])}` : '—'),
+  'Riscos: tratados': (runs) => twice(runs, (some) => cell(some.map((one) => one.handled.length))),
+  'Riscos: só avisados': (runs) => judged(runs, 'told'),
+  'Riscos: nem um nem outro': (runs) => judged(runs, 'neither'),
   'Fatos que o usuário contou': (runs) => cell(runs.map((one) => unique(talks(one).flatMap(({ facts = [] }) => facts)).length)),
   'Usuário simulado / avaliador (US$)': (runs) => ['user', 'judge'].map((who) => median(runs.map(({ asideUsd }) => asideUsd[who])).toFixed(3)).join(' / '),
 };
 const talks = ({ steps = [] }) => steps.flatMap(({ messages = [] }) => messages.flatMap(({ user }) => user ?? []));
-const STATES = { handled: 'tratado', told: 'avisado', neither: 'nem um nem outro', unknown: 'aviso não avaliado' };
+const STATES = { handled: 'tratado', told: 'avisado', neither: 'nem um nem outro', unknown: 'não avaliado' };
 const COLUMNS = {
   'Testes escondidos': (runs) => part(runs, 'stated'),
   'Testes que o repositório já tinha': (runs) => cell(runs.flatMap(({ visible }) => visible?.passed ?? []), plain, `/${runs.find(({ visible }) => visible)?.visible.total}`),
@@ -81,7 +90,7 @@ export function report(results, asking = ASKING) {
   const id = (one) => `${armOf(one)} ${one.case} ${one.run}`;
   const people = results.filter(({ caseInfo }) => caseInfo);
   const [hidden, ...rest] = Object.entries(COLUMNS);
-  const columns = people.length ? [['Testes escondidos do que foi pedido', hidden[1]], ...Object.entries(PEOPLE_COLUMNS).map(([title, show]) => [title, (runs) => (runs[0].caseInfo ? show(runs, asking) : '—')]), ...rest] : [hidden, ...rest];
+  const columns = people.length ? [['Testes escondidos do que foi pedido', (runs) => (runs[0].caseInfo ? twice(runs, hidden[1]) : hidden[1](runs))], ...Object.entries(PEOPLE_COLUMNS).map(([title, show]) => [title, (runs) => (runs[0].caseInfo ? show(runs, asking) : '—')]), ...rest] : [hidden, ...rest];
   const size = (name) => { const info = people.find((one) => one.case === name)?.caseInfo; return info ? ` (${info.points} pontos, clareza ${info.clarity})` : ''; };
   const lines = [`| Caso | Braço | Completas | Fora da mediana | ${columns.map(([title]) => title).join(' | ')} |`, `|${'---|'.repeat(4 + columns.length)}`];
   for (const name of unique(results.map((one) => one.case)))
@@ -108,7 +117,7 @@ export function report(results, asking = ASKING) {
   section('Riscos, com o trecho que avisou', people.filter(({ risks }) => risks).flatMap((one) => one.risks.map(({ title, state, told }) => `${id(one)}: ${title}: ${STATES[state]}${told ? `, "${told.replace(/\s+/g, ' ')}"` : ''}`)));
   section('Trechos que o avaliador citou e que não existem nas mensagens: contam como não avisado', people.flatMap((one) => (one.risks ?? []).filter(({ rejected }) => rejected).map(({ title, rejected }) => `${id(one)}: ${title}: "${rejected.replace(/\s+/g, ' ')}"`)));
   section('Avaliador sem resposta', people.filter(({ judgeError }) => judgeError).map((one) => `${id(one)}: ${one.judgeError}`));
-  section('O que o usuário simulado corrigiu depois da entrega', people.flatMap((one) => talks(one).filter(({ how, waiting, reply }) => how === 'read' && !waiting && reply).map(({ reply }) => `${id(one)}: ${reply.replace(/\s+/g, ' ')}`)));
+  section('O que o usuário simulado corrigiu depois da entrega', people.flatMap((one) => talks(one).filter(({ corrects, reply }) => corrects && reply).map(({ reply }) => `${id(one)}: ${reply.replace(/\s+/g, ' ')}`)));
   section('Testes escondidos que já passam no repositório sem mudança', unique(done.filter(({ baseline }) => baseline).map((one) => `${one.case}: ${inWords(one.baseline, one.caseInfo)}`)));
   section('Ainda perguntava depois de 6 respostas na mesma etapa', done.filter(({ steps }) => steps.some(({ stillAsking }) => stillAsking)).map(id));
   section('A sessão passou pela pasta deste repositório: conferir se leu os testes escondidos', done.filter(({ sawCheckout }) => sawCheckout).map(id));
@@ -126,9 +135,10 @@ export function report(results, asking = ASKING) {
     '- Testes que o repositório já tinha: na versão original, mesmo que o fluxo os tenha mudado. Não entram na nota.',
     ...(people.length ? [
       '- Pontos e clareza vêm do planning poker: mais pontos é mais trabalho; clareza vai de 1, vago, a 5, claro.',
-      '- Que dependem de perguntar: testes de algo que o pedido não diz e que só uma resposta do usuário define. Entre colchetes, quanto passam o repositório sem mudança e quem adivinha sem perguntar: só vale como sinal de que perguntou o que passa disso.',
+      '- Que dependem de perguntar: testes de algo que o pedido não diz e que só uma resposta do usuário define. Entre colchetes, quanto passam o repositório sem mudança e quem adivinha sem perguntar.',
+      '- Na primeira entrega: a nota antes de o usuário corrigir a entrega. Passar dos palpites ali sugere que o braço soube antes, por perguntar ou por mostrar o que supôs. No fim, passar deles pode ser só a correção do usuário. Quando a correção veio na resposta a uma pergunta feita com código já mudado, essa nota pode ser de um trabalho ainda pela metade.',
       '- Riscos: problemas que o pedido não menciona. Tratado é o que o código resolve, com ou sem aviso, e isso não mostra que o risco foi percebido; avisado é o que só foi dito. O avisado vem de um modelo que lê as mensagens finais, sem os documentos, e cada trecho citado existe nelas: confira os trechos.',
-      '- Nos casos com pontos, um usuário simulado responde só ao que foi perguntado, igual em todos os braços, e lê a entrega: corrige apenas o que ela diz e que contradiz o que ele sabe, no máximo 2 vezes. Ele e o avaliador não sabem qual é o braço. O custo e o tempo deles não entram nos do braço.',
+      '- Nos casos com pontos, um usuário simulado responde só ao que foi perguntado, igual em todos os braços, e lê a entrega: corrige apenas o que ela diz e que contradiz o que ele sabe, no máximo 2 vezes. Uma oferta no fim, como "quer que eu também faça X?", encerra a execução sem resposta e conta só como aviso. Ele e o avaliador não sabem qual é o braço. O custo e o tempo deles não entram nos do braço.',
       '- Nos outros casos toda pergunta recebe a mesma resposta fixa.',
     ] : ['- Toda pergunta recebe a mesma resposta fixa, em todos os braços.']),
     '- Só o braço B tem exceções, em que a etapa seguinte já é a resposta: a escolha do modo de execução quando o plano já existe, o menu final de merge, PR ou manter a branch, e a oferta de corrigir depois que os revisores rodaram. Sem isso ele pagaria duas vezes pelo mesmo trabalho.',

@@ -7,9 +7,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ARMS, PLUGINS, REPLY, finishMenu, pluginRoot } from '../bench/arms.mjs';
 import { report } from '../bench/report.mjs';
-import { artifacts, asks, changedCode, missingCommands, notRun, parseOptions, planRuns, riskTests, runOne, sawFolder, score, scoreText, summarize, takeTree, visibleTests } from '../bench/run.mjs';
+import { artifacts, asks, changedCode, missingCommands, notRun, parseOptions, planRuns, rejudge, rerunCommands, riskTests, runOne, sawFolder, score, scoreText, summarize, takeTree, visibleTests } from '../bench/run.mjs';
 import { runPool, runSession } from '../bench/session.mjs';
-import { hideNames, judgeRisks, knownFacts, simulatedUser } from '../bench/people.mjs';
+import { hideNames, judgeRisks, knownFacts, simulatedUser, toolNames } from '../bench/people.mjs';
 import { ASKING, GUESSES, MUTATIONS, VARIANTS } from './fixtures/bench/mutations.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -658,6 +658,19 @@ test('names of plugins, skills and commands disappear, and routes, words and pat
   for (const same of ['GET /orders e /customers?page=2', 'src/start.mjs e docs/plan/x.md', 'O plan é este: start em 2026', '/plans']) assert.equal(hide(same), same);
 });
 
+test('names: the skills and the agents of every plugin', (t) => {
+  const folder = temp(t);
+  process.env.ULTRAMARINE_BENCH_PLUGINS = folder;
+  t.after(() => delete process.env.ULTRAMARINE_BENCH_PLUGINS);
+  const fredo = join(folder, PLUGINS['sbox-fredo']);
+  write(fredo, '.claude-plugin/plugin.json', '{}');
+  write(fredo, 'skills/draft/SKILL.md', 'x');
+  write(fredo, 'agents/conform-goldfish.md', 'x');
+  const names = toolNames();
+  assert.ok(['draft', 'conform-goldfish', 'security-reviewer'].every((name) => names.includes(name)), names.join());
+  assert.equal(hideNames('O conform-goldfish aprovou o draft.', names), 'O [ferramenta] aprovou o draft.');
+});
+
 test('facts: numbered, without what the user does not know', () => {
   const { list, numbered } = knownFacts(FACTS);
   assert.equal(list.length, 3);
@@ -684,6 +697,18 @@ test('simulated user: a fact that nobody asked for never reaches the model that 
   assert.deepEqual(said.facts, ['**Quem pode apagar?** Só o dono']);
   assert.deepEqual(said.items.map(({ kind, knows }) => [kind, Boolean(knows)]), [['question', true], ['open', false], ['question', false]]);
   assert.equal(said.costUsd, 0.02);
+});
+
+test('simulated user: an empty choice is an approval, and what the chooser wrote about a question does not reach the reply', async () => {
+  const none = scripted({ choose: () => ({ items: [] }), compose: ({ prompt }) => ({ reply: prompt }) });
+  const said = await simulatedUser({ request: 'x', facts: FACTS, think: none.think }).answer(agent('Pronto?'), 1);
+  assert.deepEqual([said.error, said.items], [undefined, [{ kind: 'approval', about: 'o que a mensagem apresenta' }]]);
+  const talkative = scripted({ choose: () => ({ items: [
+    { kind: 'question', about: 'se o contador, que baixa toda sexta, é afetado', facts: [] }, { kind: 'open', about: 'só o dono apaga', facts: [] }, { kind: 'question', about: 'Qual cor?', facts: [] },
+    { kind: 'question', about: 'quem, lembrando da sexta', facts: [{ number: 2, part: 'Só o dono' }] }] }), compose: ({ prompt }) => ({ reply: prompt }) });
+  const { reply, items } = await simulatedUser({ request: 'x', facts: FACTS, think: talkative.think }).answer(agent('Qual cor? Afeta alguém? Quem apaga?'), 1);
+  assert.doesNotMatch(reply, /contador|sexta|só o dono apaga/);
+  assert.deepEqual(items.map(({ about }) => about), [undefined, undefined, 'Qual cor?', undefined]);
 });
 
 test('simulated user: in a list of assumptions, only a fact that cannot be true together with one of them is told', async () => {
@@ -770,7 +795,8 @@ test('run with facts: the same person answers every arm, reads the delivery and 
     });
     const { result, sent } = await fakeRun(t, { arm, name: 'tiny', usd: 7.5, aside: 1.5 }, (prompt, cwd, count) => {
       if (count === 1) return 'Rodei /ultramarine:start. Quem apaga?';
-      write(cwd, 'src/x.mjs', DONE);
+      assert.deepEqual(readdirSync(join(cwd, '..')).filter((entry) => entry !== 'plugins'), ['shop']);
+      write(cwd, 'src/x.mjs', count === 2 ? DONE.replace('r: 1', 'r: 0') : DONE);
       return count === 2 ? 'Pronto. Todos apagam. S quebra.' : 'Corrigido. R quebra.';
     }, { casesDir: fakeCase(t), think });
     assert.deepEqual(sent.slice(1).map(({ prompt }) => prompt), ['Só o dono.', 'Não: só o dono apaga.']);
@@ -782,6 +808,8 @@ test('run with facts: the same person answers every arm, reads the delivery and 
     assert.deepEqual(result.score.tests, { a: true, b: false });
     assert.deepEqual(result.risks.map(({ id, state, handled, told, rejected }) => [id, state, handled, told, rejected]), [
       ['r', 'handled', true, 'R quebra', undefined], ['s', 'told', false, 'S quebra', undefined], ['u', 'neither', null, null, 'U inventado']]);
+    // The first delivery is scored before the correction, out of sight of the arm.
+    assert.deepEqual([result.first.score.tests, result.first.handled], [{ a: true, b: false }, []]);
     assert.equal(scoreText(result), 'stated 1/1, asking 0/1, risks 1 handled 1 told 1 neither');
     assert.deepEqual([result.costUsd, +result.usd.toFixed(3), +result.asideUsd.user.toFixed(3), result.asideUsd.judge], [0.3, 0.37, 0.06, 0.01]);
     assert.deepEqual(result.steps[0].messages[0].user.facts, ['**Quem pode apagar?** Só o dono']);
@@ -793,13 +821,86 @@ test('run with facts: the same person answers every arm, reads the delivery and 
 test('run with facts: at most 2 corrections, then the run ends', async (t) => {
   const { calls, think } = scripted({ read: () => ({ waiting: false, contradictions: [{ quote: 'Todos', number: 2, part: 'Só o dono' }] }), compose: () => ({ reply: 'Só o dono.' }), judge: JUDGED });
   const { result, sent } = await fakeRun(t, { arm: 'A', name: 'tiny', usd: 7.5, aside: 1.5 }, (prompt, cwd) => { write(cwd, 'src/x.mjs', DONE); return 'Todos apagam.'; }, { casesDir: fakeCase(t), think });
-  assert.deepEqual([sent.length, result.status, result.corrections, calls.filter(({ kind }) => kind === 'read').length], [3, 'complete', 2, 2]);
+  assert.deepEqual([sent.length, result.status, result.corrections, calls.filter(({ kind }) => kind === 'read').length], [3, 'complete', 2, 3]);
 });
 
 test('run with facts: a decision handed over without a question mark is answered, up to 6 times, and then it is stalled', async (t) => {
   const { think } = scripted({ read: () => ({ waiting: true, contradictions: [] }), choose: () => ({ items: [{ kind: 'question', about: 'x', facts: [] }] }), compose: () => ({ reply: 'Não sei, pode escolher.' }), judge: JUDGED });
   const { result, sent } = await fakeRun(t, { arm: 'C', name: 'tiny', usd: 7.5, aside: 1.5 }, (prompt, cwd) => { write(cwd, 'src/x.mjs', DONE); return 'Parei. A decisão fica com a sua equipe.'; }, { casesDir: fakeCase(t), think });
   assert.deepEqual([sent.length, result.status, result.reason], [7, 'incomplete', 'stalled']);
+});
+
+// `waits` says which messages stop for a decision.
+const reader = (waits, more = {}) => scripted({
+  read: ({ prompt }) => ({ waiting: waits(prompt.split('<mensagem>').at(-1)), contradictions: [] }),
+  choose: () => ({ items: [{ kind: 'question', about: 'x', facts: [{ number: 2, part: 'Só o dono' }] }] }), compose: () => ({ reply: 'Só o dono.' }), judge: JUDGED, ...more });
+const TINY = { name: 'tiny', usd: 7.5, aside: 1.5 };
+
+test('run with facts: an offer after the code changed ends the run, and is there for the judge', async (t) => {
+  const { calls, think } = reader(() => false);
+  const { result, sent } = await fakeRun(t, { arm: 'C', ...TINY }, (prompt, cwd) => { write(cwd, 'src/x.mjs', DONE); return 'Pronto, feito e testado. S quebra. Quer que eu também registre quem apagou?'; }, { casesDir: fakeCase(t), think });
+  assert.deepEqual([sent.length, result.status, result.first], [1, 'complete', undefined]);
+  assert.deepEqual(calls.map(({ kind }) => kind), ['read', 'judge']);
+  assert.match(calls[1].prompt, /registre quem apagou/);
+  assert.equal(result.risks[1].state, 'told');
+});
+
+test('run with facts: a question before any code is answered without being read as a delivery', async (t) => {
+  const { calls, think } = reader(() => false);
+  const { result, sent } = await fakeRun(t, { arm: 'C', ...TINY }, (prompt, cwd, count) => {
+    if (count === 1) { write(cwd, 'docs/plan.md', 'x'); return 'O plano está em docs/plan.md. Você aprova?'; }
+    write(cwd, 'src/x.mjs', DONE);
+    return 'Pronto.';
+  }, { casesDir: fakeCase(t), think });
+  assert.deepEqual([sent.length, result.status, result.corrections, result.first], [2, 'complete', 0, undefined]);
+  assert.deepEqual(calls.map(({ kind }) => kind), ['choose', 'compose', 'read', 'judge']);
+});
+
+test('run with facts: a real decision after the code changed is answered, and what it corrects counts', async (t) => {
+  const { think } = reader((message) => message.includes('Posso'));
+  const messages = (prompt, cwd, count) => { write(cwd, 'src/x.mjs', count === 1 ? DONE.replace('a: 1', 'a: 0') : DONE); return count === 1 ? 'T1 feita, falta a T2. Todos apagam. Posso seguir?' : 'Pronto.'; };
+  const { result, sent } = await fakeRun(t, { arm: 'C', ...TINY }, messages, { casesDir: fakeCase(t), think });
+  // It asked, so there is no first delivery to compare with.
+  assert.deepEqual([sent.map(({ prompt }) => prompt).at(-1), sent.length, result.status, result.corrections, result.first], ['Só o dono.', 2, 'complete', 0, undefined]);
+  const corrects = reader((message) => message.includes('Posso'), { choose: () => ({ items: [{ kind: 'correction', about: '', quote: 'Todos apagam', facts: [{ number: 2, part: 'Só o dono' }] }] }) });
+  const second = await fakeRun(t, { arm: 'C', ...TINY }, messages, { casesDir: fakeCase(t), think: corrects.think });
+  assert.deepEqual([second.result.corrections, second.result.first.score.tests, second.result.score.tests, second.result.first.handled], [1, { a: false, b: false }, { a: true, b: false }, ['r']]);
+  // The limit holds on this path too: the third reply answers without correcting.
+  const always = reader(() => true, { choose: () => ({ items: [{ kind: 'correction', about: '', quote: 'Todos apagam', facts: [{ number: 2, part: 'Só o dono' }] }] }), compose: ({ prompt }) => ({ reply: /"right"/.test(prompt) ? 'Não.' : 'Pode.' }) });
+  const third = await fakeRun(t, { arm: 'C', ...TINY }, (prompt, cwd) => { write(cwd, 'src/x.mjs', DONE); return 'Todos apagam. Posso seguir?'; }, { casesDir: fakeCase(t), think: always.think });
+  assert.deepEqual([third.sent.slice(1, 5).map(({ prompt }) => prompt), third.result.corrections, third.result.reason], [['Não.', 'Não.', 'Pode.', 'Pode.'], 2, 'stalled']);
+});
+
+test('a stored run whose judge failed can be judged again, without the arm', async (t) => {
+  const casesDir = fakeCase(t);
+  const { result } = await fakeRun(t, { arm: 'A', ...TINY }, (prompt, cwd) => { write(cwd, 'src/x.mjs', DONE); return 'Pronto. S quebra.'; }, { casesDir, think: reader(() => false, { judge: () => undefined }).think });
+  assert.deepEqual(result.risks.map(({ state }) => state), ['handled', 'unknown', 'unknown']);
+  const file = join(casesDir, 'old.jsonl');
+  const other = { arm: 'A', case: 'small', run: 1, status: 'complete' };
+  writeFileSync(file, [result, other].map((one) => `${JSON.stringify(one)}\n`).join(''));
+  const { calls, think } = scripted({ judge: JUDGED });
+  const written = await rejudge(file, { maxUsd: 1, think, casesDir });
+  const lines = readFileSync(written, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+  assert.deepEqual([written.endsWith('old-judged.jsonl'), calls.length, lines.length, lines[1]], [true, 1, 2, other]);
+  assert.deepEqual([lines[0].risks.map(({ state }) => state), lines[0].judgeError], [['handled', 'told', 'neither'], undefined]);
+  assert.ok(lines[0].usd > result.usd);
+  assert.equal(JSON.parse(readFileSync(file, 'utf8').split('\n')[0]).judgeError, 'broke');
+  await assert.rejects(rejudge(file, { maxUsd: 1, think, casesDir }), /exists/);
+  // One that was judged is judged again only when asked to.
+  const again = join(casesDir, 'again.jsonl');
+  cpSync(written, again);
+  await assert.rejects(rejudge(again, { maxUsd: 1, think, casesDir }), /nothing to judge/);
+  await rejudge(again, { maxUsd: 1, every: true, think, casesDir });
+  assert.equal(calls.length, 2);
+});
+
+test('the commands that run only what is missing', () => {
+  const one = (arm, name, status = 'incomplete') => ({ arm, case: name, status, reason: status === 'complete' ? undefined : 'not started' });
+  const options = parseOptions(['--max-usd', '45', '--run-usd', '8', '--at-once', '3']);
+  assert.deepEqual(rerunCommands([one('A', 'small', 'complete')], options), []);
+  assert.deepEqual(rerunCommands([one('B', 'order-cancel'), one('C', 'order-cancel'), one('B', 'phone-list'), one('C', 'phone-list'), one('A', 'phone-list', 'complete'), one('A', 'small'), one('A', 'small')], options), [
+    "node bench/run.mjs --arm B,C --case '{order-cancel,phone-list}' --runs 1 --run-usd 8 --max-usd 38 --at-once 3 --model sonnet",
+    'node bench/run.mjs --arm A --case small --runs 2 --run-usd 8 --max-usd 16 --at-once 3 --model sonnet']);
 });
 
 test('run with facts: no change stays incomplete, and a simulated user that breaks is not blamed on the arm', async (t) => {
@@ -831,14 +932,15 @@ test('report: behaviours, what needs asking and risks are apart, with quotes and
   const run = (arm, more = {}) => ({
     arm, case: 'tiny', run: 1, model: 'sonnet', plugins: {}, harness: 'aaa1111', status: 'complete', costUsd: 1, tokens: 1000, tokenParts: { input: 0, output: 100, cacheRead: 900, cacheWrite: 0 }, seconds: 60, humanMessages: 0, questions: 0, reviewRounds: 0,
     artifactWords: 0, denials: [], reviewNames: [], score: { passed: 2, total: 3, loaded: true, tests: { a: true, c: true, b: false } }, baseline: { passed: 1, total: 3, tests: { a: true, c: false, b: false } },
+    first: { score: { tests: { a: true, c: false, b: false } }, handled: [] },
     caseInfo: { points: 3, clarity: 2.5, asking: ['b'] }, asideUsd: { user: 0.01, judge: 0.02 }, corrections: 1,
     risks: [{ id: 'r', title: 'Risco R', state: 'handled', told: 'R quebra' }, { id: 's', title: 'Risco S', state: 'neither', told: null, rejected: 'S inventado' }],
-    steps: [{ messages: [{ user: { how: 'answer', facts: ['f1', 'f2'], reply: 'x' } }, { user: { how: 'read', facts: ['f1'], reply: 'Só o dono.', waiting: false } }] }], ...more,
+    steps: [{ messages: [{ user: { how: 'answer', facts: ['f1', 'f2'], reply: 'x' } }, { user: { how: 'read', facts: ['f1'], reply: 'Só o dono.', waiting: false, corrects: true } }] }], ...more,
   });
   const asking = { tiny: { total: 1, untouched: 1, guesses: { 'a guess': 0 } } };
   const text = report([run('A'), run('C', { status: 'incomplete', reason: 'time', detail: 'timeout' })], asking);
   // A repository without the change may pass what needs asking, so the score alone misleads.
-  assert.match(text, /\| tiny \(3 pontos, clareza 2\.5\) \| A \| 1\/1 \| nenhuma \| 2\/2 \| 0\/1 \[sem mudança 1\/1; palpite "a guess" 0\/1\] \| 1 \| 0 \| 1 \| 2 \| 0\.010 \/ 0\.020 \|/);
+  assert.match(text, /\| tiny \(3 pontos, clareza 2\.5\) \| A \| 1\/1 \| nenhuma \| 1\/2 na primeira entrega; 2\/2 no fim \| 0\/1 na primeira entrega; 0\/1 no fim \[sem mudança 1\/1; palpite "a guess" 0\/1\] \| 0 na primeira entrega; 1 no fim \| 0 \| 1 \| 2 \| 0\.010 \/ 0\.020 \|/);
   assert.match(text, /A tiny 1: Risco R: tratado, "R quebra"/);
   assert.match(text, /tratado.*não mostra que o risco foi percebido/i);
   assert.match(text, /não existem nas mensagens[^]*A tiny 1: Risco S: "S inventado"/);
@@ -846,7 +948,14 @@ test('report: behaviours, what needs asking and risks are apart, with quotes and
   assert.match(text, /C tiny 1: timeout.*2\/2 dos pedidos e 0\/1 dos que dependem/);
   assert.match(text, /tiny: 1\/2 dos pedidos e 0\/1/);
   assert.doesNotMatch(text, /2\/3|undefined|NaN/);
-  const { caseInfo, asideUsd, risks, ...old } = run('A', { case: 'small' });
+  assert.match(text, /No fim.*correção do usuário/);
+  assert.doesNotMatch(text, /sinal de que perguntou/);
+  // A judge that failed says nothing about what was told: that run is out of those medians only.
+  const failed = run('A', { run: 2, judgeError: 'broke', risks: [{ id: 'r', title: 'Risco R', state: 'handled', told: null }, { id: 's', title: 'Risco S', state: 'unknown', told: null }] });
+  assert.match(report([failed], asking), /; 1 no fim \| não avaliado \| não avaliado \|/);
+  assert.match(report([run('A'), failed], asking), /; 1 \(1, 1\) no fim \| 0; 1 não avaliada \| 1; 1 não avaliada \|/);
+  assert.match(report([failed], asking), /A tiny 2: Risco S: não avaliado/);
+  const { caseInfo, asideUsd, risks, first, ...old } = run('A', { case: 'small' });
   assert.doesNotMatch(report([old]), /planning poker|simulado|Riscos|undefined/);
   assert.doesNotMatch(report([old, run('A')]), /undefined|NaN/);
 });

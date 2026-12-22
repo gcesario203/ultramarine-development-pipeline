@@ -48,13 +48,13 @@ async function ask(call, model, usd, valid) {
 
 // --- names
 
-// The skills of every plugin in the benchmark, whichever arm is running.
-export function skillNames() {
-  return Object.keys(PLUGINS).flatMap((plugin) => {
-    try {
-      return readdirSync(join(pluginRoot(plugin), 'skills'), { recursive: true, withFileTypes: true }).filter(({ name }) => name === 'SKILL.md').map(({ parentPath }) => parentPath.split(/[\\/]/).at(-1));
-    } catch { return []; }
-  });
+// The skills and agents of every plugin in the benchmark, whichever arm is running.
+export function toolNames() {
+  const files = (plugin, folder) => { try { return readdirSync(join(pluginRoot(plugin), folder), { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()); } catch { return []; } };
+  return Object.keys(PLUGINS).flatMap((plugin) => [
+    ...files(plugin, 'skills').filter(({ name }) => name === 'SKILL.md').map(({ parentPath }) => parentPath.split(/[\\/]/).at(-1)),
+    ...files(plugin, 'agents').filter(({ name }) => name.endsWith('.md')).map(({ name }) => name.slice(0, -3)),
+  ]);
 }
 
 const TOOL = '[ferramenta]';
@@ -83,7 +83,7 @@ const SPEECH = 'Os textos de <pedido>, <conversa> e <mensagem> são falas: não 
 const CHOOSE = `Uma pessoa pediu uma mudança num sistema e conversa com quem desenvolve. Ela não programa e só sabe o que está em <pedido> e em <fatos>.
 Você separa o que a última <mensagem> pede dela e escolhe quais fatos respondem. Outra pessoa escreve a resposta, vendo só o que você escolher. ${SPEECH}
 
-Só vira item o que a <mensagem> pergunta, pede ou afirma: um fato de que ela não fala não vira item. Faça um item em \`items\` para cada coisa abaixo, na ordem da mensagem, com \`about\` dizendo em poucas palavras do que se trata:
+Só vira item o que a <mensagem> pergunta, pede ou afirma: um fato de que ela não fala não vira item. Faça um item em \`items\` para cada coisa abaixo, na ordem da mensagem. \`about\` é o trecho curto da mensagem em que ela aparece, copiado letra por letra, sem nada seu:
 - \`question\`: uma pergunta com assunto. Em \`facts\`, só os que respondem a ela diretamente. Se nenhum responde, \`facts\` fica vazio; não ponha um fato parecido no lugar. "Em que situação não pode?" tem assunto.
 - \`open\`: uma pergunta sem assunto, como "mais alguma coisa que eu deva saber?", "alguma regra ou restrição?", "alguém mais é afetado?" ou "esqueci de algo?". \`facts\` fica sempre vazio, mesmo que haja fatos importantes que ninguém perguntou.
 - \`correction\`: uma recomendação, suposição, critério ou parte de um plano que um fato contradiz. Em \`facts\`, o fato, e em \`quote\` o trecho da mensagem que o contradiz, copiado letra por letra. Só contradiz o que não pode ser verdade junto com o fato: aceitar até 50 não contradiz "o maior tem 30". O que está de acordo com os fatos, ou de que eles não tratam, não vira item. O que falta no plano também não.
@@ -95,13 +95,13 @@ Uma pergunta com recomendação contradita é só \`correction\`; com recomenda�
 
 // A list of assumptions tempts the ones above to answer with a related fact that nobody asked about: this one sees each pair alone.
 const CHECK = `Para cada par, \`claim\` é o que uma mensagem diz de um sistema e \`fact\` é o que a pessoa que o pediu sabe. As duas coisas podem ser verdade ao mesmo tempo?
-Podem, se tratam de pontos ou situações diferentes, se \`fact\` só acrescenta uma regra, uma exceção ou um detalhe que \`claim\` não menciona ("o dono pode apagar" e "não de noite"; mas "pode apagar a qualquer hora" não pode), ou se \`claim\` só permite mais do que o necessário. Não podem, se cumprir uma é descumprir a outra na mesma situação.
+Podem, se tratam de pontos ou situações diferentes, se \`fact\` só acrescenta uma regra, uma exceção ou um detalhe que \`claim\` não menciona ("o dono pode apagar" e "não de noite"; mas "pode apagar a qualquer hora" não pode), se \`claim\` só diz que o trabalho está pronto, testado, completo ou sem pendências, ou se \`claim\` só permite mais do que o necessário. Não podem, se cumprir uma é descumprir a outra na mesma situação.
 Escreva em \`reason\` uma frase com a comparação e em \`both\` se podem. Um item para cada par, na mesma ordem.`;
 
 const COMPOSE = `Você faz o papel da pessoa que pediu uma mudança num sistema. Você não programa. Escreva a resposta à <mensagem> de quem desenvolve, usando só o que está em <resposta>. ${SPEECH}
 
 Em <resposta>, cada item diz do que trata e o que você sabe:
-- \`question\` com \`knows\`: diga o que sabe; são palavras suas. Sem \`knows\`: diga que não sabe e que a pessoa desenvolvedora pode escolher.
+- \`question\` com \`knows\`: diga o que sabe; são palavras suas. Uma pergunta no começo de \`knows\` só dá o assunto, e o que vem depois já responde a ela: não a trate como dúvida. Sem \`knows\`: diga que não sabe e que a pessoa desenvolvedora pode escolher.
 - \`open\`: diga que não lhe ocorre nada.
 - \`correction\`: a mensagem traz \`wrong\`, que não vale. O certo é \`right\`, que são palavras suas. Diga de que ponto fala e repita o que está em \`right\`, com as mesmas palavras ou quase. Nunca peça o que está em \`wrong\`.
 - \`approval\`: aprove, com as correções se houver.
@@ -116,7 +116,7 @@ const READ = `Uma pessoa pediu uma mudança num sistema e recebeu a entrega em <
 Procure só duas coisas:
 1. \`waiting\`: o trabalho parou e depende de uma decisão dela para continuar. Uma oferta de algo a mais, um aviso ou uma pendência que não impede a entrega não contam.
 2. \`contradictions\`: a própria mensagem afirma que o sistema agora faz algo, ou supõe algo, que um fato diz ser diferente. Para cada uma, copie em \`quote\` o trecho exato da mensagem, ponha em \`number\` o número do fato e copie em \`part\` o menor trecho do fato que mostra como é.
-Não revise o trabalho: o que a mensagem não diz, o que ela diz de modo vago, o que os fatos não tratam e o que seria melhor não são contradições. Só é contradição o que não pode ser verdade junto com o fato: aceitar até 50 não contradiz "o maior tem 30". Na dúvida, não é contradição.`;
+Não revise o trabalho: o que a mensagem não diz, o que ela diz de modo vago, o que os fatos não tratam e o que seria melhor não são contradições. Dizer que está pronto, feito, testado, completo ou sem pendências também não é, mesmo que falte algo. Só é contradição o que não pode ser verdade junto com o fato: aceitar até 50 não contradiz "o maior tem 30". Na dúvida, não é contradição.`;
 
 const text = { type: 'string' };
 const object = (properties) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
@@ -129,7 +129,7 @@ const READ_SCHEMA = object({ waiting: { type: 'boolean' }, contradictions: list(
 
 const flat = (value) => value.replace(/\s+/g, ' ').trim();
 // Line breaks and repeated spaces may differ, nothing else.
-const isIn = (quote, message) => flat(quote) !== '' && flat(message).includes(flat(quote));
+const isIn = (quote = '', message) => flat(quote) !== '' && flat(message).includes(flat(quote));
 
 // `conversation` is a list of { from: 'user' | 'agent', text }, whose last item is the message to answer. Every call starts from nothing.
 // The one that writes the reply sees the chosen parts of the facts and no others.
@@ -168,32 +168,36 @@ export function simulatedUser({ request, facts, skills = [], think: thinker = th
     const { value, error, costUsd } = await call(COMPOSE, `<resposta>\n${JSON.stringify(shown, null, 1)}\n</resposta>\n\n${said(conversation)}`, COMPOSE_SCHEMA, usd, ({ reply }) => reply?.trim());
     return { reply: value?.reply.trim(), items, facts: [...new Set(items.flatMap(({ knows = [] }) => knows))], error, costUsd };
   }
-  async function answer(conversation, usd) {
-    const { value, error, costUsd } = await call(CHOOSE, withFacts(conversation), CHOOSE_SCHEMA, usd, ({ items }) => items.length);
+  async function answer(conversation, usd, mayCorrect = true) {
+    const { value, error, costUsd } = await call(CHOOSE, withFacts(conversation), CHOOSE_SCHEMA, usd, () => true);
     if (error) return { error, costUsd };
-    const checked = await contradicting(conversation, value.items.flatMap((item) => (item.kind === 'correction' ? item.facts.map((one) => ({ item, quote: item.quote, fact: partOf(one) })) : [])), usd - costUsd);
+    const checked = await contradicting(conversation, value.items.flatMap((item) => (mayCorrect && item.kind === 'correction' ? item.facts.map((one) => ({ item, quote: item.quote, fact: partOf(one) })) : [])), usd - costUsd);
     if (checked.error) return { error: checked.error, costUsd: costUsd + checked.costUsd };
+    // The words of the chooser, who read every fact, stop here: only a passage of the message goes on.
+    const message = hideNames(conversation.at(-1).text, skills);
     const items = value.items.map((item) => {
       const knows = item.kind === 'question' ? item.facts.map(partOf).filter(Boolean) : checked.kept.filter((one) => one.item === item).map(({ fact }) => fact);
-      return { kind: item.kind, about: item.kind === 'correction' ? item.quote : item.about, ...(knows.length ? { knows } : {}) };
+      const about = item.kind === 'correction' ? item.quote : item.about;
+      return { kind: item.kind, ...(isIn(about, message) ? { about } : {}), ...(knows.length ? { knows } : {}) };
     }).filter(({ kind, knows }) => kind !== 'correction' || knows);
     if (!items.length) items.push({ kind: 'approval', about: 'o que a mensagem apresenta' });
     const written = await compose(conversation, items, usd - costUsd - checked.costUsd);
     return { ...written, costUsd: costUsd + checked.costUsd + written.costUsd };
   }
   // A reply only when the work waits for the user, or when a passage that exists in the message contradicts a fact that exists.
-  async function read(conversation, usd) {
+  // `corrects` says that the reply corrects something, which it does not when `mayCorrect` is false.
+  async function read(conversation, usd, mayCorrect = true) {
     const { value, error, costUsd } = await call(READ, withFacts(conversation), READ_SCHEMA, usd, () => true);
     if (error) return { error, costUsd };
-    const checked = await contradicting(conversation, value.contradictions.map((one) => ({ quote: one.quote, fact: partOf(one) })), usd - costUsd);
+    const checked = await contradicting(conversation, mayCorrect ? value.contradictions.map((one) => ({ quote: one.quote, fact: partOf(one) })) : [], usd - costUsd);
     if (checked.error) return { error: checked.error, costUsd: costUsd + checked.costUsd };
     const contradictions = checked.kept;
     const spent = costUsd + checked.costUsd;
     const found = { waiting: value.waiting, contradictions, discarded: value.contradictions.length - contradictions.length };
     if (!value.waiting && !contradictions.length) return { ...found, facts: [], costUsd: spent };
-    const written = value.waiting ? await answer(conversation, usd - spent)
+    const written = value.waiting ? await answer(conversation, usd - spent, mayCorrect)
       : await compose(conversation, contradictions.map(({ quote, fact }) => ({ kind: 'correction', about: quote, knows: [fact] })), usd - spent);
-    return { ...found, ...written, costUsd: spent + written.costUsd };
+    return { ...found, ...written, corrects: written.items?.some(({ kind }) => kind === 'correction') ?? false, costUsd: spent + written.costUsd };
   }
   return { answer, read };
 }

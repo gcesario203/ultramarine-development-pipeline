@@ -2,6 +2,7 @@
 // Usage: node bench/run.mjs --max-usd <total> [--run-usd <ceiling of each run>] [--arm A,B,C,D] [--case <glob>] [--runs <n>] [--model <model>] [--at-once <n>]
 // In a case with facts.md a simulated user answers, and a judge reads what the arm told about the risks (bench/people.mjs). The others get the fixed reply.
 // Then:  node bench/report.mjs bench/results/<file>.jsonl
+// Runs whose judge failed: node bench/run.mjs --judge bench/results/<file>.jsonl --max-usd <total> [--every], into a new file; --every takes the judged ones too.
 import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -10,7 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { ARMS, REPLY, pluginRoot } from './arms.mjs';
 import { behaviours } from './report.mjs';
-import { JUDGE_USD, USER_USD, judgeRisks, simulatedUser, skillNames } from './people.mjs';
+import { JUDGE_USD, USER_USD, judgeRisks, simulatedUser, toolNames } from './people.mjs';
 import { CLAUDE, copyPlugin, runPool, runSession, sessionArgs } from './session.mjs';
 
 const CASES = fileURLToPath(new URL('./cases/', import.meta.url));
@@ -243,6 +244,18 @@ export const score = (tree, caseDir, named) => runChecks(tree, join(caseDir, 'hi
 export const riskTests = (tree, caseDir, named) => runChecks(tree, join(caseDir, 'hidden'), 'hidden-checks', ['risks.mjs'], named);
 export const visibleTests = (tree, caseDir) => runChecks(tree, join(caseDir, 'repo/test'), 'visible-checks');
 
+// Behaviours and risks, each in its own tree.
+async function scoreTree(tree, caseDir, caseInfo) {
+  if (!caseInfo?.risks.some(({ check }) => check)) return { score: await score(tree, caseDir) };
+  const other = `${tree}-risks`;
+  cpSync(tree, other, { recursive: true });
+  try {
+    return { riskTests: await riskTests(other, caseDir), score: await score(tree, caseDir) };
+  } finally {
+    rmSync(other, { recursive: true, force: true, maxRetries: 5 });
+  }
+}
+
 async function runChecks(tree, from, to, only, named) {
   const folder = join(tree, to);
   cpSync(from, folder, { recursive: true });
@@ -273,10 +286,13 @@ export function parseOptions(args) {
       'run-usd': { type: 'string' },
       model: { type: 'string', default: 'sonnet' },
       'at-once': { type: 'string', default: '2' },
+      judge: { type: 'string' },
+      every: { type: 'boolean', default: false },
     },
   });
   const maxUsd = Number(values['max-usd']);
   if (!(maxUsd > 0 && maxUsd < Infinity)) throw new Error('--max-usd is required: the most this call may spend, in US$');
+  if (values.judge) return { judge: values.judge, every: values.every, maxUsd };
   const arms = [...new Set(values.arm.toUpperCase().split(','))];
   if (!arms.every((arm) => Object.hasOwn(ARMS, arm))) throw new Error(`--arm takes ${Object.keys(ARMS).join()}`);
   const all = readdirSync(CASES).sort();
@@ -322,7 +338,63 @@ export function scoreText({ score: scored, risks, caseInfo }) {
   if (!caseInfo) return `${scored.passed}/${scored.total}`;
   const { stated, asking } = behaviours(scored, caseInfo);
   const count = (state) => risks.filter((one) => one.state === state).length;
-  return `stated ${stated.passed}/${stated.total}, asking ${asking.passed}/${asking.total}, risks ${count('handled')} handled ${count('told')} told ${count('neither')} neither`;
+  return `stated ${stated.passed}/${stated.total}, asking ${asking.passed}/${asking.total}, risks ${count('handled')} handled ${count('told')} told ${count('neither')} neither${count('unknown') ? ` ${count('unknown')} not judged` : ''}`;
+}
+
+// The commands that run only what is not complete, each with a total that lets all of its runs start.
+export function rerunCommands(results, { runUsd, atOnce, model }) {
+  const groups = new Map(); // the same arms, missing the same number of runs
+  for (const name of new Set(results.map((one) => one.case))) {
+    const missing = (arm) => results.filter((one) => one.case === name && one.arm === arm && one.status !== 'complete').length;
+    for (const runs of new Set(Object.keys(ARMS).map(missing).filter(Boolean))) {
+      const key = JSON.stringify([Object.keys(ARMS).filter((arm) => missing(arm) === runs), runs]);
+      groups.set(key, [...(groups.get(key) ?? []), name]);
+    }
+  }
+  return [...groups].map(([key, cases]) => {
+    const [arms, runs] = JSON.parse(key);
+    const total = planRuns({ arms, cases, runs, runUsd, maxUsd: Infinity }).reduce((sum, { usd }) => sum + usd, 0);
+    return `node bench/run.mjs --arm ${arms} --case ${cases.length > 1 ? `'{${cases}}'` : cases[0]} --runs ${runs}${runUsd ? ` --run-usd ${runUsd}` : ''} --max-usd ${Math.ceil(total)} --at-once ${atOnce} --model ${model}`;
+  });
+}
+
+// --- judge
+
+const handled = (risks, tests) => risks.filter(({ check }) => check && tests?.tests[check]).map(({ id }) => id);
+
+// What the messages of a run tell about the risks, beside what the code shows.
+async function judge({ caseInfo, events, tests, think }) {
+  const messages = events.filter(({ type, result }) => type === 'result' && result).map(({ result }) => result);
+  const { error, costUsd, verdicts } = messages.length ? await judgeRisks({ risks: caseInfo.risks, messages, skills: toolNames(), think }) : { error: 'no messages', costUsd: 0, verdicts: {} };
+  return {
+    costUsd, judgeError: error,
+    risks: caseInfo.risks.map(({ id, title, check }) => {
+      const inCode = check ? handled(caseInfo.risks, tests).includes(id) : null;
+      const { quote: told, ...rest } = verdicts[id] ?? {};
+      return { id, title, state: inCode ? 'handled' : told ? 'told' : error ? 'unknown' : 'neither', handled: inCode, told: told ?? null, ...rest };
+    }),
+  };
+}
+
+// Judges stored runs from their transcripts, without repeating the arm: the ones whose judge failed, or every one. Returns the new file, with every line of the old one.
+export async function rejudge(file, { maxUsd, every = false, think, casesDir = CASES }) {
+  const to = file.replace(/(\.jsonl)?$/, '-judged.jsonl');
+  if (existsSync(to)) throw new Error(`${to} exists`);
+  const results = parseLines(readFileSync(file, 'utf8'));
+  const chosen = results.filter(({ caseInfo, transcript, judgeError }) => caseInfo && transcript && existsSync(transcript) && (every || judgeError));
+  if (!chosen.length) throw new Error('nothing to judge in this file');
+  let spent = 0;
+  for (const one of chosen) {
+    if (spent + JUDGE_USD > maxUsd) { console.log(`not judged, --max-usd: ${one.arm} ${one.case} ${one.run}`); continue; }
+    const caseInfo = JSON.parse(readFileSync(join(casesDir, one.case, 'case.json'), 'utf8'));
+    const { costUsd, ...judged } = await judge({ caseInfo, events: parseLines(readFileSync(one.transcript, 'utf8')), tests: one.riskTests, think });
+    spent += costUsd;
+    // A failure does not replace a verdict that exists.
+    Object.assign(one, judged.judgeError && !one.judgeError ? {} : judged, { usd: one.usd + costUsd, asideUsd: { ...one.asideUsd, judge: one.asideUsd.judge + costUsd } });
+    console.log(`${one.arm} ${one.case} ${one.run}: ${scoreText(one)}, US$ ${costUsd.toFixed(3)}`);
+  }
+  writeFileSync(to, results.map((one) => `${JSON.stringify(one)}\n`).join(''));
+  return to;
 }
 
 const parseLines = (text) => text.split('\n').flatMap((line) => { try { return [JSON.parse(line)]; } catch { return []; } });
@@ -360,21 +432,42 @@ export async function runOne({ arm, name, n, usd: total, aside = 0, minutes }, {
   const steplog = [];
   const started = Date.now();
   const exit = {};
-  const skills = facts ? skillNames() : [];
+  const skills = facts ? toolNames() : [];
   const person = facts && simulatedUser({ request, facts, skills, think });
   const conversation = [];
   const spentAside = { user: 0, judge: 0 };
   let talkedMs = 0; // of the simulated user, which is not time of the arm
   let corrections = 0;
-  // What the person says next, or undefined to go on. Its cost and the facts it used stay in the raw data.
-  const talk = async (how, message) => {
+  let first; // what the first delivery scored, when the person corrected it
+  // Copies the tree out of the reach of the arm, for a moment. Not time of the arm either.
+  const withTree = async (use) => {
     const from = Date.now();
-    const { reply, error, ...said } = await person[how](conversation, USER_USD - spentAside.user);
+    const folder = mkdtempSync(join(tmpdir(), 'talk-'));
+    try {
+      const tree = join(folder, 'tree');
+      takeTree(dir, tree);
+      return changedCode(tree, join(caseDir, 'repo')).length ? await use(tree) : undefined;
+    } catch (error) {
+      exit.error = `not scored: ${error.message}`; // what it cost is still known
+    } finally {
+      rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
+      talkedMs += Date.now() - from;
+    }
+  };
+  const scoreFirst = async (tree) => {
+    const { score: { passed, total: count, tests }, riskTests: risks } = await scoreTree(tree, caseDir, caseInfo);
+    return { score: { passed, total: count, tests }, handled: handled(caseInfo.risks, risks) };
+  };
+  // What the person says next, or undefined to go on. Its cost and the facts it used stay in the raw data.
+  const countCorrection = async () => { corrections++; first ??= await withTree(scoreFirst); };
+  const talk = async (how, message, mayCorrect) => {
+    const from = Date.now();
+    const { reply, error, ...said } = await person[how](conversation, USER_USD - spentAside.user, mayCorrect);
     talkedMs += Date.now() - from;
     spentAside.user += said.costUsd;
     message.user = { how, reply, error, ...said };
     if (error) Object.assign(exit, { error: `simulated user: ${error}`, reason: 'simulated user' });
-    else if (reply) console.log(`  ${arm} ${name} ${n}: the user ${how === 'read' && !said.waiting ? 'corrects' : 'answers'}, ${said.facts.length} facts`);
+    else if (reply) console.log(`  ${arm} ${name} ${n}: the user ${said.corrects ? 'corrects' : 'answers'}, ${said.facts.length} facts`);
     return reply;
   };
   let session;
@@ -410,18 +503,27 @@ export async function runOne({ arm, name, n, usd: total, aside = 0, minutes }, {
       // The request is already in front of the person.
       conversation.push(...(events[0].text === prompt && conversation.length === 0 ? [] : [{ from: 'user', text: prompt }]), { from: 'agent', text: final });
       let next;
-      if (!asked) {
-        // The delivery: read for a decision left to the person, or for something that contradicts the facts.
-        if (!person || step !== all.at(-1) || corrections >= MAX_CORRECTIONS) break;
-        next = await talk('read', messages.at(-1));
+      // A delivery: the last step, and an end without a question or with code changed. It is read for a decision left to the person, or for something
+      // that contradicts the facts. A question that is only an offer ends the run, or the person would order what the arm was to decide.
+      const delivered = person && step === all.at(-1) && (!asked || await withTree(() => true));
+      if (exit.error) break;
+      if (delivered) {
+        next = await talk('read', messages.at(-1), corrections < MAX_CORRECTIONS);
         if (!next) break;
-        if (!messages.at(-1).user.waiting) { corrections++; prompt = next; continue; }
-      }
+        if (!messages.at(-1).user.waiting) { await countCorrection(); prompt = exit.error ? undefined : next; continue; }
+      } else if (!asked) break;
       const answered = handoff?.[step.split(/\s/, 1)[0]];
       const has = (folder) => trees(dir).some(({ path }) => path && existsSync(join(path, folder)));
+      const { user } = messages.at(-1);
       if (asked && answered?.({ final, asks, has, agents: summarize(events.slice(stepStart)).agents })) { steplog.at(-1).answeredByNextStep = true; break; }
-      if (replies >= MAX_REPLIES) { steplog.at(-1).stillAsking = true; break; }
+      if (replies >= MAX_REPLIES) {
+        if (user) Object.assign(user, { facts: [], corrects: false, unsent: true }); // this reply is not sent, so it told nothing
+        steplog.at(-1).stillAsking = true;
+        break;
+      }
       replies++;
+      if (user?.corrects) await countCorrection();
+      if (exit.error) break;
       prompt = next ?? (person ? await talk('answer', messages.at(-1)) : REPLY);
     }
     if (summarize(events, exit).status === 'incomplete') break;
@@ -431,7 +533,6 @@ export async function runOne({ arm, name, n, usd: total, aside = 0, minutes }, {
 
   const copy = join(work, 'scored');
   const untouched = join(work, 'untouched');
-  const scoredRisks = join(work, 'scored-risks');
   const left = {};
   try {
     cpSync(join(caseDir, 'repo'), untouched, { recursive: true });
@@ -440,35 +541,25 @@ export async function runOne({ arm, name, n, usd: total, aside = 0, minutes }, {
     if (!left.changed.length && summarize(events, exit).status === 'complete') Object.assign(exit, { error: 'ended without changing anything but documents', reason: 'no change' });
     const { words, files } = artifacts(dir, base, copy, left.tree.candidates);
     Object.assign(left, { artifactWords: words, artifactFiles: files });
-    if (caseInfo?.risks.some(({ check }) => check)) {
-      cpSync(copy, scoredRisks, { recursive: true });
-      left.riskTests = await riskTests(scoredRisks, caseDir);
-    }
-    Object.assign(left, { score: await score(copy, caseDir), visible: await visibleTests(copy, caseDir) });
+    Object.assign(left, await scoreTree(copy, caseDir, caseInfo), { visible: await visibleTests(copy, caseDir) });
     const { passed, total, tests } = await score(untouched, caseDir);
     left.baseline = { passed, total, tests };
   } catch (error) {
     exit.error ??= `not scored: ${error.message}`; // what it cost is still known
   }
   if (caseInfo) {
-    const messages = events.filter(({ type, result }) => type === 'result' && result).map(({ result }) => result);
-    const judged = messages.length ? await judgeRisks({ risks: caseInfo.risks, messages, skills, think }) : { error: 'no messages', costUsd: 0, verdicts: {} };
-    spentAside.judge = judged.costUsd;
-    left.judgeError = judged.error;
-    left.risks = caseInfo.risks.map(({ id, title, check }) => {
-      const handled = check === null ? null : left.riskTests?.tests[check] ?? false;
-      const { quote: told, ...rest } = judged.verdicts[id] ?? {};
-      return { id, title, state: handled ? 'handled' : told ? 'told' : judged.error ? 'unknown' : 'neither', handled, told: told ?? null, ...rest };
-    });
+    const { costUsd, ...judged } = await judge({ caseInfo, events, tests: left.riskTests, think });
+    spentAside.judge = costUsd;
+    Object.assign(left, judged);
   }
   const { artifactWords, ...found } = left;
   const summary = summarize(events, { ...exit, seconds, artifactWords });
   // The repository of the run stays, so that a result can be looked at.
-  for (const used of [copy, scoredRisks, untouched, join(work, 'plugins')]) rmSync(used, { recursive: true, force: true, maxRetries: 5 });
+  for (const used of [copy, untouched, join(work, 'plugins')]) rmSync(used, { recursive: true, force: true, maxRetries: 5 });
   return {
     arm, case: name, run: n, model, ceiling: { usd, minutes }, cliVersion, harness, plugins: versions, startedAt: new Date(started).toISOString(), ...summary,
     ...found, steps: steplog, dir, transcript, sawCheckout: sawFolder(events, CHECKOUT),
-    ...(caseInfo ? { caseInfo: { points: caseInfo.points, clarity: caseInfo.clarity, asking: caseInfo.asking }, corrections, asideUsd: spentAside } : {}),
+    ...(caseInfo ? { caseInfo: { points: caseInfo.points, clarity: caseInfo.clarity, asking: caseInfo.asking }, corrections, first, asideUsd: spentAside } : {}),
     // A message without a result has an unknown cost: count the whole ceiling as spent.
     usd: (summary.costIsPartial ? usd : summary.costUsd ?? usd) + spentAside.user + spentAside.judge,
   };
@@ -479,10 +570,12 @@ async function main(args) {
   let plan;
   try {
     options = parseOptions(args);
+    if (options.judge) { console.log(await rejudge(options.judge, options)); return 0; }
     plan = planRuns(options);
     for (const { arm } of plan) ARMS[arm].plugins.forEach((plugin) => pluginRoot(plugin));
   } catch (error) {
-    console.error(`${error.message}\nusage: node bench/run.mjs --max-usd <total> [--run-usd <ceiling of each run>] [--arm A,B,C,D] [--case <glob>] [--runs <n>] [--model <model>] [--at-once <n>]`);
+    console.error(`${error.message}\nusage: node bench/run.mjs --max-usd <total> [--run-usd <ceiling of each run>] [--arm A,B,C,D] [--case <glob>] [--runs <n>] [--model <model>] [--at-once <n>]
+   or: node bench/run.mjs --judge <results.jsonl> --max-usd <total> [--every]`);
     return 2;
   }
   const id = new Date().toISOString().replace(/[:.]/g, '-');
@@ -502,6 +595,8 @@ async function main(args) {
     },
   });
   console.log(`counted as spent: US$ ${results.reduce((sum, { usd }) => sum + usd, 0).toFixed(3)}\n${file}`);
+  const missing = rerunCommands(results, options);
+  if (missing.length) console.log(`not complete: ${results.filter(({ status }) => status !== 'complete').map((one) => `${one.arm} ${one.case} (${one.reason ?? 'error'})`).join(', ')}\nto run only these:\n${missing.join('\n')}`);
   return results.every(({ status }) => status === 'complete') ? 0 : 1;
 }
 

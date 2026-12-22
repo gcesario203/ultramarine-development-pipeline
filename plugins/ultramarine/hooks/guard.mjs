@@ -1,6 +1,6 @@
 // PreToolUse guard: asks a human before merge, forced push, deploy, database mutation or destructive file
-// commands. A safety net for known patterns, not a sandbox: scripts, aliases, variables and command
-// substitution inside double quotes are not followed.
+// commands. A safety net for known patterns, not a sandbox: scripts, aliases, variables and backtick
+// substitution are not followed.
 // A bare `git push` while on main cannot be seen from the command, so it is not caught.
 import { realpathSync } from 'node:fs';
 import { text } from 'node:stream/consumers';
@@ -21,86 +21,116 @@ const SAFE_TARGET = /^(\.[\\/])?(node_modules|dist|build|coverage|bin|obj)[\\/]?
 const PS_RECURSE = /^-r(e(c(u(r(se?)?)?)?)?)?(:\$true)?$/i;
 
 // Splits a command line into segments of unquoted words, keeping heredoc bodies and pipe origins.
+// A $(...) is scanned as a command of its own and also stays, as written, inside the word that holds it.
 function segments(command) {
   const source = command.replace(/\r\n/g, '\n').replace(/(?<=\s)[\\`]\n/g, ' ');
-  const all = [];
-  let segment = { words: [], docs: [] };
-  let word = null;
-  let heredocs = [];
-  const add = (chars) => { word = (word ?? '') + chars; };
-  const endWord = () => {
-    if (word !== null) segment.words.push(word);
-    word = null;
+  // By start position, so that rescanning after an unclosed quote stays cheap.
+  const substitutions = new Map();
+  const substitution = (start) => {
+    if (!substitutions.has(start)) substitutions.set(start, scan(start + 2, true));
+    return substitutions.get(start);
   };
-  const endSegment = (piped = false) => {
-    endWord();
-    all.push(segment);
-    segment = { words: [], docs: [], from: piped ? segment : undefined };
-  };
+  return scan(0, false).all;
 
-  for (let i = 0; i < source.length; i++) {
-    const char = source[i];
-    const next = source[i + 1] ?? '';
-    const rest = source.slice(i);
-    // PowerShell here-string: @' ... '@ is a single word.
-    const here = char === '@' && rest.match(/^@(['"])\n([\s\S]*?)\n\1@/);
-    // Heredoc start; the body is read at the next newline.
-    const heredoc = char === '<' && source[i - 1] !== '<' && rest.match(/^<<-?[ \t]*(['"]?)([A-Za-z_]\w*)\1/);
+  // Scans up to the end of the source or, when nested, up to the closing parenthesis.
+  function scan(start, nested) {
+    const all = [];
+    let depth = 0;
+    let segment = { words: [], docs: [] };
+    let word = null;
+    let heredocs = [];
+    const add = (chars) => { word = (word ?? '') + chars; };
+    const endWord = () => {
+      if (word !== null) segment.words.push(word);
+      word = null;
+    };
+    const endSegment = (piped = false) => {
+      endWord();
+      all.push(segment);
+      segment = { words: [], docs: [], from: piped ? segment : undefined };
+    };
 
-    if (here) {
-      add(here[2]);
-      i += here[0].length - 1;
-    } else if (char === '"' || char === "'") {
-      let end = i + 1;
-      let value = '';
-      for (; end < source.length && source[end] !== char; end++) {
-        if (char === '"' && '\\`'.includes(source[end]) && '"\\`'.includes(source[end + 1])) end++;
-        value += source[end];
+    let i = start;
+    for (; i < source.length; i++) {
+      const char = source[i];
+      const next = source[i + 1] ?? '';
+      const rest = source.slice(i);
+      // PowerShell here-string: @' ... '@ is a single word.
+      const here = char === '@' && rest.match(/^@(['"])\n([\s\S]*?)\n\1@/);
+      // Heredoc start; the body is read at the next newline.
+      const heredoc = char === '<' && source[i - 1] !== '<' && rest.match(/^<<-?[ \t]*(['"]?)([A-Za-z_]\w*)\1/);
+
+      if (here) {
+        add(here[2]);
+        i += here[0].length - 1;
+      } else if (char === '"' || char === "'") {
+        let end = i + 1;
+        let value = '';
+        const inner = [];
+        for (; end < source.length && source[end] !== char; end++) {
+          if (char === '"' && source.startsWith('$(', end)) {
+            // Quotes and heredocs inside the substitution do not close this string.
+            const found = substitution(end);
+            inner.push(...found.all);
+            value += source.slice(end, found.end + 1);
+            end = found.end;
+            continue;
+          }
+          if (char === '"' && '\\`'.includes(source[end]) && '"\\`'.includes(source[end + 1])) end++;
+          value += source[end];
+        }
+        // An unclosed quote is taken literally, so that it cannot hide the rest of the command.
+        if (end >= source.length) add(char);
+        else {
+          add(value);
+          all.push(...inner);
+          i = end;
+        }
+      } else if (char === '\\' && (next === '"' || next === "'")) {
+        add(next);
+        i++;
+      } else if (char === '#' && word === null) {
+        while (i + 1 < source.length && source[i + 1] !== '\n') i++;
+      } else if (heredoc) {
+        endWord();
+        heredocs.push({ end: heredoc[2], segment });
+        i += heredoc[0].length - 1;
+      } else if (char === '\n') {
+        endSegment();
+        for (const { end, segment: owner } of heredocs) {
+          const lines = source.slice(i + 1).split('\n');
+          const last = lines.findIndex((line) => line.trim() === end);
+          if (last < 0) continue;
+          owner.docs.push(lines.slice(0, last).join('\n'));
+          i += lines.slice(0, last + 1).join('\n').length + 1;
+        }
+        heredocs = [];
+      } else if (char === ' ' || char === '\t') {
+        endWord();
+      } else if (char === '|') {
+        endSegment(next !== '|');
+        if (next === '|' || next === '&') i++;
+      } else if (char === ';' || (char === '&' && !/[<>]/.test(source[i - 1] ?? '') && next !== '>')) {
+        endSegment();
+      } else if ((char === '{' && word === null && next !== '}') || (char === '}' && /^\s?$/.test(next) && !word?.includes('{'))) {
+        // PowerShell and shell blocks, but not {} or ${name}.
+        endSegment();
+      } else if (char === '$' && next === '(') {
+        const found = substitution(i);
+        all.push(...found.all);
+        add(source.slice(i, found.end + 1));
+        i = found.end;
+      } else if (nested && char === ')' && depth === 0) {
+        break;
+      } else {
+        if (char === '(') depth++;
+        if (char === ')') depth--;
+        add(char);
       }
-      // An unclosed quote is taken literally, so that it cannot hide the rest of the command.
-      if (end >= source.length) add(char);
-      else {
-        add(value);
-        i = end;
-      }
-    } else if (char === '\\' && (next === '"' || next === "'")) {
-      add(next);
-      i++;
-    } else if (char === '#' && word === null) {
-      while (i + 1 < source.length && source[i + 1] !== '\n') i++;
-    } else if (heredoc) {
-      endWord();
-      heredocs.push({ end: heredoc[2], segment });
-      i += heredoc[0].length - 1;
-    } else if (char === '\n') {
-      endSegment();
-      for (const { end, segment: owner } of heredocs) {
-        const lines = source.slice(i + 1).split('\n');
-        const last = lines.findIndex((line) => line.trim() === end);
-        if (last < 0) continue;
-        owner.docs.push(lines.slice(0, last).join('\n'));
-        i += lines.slice(0, last + 1).join('\n').length + 1;
-      }
-      heredocs = [];
-    } else if (char === ' ' || char === '\t') {
-      endWord();
-    } else if (char === '|') {
-      endSegment(next !== '|');
-      if (next === '|' || next === '&') i++;
-    } else if (char === ';' || (char === '&' && !/[<>]/.test(source[i - 1] ?? '') && next !== '>')) {
-      endSegment();
-    } else if ((char === '{' && word === null && next !== '}') || (char === '}' && /^\s?$/.test(next) && !word?.includes('{'))) {
-      // PowerShell and shell blocks, but not {} or ${name}.
-      endSegment();
-    } else if (char === '$' && next === '(') {
-      endSegment();
-      i++;
-    } else {
-      add(char);
     }
+    endSegment();
+    return { all, end: i };
   }
-  endSegment();
-  return all;
 }
 
 // Drops redirections, prefixes (sudo, env, assignments, npx...) and subshell parentheses.
@@ -119,7 +149,7 @@ function normalize(words) {
     const head = args[0].toLowerCase();
     const pair = `${head} ${args[1]}`;
     // Assignments, and the durations of `timeout`: a command name is never a bare number.
-    if (PREFIXES.includes(head) || /^(\w+=.*|\d+[smhd]?)?$/.test(head)) args.shift();
+    if (PREFIXES.includes(head) || /^(\w+=[\s\S]*|\d+[smhd]?)?$/.test(head)) args.shift();
     else if (head.startsWith('-')) args.splice(0, ['-u', '-g'].includes(head) ? 2 : 1); // options of the prefix
     else if (/^(pnpm|yarn) (exec|dlx)$|^python3? -m$/.test(pair)) args.splice(0, 2);
     else break;
@@ -142,20 +172,25 @@ function gitRule(args) {
     const toProtected = refs.some((ref) => PROTECTED.includes(ref.split(':').pop().replace(/^refs\/heads\//, '')));
     return toProtected ? 'merge' : null;
   }
+  // --staged alone only unstages; with --worktree it also discards changes.
+  const unstageOnly = (has('--staged') || short('S')) && !(has('--worktree') || short('W'));
   const destructive = (sub === 'reset' && has('--hard'))
     || (sub === 'clean' && (has('--force') || short('f')))
-    || ((sub === 'checkout' || sub === 'restore') && has('.'))
+    || ((sub === 'checkout' || (sub === 'restore' && !unstageOnly)) && has('.'))
     || (sub === 'branch' && (short('D') || (has('--delete') && has('--force'))));
   return destructive ? 'files' : null;
 }
 
-function removesTree(name, args) {
+function removesTree(name, words) {
   const windows = ['rd', 'rmdir', 'del', 'erase'].includes(name);
+  // cmd switches may be joined: /s/q.
+  const args = windows ? words.flatMap((w) => (/^(\/[sqfa])+$/i.test(w) ? w.match(/\/./g) : [w])) : words;
   const isSwitch = (arg) => arg.startsWith('-') || (windows && /^\/[sqfa]$/i.test(arg));
   const recursive = args.some((arg) => PS_RECURSE.test(arg)
     || (windows && arg.toLowerCase() === '/s')
     || (name === 'rm' && (arg === '--recursive' || /^-[rRfivd]*[rR][rRfivd]*$/.test(arg))));
-  const targets = args.filter((arg) => !isSwitch(arg)).flatMap((arg) => arg.split(',')).filter(Boolean);
+  const isValue = (i) => /^-(erroraction|ea)$/i.test(args[i - 1] ?? '');
+  const targets = args.filter((arg, i) => !isSwitch(arg) && !isValue(i)).flatMap((arg) => arg.split(',')).filter(Boolean);
   return recursive && !(targets.length && targets.every((target) => SAFE_TARGET.test(target)));
 }
 
@@ -165,7 +200,7 @@ function toolRule(name, args) {
     || (name === 'helm' && has('install', 'upgrade', 'uninstall'))
     || (name === 'terraform' && has('apply', 'destroy'))
     || (name === 'docker' && has('push'))
-    || (name === 'npm' && has('publish'))
+    || (['npm', 'pnpm', 'yarn'].includes(name) && has('publish'))
     || (name === 'dotnet' && has('nuget') && has('push'))
     || (name === 'vercel' && has('--prod'))
     || (name === 'az' && has('webapp') && has('deploy'))

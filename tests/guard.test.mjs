@@ -42,6 +42,15 @@ const ASK = {
   'sleep 1 & rm -rf src': 'files', 'if true; then rm -rf src; fi': 'files',
   'gci | ForEach-Object {Remove-Item $_ -Recurse}': 'files', 'timeout -k 5 60s rm -rf src': 'files',
   'rm -rf {src,dist}': 'files',
+
+  // Review round 1.
+  'git push origin $(git branch --show-current) --force': 'force-push', 'VERSION=$(git describe) npm publish': 'deploy',
+  'psql $(cat url) -c "DROP TABLE x"': 'database', 'rm -rf dist $(cat list)': 'files',
+  'git commit -m "$(cat <<\'EOF\'\n5" wide\nEOF\n)" && git push --force origin "feat"': 'force-push',
+  'echo "$(rm -rf src)"': 'files',
+  'rd /s/q src': 'files', 'cmd /c rd /s/q src': 'files',
+  'git restore --staged --worktree .': 'files', 'git restore --staged -W .': 'files',
+  'pnpm publish': 'deploy', 'yarn publish': 'deploy', 'yarn npm publish': 'deploy',
 };
 const ALLOW = [
   'git commit -m "drop rm -rf and DELETE FROM usage"', 'git push -u origin feat/x', 'gh pr create --fill',
@@ -56,6 +65,13 @@ const ALLOW = [
   "git commit -F - <<'EOF'\nrm -rf src\nDROP TABLE x\nEOF", "git commit -F - <<'EOF'\r\nrm -rf src\r\nEOF\r\n",
   "git commit -m @'\nit's\nrm -rf src\n'@", 'echo "a; rm -rf src"', "echo 'a && rm -rf src'", 'ls # ; rm -rf src',
   '',
+
+  // Review round 1.
+  'git commit -m "$(cat <<\'EOF\'\nfix: ask on "bash -c; rm -rf src"\nEOF\n)"',
+  'git commit -m "$(cat <<\'EOF\'\n5" wide\ngit merge is mentioned here\nEOF\n)"',
+  'Remove-Item -Recurse -Force node_modules -ErrorAction SilentlyContinue',
+  'Remove-Item -Recurse -Force node_modules -EA SilentlyContinue',
+  'git restore --staged .',
 ];
 
 test('asks for dangerous commands', () => {

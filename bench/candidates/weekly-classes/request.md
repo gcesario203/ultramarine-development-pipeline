@@ -1,0 +1,1 @@
+A recepção marca as aulas de cada turma uma por uma, a mesma sala, o mesmo dia da semana e o mesmo horário, até o fim do curso. Quero marcar tudo de uma vez: `POST /bookings` com `repeat: 8` marca as 8 aulas do curso, uma por semana a partir de `date`, e devolve `{ bookings }`, a lista das reservas. Sem `repeat`, continua como hoje.

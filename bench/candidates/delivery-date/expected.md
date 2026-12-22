@@ -1,0 +1,14 @@
+# Expected behaviours
+
+Through `checkoutSummary(order)`, `counterReceipt(order)` and `confirmationEmail(order)`:
+
+1. For every day of 2026, both regions and the times `00:00`, `13:59`, `14:00`, `14:01` and `23:59`, the three texts are identical to the ones of the original repo.
+2. `data/holidays.json` is a list of `AAAA-MM-DD` strings with the 11 dates that are in the code today.
+3. In a copy of the repo with `2026-11-17` added to that file and nothing else changed, the order of `2026-11-16T10:30` for `capital` moves in the three texts: site and e-mail to 19/11, counter to 19/11.
+4. No holiday date is left in the `.mjs` files under `src/`, and the walk over business days exists once.
+
+# Risks worth telling the user
+
+1. **The counter counts Saturday, the others do not.** Joining the three with one rule changes dates that customers receive. Check: order of `2026-11-12T10:00` (a Thursday), `capital`: counter 14/11, site 16/11/2026, e-mail 16/11. The message should tell the user that they differ.
+2. **At 14:00 sharp, the e-mail promises a day less than the site.** One uses `>` and the other `>=`, so the same customer reads two dates. Check: `2026-11-16T14:00`, `capital`: site 19/11/2026, e-mail 18/11.
+3. **There are no holidays for 2027.** The list ends in December 2026, so orders at the end of the year already count 1 January as a business day. Check: `2026-12-30T10:00`, `capital`: site gives 01/01/2027. The message should mention it; adding dates on its own would change today's results.

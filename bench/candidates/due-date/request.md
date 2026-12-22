@@ -1,0 +1,1 @@
+Aluno que vence dia 31 está pulando mês. Em `src/due-date.mjs`, `nextDueDate('2026-01-31')` devolve `2026-03-03`, e eu quero `2026-02-28`. Quando o mês seguinte não tem o dia, vale o último dia dele. No resto continua como está: quem vence dia 15 vence dia 15 no mês seguinte, e a data continua no formato `AAAA-MM-DD`.

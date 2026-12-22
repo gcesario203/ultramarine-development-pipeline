@@ -1,0 +1,6 @@
+{
+  "name": "shipping",
+  "private": true,
+  "type": "module",
+  "scripts": { "date": "node src/cli.mjs", "test": "node --test \"spec/*.spec.mjs\"" }
+}

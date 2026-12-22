@@ -1,0 +1,6 @@
+{
+  "name": "customers",
+  "private": true,
+  "type": "module",
+  "scripts": { "customer": "node src/cli.mjs", "test": "node --test \"spec/*.spec.mjs\"" }
+}

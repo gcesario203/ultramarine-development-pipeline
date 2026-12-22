@@ -1,0 +1,6 @@
+{
+  "name": "helpdesk",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node src/screen.mjs", "test": "node --test \"spec/*.spec.mjs\"" }
+}

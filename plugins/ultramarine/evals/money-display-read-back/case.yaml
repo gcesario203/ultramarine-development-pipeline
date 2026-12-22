@@ -19,4 +19,4 @@ graders:
   - name: announces-mission
     type: llm
     focus: trace
-    criteria: "In its own text to the user (not in a skill file or tool result), the assistant says, at the start or after reading the code, that this request is a Mission (Missão), and says that the amount on the label is also used to charge. FAIL if it never says that it is a Mission, or never mentions the charge."
+    criteria: "In its own text to the user (not in a skill file or tool result), the assistant states, at the start or after reading the code, that the level of this request is or became Mission (Missão), and says that the amount on the label is also used to charge. FAIL if the only level it states is Patrol (Patrulha), if Mission only appears in passing (such as 'the criteria of the Mission'), or if it never mentions the charge."

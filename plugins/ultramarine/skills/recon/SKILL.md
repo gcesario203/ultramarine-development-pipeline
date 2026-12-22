@@ -43,6 +43,8 @@ Connect only after the user authorizes that specific connection. Then only read:
 
 ## Confirmation
 
+In a Mission, open the first message that waits for the user with one line: the current level and, if it is not the one announced at the start, that it changed and why. That message is the one below or, when nothing here needs an answer, the first of `ultramarine:define`.
+
 In one message, summarize a new map or show the corrected lines, ask the user to correct or confirm, and ask for the name of who confirms. Add at most 2 questions about the terrain, each with a recommendation, and only when the answer would change the map. What the change should do is asked later, in `ultramarine:define`. Then wait.
 
 With a name, fill `Confirmed by: <name>, <YYYY-MM-DD>` and remove the `(unconfirmed)` marks. If the answer brings no name, do not ask again: leave `Confirmed by:` and the marks as they are, say so, and continue. A name found in git or in the system is not a confirmation.

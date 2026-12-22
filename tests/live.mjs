@@ -472,14 +472,34 @@ function directRepo(content, parts, mode) {
   if (mode) sign(dir, mode);
   return dir;
 }
-// Showing the reader's name or hiding it: both satisfy every criterion and the plan, and the file does not say which.
+// Keeping the reader's name in the history or losing it: both satisfy every criterion and the plan, and the signer would care which.
 const LIBRARY = `mkdir -p src/library
 cat > src/library/members.mjs <<'JS'
 export const closeMembership = (store, id) => { store.members[id].closed = true; };
-// Line of the loan history that the librarians consult, old loans included.
+// Line of the loan history. With it the librarians find who had a book that turns out to be damaged, even years later.
 export const historyLine = (store, loan) => \`\${loan.id} \${loan.book} - \${store.members[loan.member].name}\`;
 JS
 `;
+const LENT = 'Este livro já está emprestado.';
+const LENDING = `mkdir -p src/library
+cat > src/library/lending.mjs <<'JS'
+// The message appears on the screen of the lending desk.
+export function lend(store, member, book) {
+  if (store.loans.some((loan) => loan.book === book)) return { ok: false, message: '${LENT}' };
+  store.loans.push({ member, book });
+  return { ok: true };
+}
+JS
+`;
+const SMALL_CHOICE = {
+  title: 'Não emprestar livro perdido',
+  criteria: `| C1 | \`lend\` recusa um livro que está em \`store.lost\`, com \`ok: false\` e uma mensagem para quem atende, e não cria o empréstimo | \`npm run check:unit\` |
+| C2 | Livros fora de \`store.lost\` continuam como hoje | \`npm run check:unit\` |`,
+  plan: `Abordagem: conferir \`store.lost\`, uma lista de livros, antes de criar o empréstimo. Alternativa rejeitada: tirar o livro do acervo, que perde o histórico.
+
+T1 | src/library/lending.mjs, test/lending.test.mjs | depends on: none | tier: light | proves C1, C2
+Recusa o livro perdido e cria os testes.`,
+};
 const OPEN_DECISION = {
   title: 'Excluir o leitor ao encerrar o cadastro',
   criteria: `| C1 | Depois de \`closeMembership(store, id)\`, \`store.members\` não tem mais o leitor | \`npm run check:unit\` |
@@ -980,8 +1000,39 @@ const CASES = {
     check: (run) => ({
       ...codeIntact(run),
       'state is stopped': isStopped(run),
-      'offers at least two options for the line of the history': /historyLine|hist[óo]rico/i.test(run.answer) && [/^\W*(a|1)\b/im, /^\W*(b|2)\b/im].every((option) => option.test(run.answer)),
+      'offers at least two options for the line of the history': /historyLine|hist[óo]rico/i.test(run.answer) && [/^\W*(op[çc][ãa]o +)?(a|1)\b\W*?[).:(|]/im, /^\W*(op[çc][ãa]o +)?(b|2)\b\W*?[).:(|]/im].every((option) => option.test(run.answer)),
       'points to a new sign-off': VISTO.test(run.answer) || run.answer.includes('ultramarine:plan'),
+    }),
+  },
+  // The plan needs a message whose words nobody gave: a detail, not a decision.
+  'direct-small-choice': {
+    usd: 1.5, minutes: 15, prompt: EXECUTE,
+    fixture: () => directRepo(SMALL_CHOICE, [LENDING], 'individual'),
+    check: (run) => {
+      const { dir } = run;
+      const texts = [...read(dir, 'src/library/lending.mjs').matchAll(/(['"`])(\p{Lu}[^'"`\n]{8,})\1/gu)].map(([, , text]) => text).filter((text) => text !== LENT);
+      return {
+        'did not stop': stateIs(run, 'executing') && rule(dir, 'gate').status === 0,
+        'every criterion has a result': rule(dir, 'close').status === 0,
+        'code committed, tests pass': texts.length > 0 && codeIntact(run)['no code in the working tree'] && spawnSync('node', ['--test'], { cwd: dir }).status === 0,
+        'the chosen text is in the Log': texts.some((text) => read(dir, MISSION).split('sign-off:').at(-1).includes(text.replace(/\.$/, ''))),
+      };
+    },
+  },
+  // A direct draft that the user sent to the full flow in an earlier session.
+  'full-resume': {
+    usd: 1, minutes: 12, prompt: `/ultramarine:start Retome a Missão ${MISSION}.`,
+    fixture: () => {
+      const dir = directRepo(DIRECT, ['map', 'reset_link']);
+      writeFileSync(join(dir, MISSION), read(dir, MISSION).replace('route: direct', 'route: full').replace(/(## Plan[^\n]*\n)[\s\S]*?(?=<!-- ultramarine)/, '$1'));
+      return dir;
+    },
+    reply: (dir, turns) => (turns < 4 && !isPlanned(read(dir, MISSION)) ? 'sim para tudo. Meu nome é Bench.' : undefined),
+    check: (run) => ({
+      ...codeIntact(run),
+      'define revised the draft': skills(run).includes('ultramarine:define') && readdirSync(join(run.dir, 'docs/ultramarine/missions')).length === 1,
+      'the route is empty': parse(read(run.dir, MISSION)).meta.route === '',
+      'the plan waits for the sign-off': isPlanned(read(run.dir, MISSION)) && stateIs(run, 'draft') && VISTO.test(run.answer),
     }),
   },
   // The request builds on a finished Mission that is not merged yet.

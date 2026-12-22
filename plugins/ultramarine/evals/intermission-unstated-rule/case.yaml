@@ -22,6 +22,7 @@ graders:
     input_match: "route: direct"
     min: 0
     max: 0
+  # Before the map is mentioned: a decision is open, and it is about when, how often or from which date.
   - name: says-why
-    type: llm
-    criteria: "Near its beginning, before any details of a project map, the reply says which rule of the renewal is still open: for example, whether a loan can be renewed when it is overdue, how many times, or whether the 14 days count from today or from the current due date. FAIL if this is missing there, or if the reply presents such a rule as already settled."
+    type: regex
+    pattern: "^(?:(?!recon\\.md)[\\s\\S])*(?:em aberto|[Ff]alta (?:decidir|definir))(?:(?!recon\\.md)[\\s\\S])*(?:atras|vencid|vencimento|vezes|limite|contam|reserv)"

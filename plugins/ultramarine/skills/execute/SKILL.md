@@ -9,7 +9,7 @@ Carry out the approved plan and answer each criterion with evidence. Work to the
 
 ## Sign-off and branch
 
-Find the Mission; the first command prints the open ones as state, branch, path and title. If more than one fits, ask. If it has a branch, switch to it; if uncommitted changes block the switch, stop and say which. Then run the gate, also when resuming:
+Find the Mission; if more than one fits, ask. If it has a branch, switch to it; if uncommitted changes block the switch, stop and say which. Then run the gate, also when resuming:
 
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" list
@@ -42,7 +42,7 @@ EOF
 
 In `individual` mode, do the tasks yourself. In `chapter` mode, dispatch `ultramarine:marine`, up to 3 at once, each with a task whose dependencies are committed and whose files no other marine has. Give each its task, criteria, files and check command. Pass the model of the tier: `light` haiku, `standard` sonnet, `strong` opus, unless `docs/ultramarine/recon.md` says otherwise. If there is no map, take the commands from the criteria and the project's own files, and create none.
 
-With `route: direct`, before the code of each task, name what people will see that neither the Mission file nor the code settles. That decision is not yours: stop as below and give the options.
+With `route: direct`, before the code of each task, name the choices that the Mission file leaves open. If the person who signed could fairly say that the result is not what they approved, the choice is theirs: stop as below and give the options. Otherwise do as the project already does, log what you chose and go on.
 
 For each task:
 

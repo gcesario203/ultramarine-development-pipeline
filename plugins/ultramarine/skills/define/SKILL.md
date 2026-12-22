@@ -23,7 +23,7 @@ A second round, also of at most 5, is only for what the answers opened. There is
 
 ## Write
 
-Copy `${CLAUDE_PLUGIN_ROOT}/references/mission-template.md` to `docs/ultramarine/missions/<YYYY-MM-DD>-<slug>.md`, or revise the draft if this Mission already has one, leaving its `route:` empty. Scripts read this file, so keep the frontmatter keys, the headings, the table columns and the `<!-- ultramarine:approved-above -->` line as they are. Write the content in the user's language.
+Copy `${CLAUDE_PLUGIN_ROOT}/references/mission-template.md` to `docs/ultramarine/missions/<YYYY-MM-DD>-<slug>.md`, or revise the draft if this Mission already has one, and empty its `route:`. Scripts read this file, so keep the frontmatter keys, the headings, the table columns and the `<!-- ultramarine:approved-above -->` line as they are. Write the content in the user's language.
 
 Fill only these parts; the later phases fill the rest, and `state` stays `draft`:
 

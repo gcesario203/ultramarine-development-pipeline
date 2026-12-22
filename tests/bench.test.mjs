@@ -478,7 +478,7 @@ test('run: arm B answers questions, lets the next step answer the plan, and is s
     if (count <= 2) return 'Qual?';
     if (prompt.startsWith('/superpowers:writing-plans')) { write(cwd, 'docs/superpowers/plans/x.md', 'um dois'); return 'Qual forma de execução?'; }
     if (prompt.startsWith('/superpowers:subagent')) write(cwd, 'src/payout.mjs', reference);
-    return 'Pronto.';
+    return prompt.startsWith('/mattpocock-skills:code-review') ? 'Quer que eu corrija?' : 'Pronto.';
   });
   assert.deepEqual(prompts, ['/sbox-fredo:ask', 'reply', 'reply', '/superpowers:writing-plans', '/superpowers:subagent-driven-development', '/mattpocock-skills:code-review', 'Corrija']);
   assert.deepEqual([result.status, result.score.passed, result.score.total, result.baseline.passed], ['complete', 7, 7, 0]);

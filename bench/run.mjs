@@ -344,7 +344,8 @@ export async function runOne({ arm, name, n, usd, minutes }, { model, transcript
       const missing = missingCommands(turn, steps(request, name));
       if (missing.length) exit.error = `arm not set up: ${missing.join(', ')} not available`;
       if (summarize(events, exit).status === 'incomplete' || !asked) break;
-      if (step.startsWith(`${handoff?.step} `) && trees(dir).some(({ path }) => path && existsSync(join(path, handoff.folder)))) { steplog.at(-1).answeredByNextStep = true; break; }
+      const answered = handoff?.[step.split(/\s/, 1)[0]];
+      if (answered && trees(dir).some(({ path }) => path && existsSync(join(path, answered)))) { steplog.at(-1).answeredByNextStep = true; break; }
       if (messages.length > MAX_REPLIES) { steplog.at(-1).stillAsking = true; break; }
     }
     if (summarize(events, exit).status === 'incomplete') break;

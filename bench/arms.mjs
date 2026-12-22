@@ -36,8 +36,9 @@ export const ARMS = {
       '/mattpocock-skills:code-review Revise tudo o que mudou desde o primeiro commit do repositório, inclusive o que ainda não tem commit. A especificação é o requirements.md que está em docs/fredo/.',
       'Corrija os problemas reais.',
     ],
-    // writing-plans ends by asking how to execute. The next step is that answer: the fixed reply would start another way of executing.
-    handoff: { step: '/superpowers:writing-plans', folder: 'docs/superpowers/plans' },
+    // Steps that end by asking what the next step answers, where the fixed reply would make the arm do and pay for the same work twice.
+    // writing-plans asks how to execute, once there is a plan in the folder; code-review asks whether to fix what it found.
+    handoff: { '/superpowers:writing-plans': 'docs/superpowers/plans', '/mattpocock-skills:code-review': '.' },
   },
   C: { title: 'Ultramarine', plugins: ['ultramarine'], steps: (request) => [`/ultramarine:start ${request}`] },
   D: {

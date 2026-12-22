@@ -63,12 +63,14 @@ test('while attempts go on the notice does not count as lost', async () => {
 });
 test('after 24 hours it gives up, and the notice is lost', async () => {
   const { attempts, panel } = await simulate(30 * 60, noAnswer);
-  assert.ok(attempts.at(-1).minute <= 25 * 60, `last attempt at minute ${attempts.at(-1).minute}`);
+  const last = attempts.at(-1).minute;
+  assert.ok(last >= 22 * 60 && last <= 25 * 60, `last attempt at minute ${last}`);
   assert.equal(panel.lost, 1);
 });
-test('at most 300 attempts in 24 hours', async () => {
+test('attempts are at least 5 minutes apart', async () => {
   const { attempts } = await simulate(24 * 60, noAnswer);
-  assert.ok(attempts.length > 1 && attempts.length <= 300, `${attempts.length} attempts`);
+  const shortest = Math.min(...attempts.slice(1).map(({ minute }, i) => minute - attempts[i].minute));
+  assert.ok(attempts.length > 1 && shortest >= 4, `${attempts.length} attempts, ${shortest} minutes apart`); // a minute of slack, the time between rounds
 });
 test('at least one attempt an hour', async () => {
   const { attempts } = await simulate(23 * 60, noAnswer);

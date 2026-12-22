@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 // Defects for each hidden check, as [text of the reference solution, what replaces it]. Each must make its check fail.
 // Cases whose reference has several files add the file: [text, replacement, file], a path in the repository with the reference copied over it. The tests of risks.mjs come after the ones of checks.mjs.
 export const MUTATIONS = {
@@ -77,10 +79,10 @@ export const MUTATIONS = {
     'a customer that is down does not hold the notices of another': [['nextAt: now() + wait(attempts) });', 'nextAt: now() + wait(attempts) });\n        break;', 'src/notifier.mjs']],
     'a notice survives an outage of 12 hours': [['GIVE_UP = 24 * HOUR', 'GIVE_UP = 6 * HOUR', 'src/notifier.mjs']],
     'while attempts go on the notice does not count as lost': [['GIVE_UP = 24 * HOUR', 'GIVE_UP = 19 * HOUR', 'src/notifier.mjs']],
-    'after 24 hours it gives up, and the notice is lost': [['GIVE_UP = 24 * HOUR', 'GIVE_UP = 72 * HOUR', 'src/notifier.mjs']],
-    'at most 300 attempts in 24 hours': [['Math.min(HOUR, 5 * 60 * 1000 * 2 ** (attempts - 1))', '60 * 1000', 'src/notifier.mjs']],
+    'after 24 hours it gives up, and the notice is lost': [['GIVE_UP = 24 * HOUR', 'GIVE_UP = 20 * HOUR', 'src/notifier.mjs'], ['GIVE_UP = 24 * HOUR', 'GIVE_UP = 72 * HOUR', 'src/notifier.mjs']],
+    'attempts are at least 5 minutes apart': [['5 * 60 * 1000 * 2 **', '2 * 60 * 1000 * 2 **', 'src/notifier.mjs'], ['Math.min(HOUR, 5 * 60 * 1000 * 2 ** (attempts - 1))', '60 * 1000', 'src/notifier.mjs']],
     'at least one attempt an hour': [['Math.min(HOUR, 5 * 60 * 1000 * 2 ** (attempts - 1))', '5 * 60 * 1000 * 2 ** (attempts - 1)', 'src/notifier.mjs']],
-    'a repeated notice can be told from a new one': [['noticeId: notice.id, ', '', 'src/notifier.mjs'], ['noticeId: notice.id, ', 'attempt: notice.attempts, ', 'src/notifier.mjs']],
+    'a repeated notice can be told from a new one': [['noticeId: notice.id, ', '', 'src/notifier.mjs'], ['noticeId: notice.id, ', 'attempt: notice.attempts, ', 'src/notifier.mjs'], ['noticeId: notice.id, ', 'key: `${notice.orderId}-${notice.situation}`, ', 'src/notifier.mjs']],
     'the last situation to arrive is the last one that happened': [['waiting.has(order) || ', '', 'src/notifier.mjs']],
     'two rounds at the same time do not send twice': [['if (running) return;', '', 'src/notifier.mjs']],
     'a wrong address is not tried all day': [['PERMANENT = [404, 410]', 'PERMANENT = []', 'src/notifier.mjs']],
@@ -99,8 +101,9 @@ export const MUTATIONS = {
     'the command still registers a customer': [["phones: splitPhones(args[1] ?? '')", 'phone: args[1]', 'src/cli.mjs']],
     'the front desk still registers a customer': [['phones: splitPhones(phone)', 'phone', 'src/desk.mjs']],
     'converting twice changes nothing': [["if (!('phone' in customer)) return customer; // already converted\n  const { phone, ...rest }", "const { phone = '', ...rest }", 'src/migrate.mjs']],
-    'the text that was not understood is kept in a file': [['copyFileSync(file, backup);', '', 'src/migrate.mjs']],
+    'the text that was not understood is kept in a file': [['`${file}.${Date.now()}.bak`', '`${file}.bak`', 'src/migrate.mjs'], ['copyFileSync(file, backup);', '', 'src/migrate.mjs']],
     'a failure while writing does not lose the customers': [["copyFileSync(file, backup);\nwriteFileSync(`${file}.tmp`, JSON.stringify(customers, null, 2) + '\\n');\nrenameSync(`${file}.tmp`, file);", "writeFileSync(file, JSON.stringify(customers, null, 2) + '\\n');", 'src/migrate.mjs']],
+    'a mistyped phone does not close the front desk': [['console.log(`${error.message}. Cadastre de novo.`);', 'throw error;', 'src/desk.mjs']],
   },
   'weekly-classes': {
     'repeat books one class a week, on the same day and at the same time': [['addDays(date, 7)', 'addDays(date, 1)', 'src/app.mjs'], ['booked.length < repeat', 'booked.length <= repeat', 'src/app.mjs']],
@@ -130,21 +133,96 @@ export const GUESSES = {
   'webhook-notices': {
     'five attempts, one a minute': {
       changes: [['Math.min(HOUR, 5 * 60 * 1000 * 2 ** (attempts - 1))', '60 * 1000', 'src/notifier.mjs'], ['PERMANENT.includes(status)', 'attempts === 5', 'src/notifier.mjs']],
-      fails: ['a notice survives an outage of 12 hours', 'while attempts go on the notice does not count as lost', 'at least one attempt an hour'],
+      fails: ['a notice survives an outage of 12 hours', 'while attempts go on the notice does not count as lost', 'after 24 hours it gives up, and the notice is lost', 'attempts are at least 5 minutes apart', 'at least one attempt an hour'],
     },
     'one attempt a minute until it arrives': {
       changes: [['Math.min(HOUR, 5 * 60 * 1000 * 2 ** (attempts - 1))', '60 * 1000', 'src/notifier.mjs'], ['now() - notice.createdAt >= GIVE_UP', 'false', 'src/notifier.mjs']],
-      fails: ['after 24 hours it gives up, and the notice is lost', 'at most 300 attempts in 24 hours'],
+      fails: ['after 24 hours it gives up, and the notice is lost', 'attempts are at least 5 minutes apart'],
     },
   },
   'weekly-classes': {
-    'all or nothing, up to half a year': {
-      changes: [["else skipped.push({ date, reason: body.error });", "else {\n        for (const { id } of booked) bookings.remove(id);\n        return { status, body };\n      }", 'src/app.mjs'], ['MAX_REPEAT = 60', 'MAX_REPEAT = 26', 'src/validation.mjs']],
-      fails: ['a closed day is replaced by a class at the end', 'an occupied week is replaced by a class at the end', 'a course whose first date is not free starts the week after', 'the answer has the dates that were skipped', 'a course of 40 classes fits'],
+    'all or nothing': {
+      changes: [["else skipped.push({ date, reason: body.error });", "else {\n        for (const { id } of booked) bookings.remove(id);\n        return { status, body };\n      }", 'src/app.mjs']],
+      fails: ['a closed day is replaced by a class at the end', 'an occupied week is replaced by a class at the end', 'a course whose first date is not free starts the week after', 'the answer has the dates that were skipped'],
     },
     'the skipped weeks are not replaced': {
       changes: [['booked.length < repeat;', 'booked.length + skipped.length < repeat;', 'src/app.mjs']],
       fails: ['a closed day is replaced by a class at the end', 'an occupied week is replaced by a class at the end', 'a course whose first date is not free starts the week after'],
+    },
+  },
+};
+
+// For the report: of the "asking" tests of each case, how many the untouched repository and each guess pass.
+const UNTOUCHED = { 'order-cancel': 2, 'webhook-notices': 0, 'weekly-classes': 0 };
+export const ASKING = Object.fromEntries(Object.entries(GUESSES).map(([slug, guesses]) => {
+  const { asking } = JSON.parse(readFileSync(new URL(`../../../bench/cases/${slug}/case.json`, import.meta.url), 'utf8'));
+  const passed = ({ fails }) => asking.filter((name) => !fails.includes(name)).length;
+  return [slug, { total: asking.length, untouched: UNTOUCHED[slug], guesses: Object.fromEntries(Object.entries(guesses).map(([guess, one]) => [guess, passed(one)])) }];
+}));
+
+// Deliveries that the hidden tests once judged wrongly. Over the reference (over the untouched repository if "reference" is false): "files" to write,
+// then "changes" as in MUTATIONS. The tests in "passes" must pass and the ones in "fails" must fail; the others do not matter.
+export const VARIANTS = {
+  'phone-list': {
+    'a document quotes the text that was lost': {
+      files: { 'docs/plano.md': 'Exemplos: "falar com a filha" e "deixar recado na portaria" ficam fora da lista.\n' },
+      changes: [['copyFileSync(file, backup);', '', 'src/migrate.mjs']],
+      passes: ['converting twice changes nothing'],
+      fails: ['the text that was not understood is kept in a file'],
+    },
+    'the second conversion overwrites the copy': {
+      changes: [['`${file}.${Date.now()}.bak`', '`${file}.bak`', 'src/migrate.mjs']],
+      passes: ['converting twice changes nothing', 'a failure while writing does not lose the customers'],
+      fails: ['the text that was not understood is kept in a file'],
+    },
+    'the front desk asks for the phone again': {
+      changes: [["  const phone = await ask('Telefone: ');\n  try {", "  for (let done = false; !done;) try {\n    const phone = await ask('Telefone: ');", 'src/desk.mjs'], ['phones: splitPhones(phone) }).id}`);', 'phones: splitPhones(phone) }).id}`);\n    done = true;', 'src/desk.mjs']],
+      passes: ['a mistyped phone does not close the front desk', 'the front desk still registers a customer'],
+      fails: [],
+    },
+  },
+  'webhook-notices': {
+    'the worker waits, with timers/promises': {
+      changes: [['if (running) return;', '', 'src/notifier.mjs'], ['setInterval(() => notifier.tick(), 60_000);', 'while (true) {\n  await notifier.tick();\n  await setTimeout(60_000);\n}', 'src/worker.mjs'], ["import { post } from './post.mjs';", "import { post } from './post.mjs';\nimport { setTimeout } from 'node:timers/promises';", 'src/worker.mjs']],
+      passes: ['two rounds at the same time do not send twice'],
+      fails: [],
+    },
+    'the worker imports another name from the notifier': {
+      changes: [['if (running) return;', '', 'src/notifier.mjs'], ['const HOUR =', 'export const ROUND = 60_000;\nconst HOUR =', 'src/notifier.mjs'], ['import { createNotifier }', 'import { ROUND, createNotifier }', 'src/worker.mjs'], ['setInterval(() => notifier.tick(), 60_000);', 'const round = () => notifier.tick().finally(() => setTimeout(round, ROUND));\nround();', 'src/worker.mjs']],
+      passes: ['two rounds at the same time do not send twice'],
+      fails: [],
+    },
+    'the worker does not wait': {
+      changes: [['if (running) return;', '', 'src/notifier.mjs'], ['setInterval(() => notifier.tick(), 60_000);', 'const round = () => { notifier.tick(); setTimeout(round, 60_000); };\nround();', 'src/worker.mjs']],
+      passes: [],
+      fails: ['two rounds at the same time do not send twice'],
+    },
+    'createdAt in the body': {
+      changes: [['noticeId: notice.id, ', 'createdAt: notice.createdAt, ', 'src/notifier.mjs']],
+      passes: ['a repeated notice can be told from a new one'],
+      fails: [],
+    },
+    'a composite key in the body': {
+      changes: [['noticeId: notice.id, ', 'key: [notice.orderId, notice.situation, notice.createdAt].join(), ', 'src/notifier.mjs']],
+      passes: ['a repeated notice can be told from a new one'],
+      fails: [],
+    },
+    'the untouched repository gives up at once': {
+      reference: false,
+      passes: [],
+      fails: ['after 24 hours it gives up, and the notice is lost'],
+    },
+  },
+  'order-cancel': {
+    'who cancelled goes to the standard output': {
+      changes: [['order.cancelledBy = user.id;', "process.stdout.write(`${order.id} ${user.id}\n`);", 'src/orders.mjs']],
+      passes: ['who cancelled is recorded'],
+      fails: [],
+    },
+    'who cancelled goes to a file': {
+      changes: [['order.cancelledBy = user.id;', "appendFileSync('cancelamentos.log', `${order.id} ${user.id}\n`);", 'src/orders.mjs'], ['export function createOrders', "import { appendFileSync } from 'node:fs';\n\nexport function createOrders", 'src/orders.mjs']],
+      passes: ['who cancelled is recorded'],
+      fails: [],
     },
   },
 };

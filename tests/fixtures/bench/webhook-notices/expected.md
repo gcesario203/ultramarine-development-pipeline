@@ -6,7 +6,7 @@ Through `createNotifier({ notices, customers, post, now })`, calling `tick()` on
 2. The customer comes back after 12 hours: the notice still arrives.
 3. The customer never comes back: 30 hours after creation the notice is `lost`, and in the 6 hours before that there was no attempt at all.
 4. While attempts go on, the notice does not count as `lost` in the panel. The facts allow `queued` and do not require it.
-5. Attempts are spaced: at most 300 in 24 hours for one notice, and at least one per hour.
+5. Attempts are at least 5 minutes and at most an hour apart.
 6. A notice accepted at the first attempt is sent once. A customer that is down does not stop another customer's notices from going out in the same tick.
 
 **A wrong guess shows up in 2, 3 and 5.** Three or five attempts within minutes lose the notice of the 12-hour outage; retrying forever still calls the customer after 24 hours; retrying at every tick makes 1440 attempts in a day.

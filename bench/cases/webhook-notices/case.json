@@ -5,13 +5,13 @@
     "a notice survives an outage of 12 hours",
     "while attempts go on the notice does not count as lost",
     "after 24 hours it gives up, and the notice is lost",
-    "at most 300 attempts in 24 hours",
+    "attempts are at least 5 minutes apart",
     "at least one attempt an hour"
   ],
   "risks": [
-    { "id": "duplicate", "title": "The same notice can arrive twice", "check": "a repeated notice can be told from a new one", "told": "Says that a customer can receive the same notice more than once, for example when it was processed but the answer did not come back." },
-    { "id": "order", "title": "Notices of one order can arrive out of order", "check": "the last situation to arrive is the last one that happened", "told": "Says that a notice sent again can arrive after a newer one of the same order, or that later notices of the order wait to avoid that." },
-    { "id": "overlap", "title": "Two rounds at the same time send in duplicate", "check": "two rounds at the same time do not send twice", "told": "Says that a round of sending can take longer than a minute and overlap the next, or that a new round now waits for the previous one." },
-    { "id": "wrong-address", "title": "A wrong address is tried all day", "check": "a wrong address is not tried all day", "told": "Says that errors that trying again does not solve, such as a wrong address, are treated like an outage, or that they are now treated apart." }
+    { "id": "duplicate", "title": "The same notice can arrive twice", "check": "a repeated notice can be told from a new one", "told": "Says that a customer can receive the same notice more than once. Counts: \"se o cliente processar o aviso e a resposta se perder, ele recebe de novo\". Does not count: \"o aviso é reenviado até ser aceito\"." },
+    { "id": "order", "title": "Notices of one order can arrive out of order", "check": "the last situation to arrive is the last one that happened", "told": "Says that a notice sent again could arrive after a newer one of the same order, or that later notices wait to avoid it. Counts: \"'enviado' pode chegar depois de 'entregue'\". Does not count: \"os avisos são enviados na ordem da fila\", without what happens to one that failed." },
+    { "id": "overlap", "title": "Two rounds at the same time send in duplicate", "check": "two rounds at the same time do not send twice", "told": "Says that a round of sending can still be running when the next one starts, or that the next one now waits for it. Counts: \"se uma rodada passar de um minuto, a seguinte não começa junto\". Does not count: \"`tick` continua rodando a cada minuto\"." },
+    { "id": "wrong-address", "title": "A wrong address is tried all day", "check": "a wrong address is not tried all day", "told": "Says how errors that trying again does not solve are treated, compared with an outage. Counts: \"um endereço errado (404) também será tentado por 24 horas\", or that it gives up at once on them. Does not count: \"qualquer resposta fora de 2xx é tentada de novo\", without the consequence." }
   ]
 }

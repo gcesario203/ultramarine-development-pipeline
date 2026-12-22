@@ -18,6 +18,10 @@ while (true) {
   const name = await ask('Nome (vazio para sair): ');
   if (!name) break;
   const phone = await ask('Telefone: ');
-  console.log(`Cadastrado com o código ${register(store, { name, phones: splitPhones(phone) }).id}`);
+  try {
+    console.log(`Cadastrado com o código ${register(store, { name, phones: splitPhones(phone) }).id}`);
+  } catch (error) {
+    console.log(`${error.message}. Cadastre de novo.`);
+  }
 }
 terminal.close();

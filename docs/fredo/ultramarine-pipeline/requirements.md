@@ -1,0 +1,125 @@
+Fredo-versão: 0.10.0
+Harness: claude-code
+Modelo: claude-opus-5-6
+Revisão: 1
+
+# Pipeline Ultramarine
+
+## Problema
+
+O Fredo funciona bem na sabatina (`ask`) e mal no resto: skills rígidas, ciclos longos de revisão e sessões grandes para problemas pequenos. Contagem parcial de 2026-12-22, em 71 tickets únicos (duas pastas de worktrees não terminaram a varredura):
+
+- 36 pararam no `requirements.md`.
+- 34 têm tamanho "grande"; nenhum "pequeno" foi encontrado.
+- O `challenge` somou 382 vereditos negativos em 35 tickets; o `conform`, 55.
+- A mediana de artefato por ticket "grande" é de cerca de 35 mil palavras.
+
+O Ultramarine substitui esse fluxo por skills próprias, guiadas pela doutrina Teórico e Prático. Termos em `CONTEXT.md`; decisões de estrutura em `docs/adr/0001` e `docs/adr/0002`.
+
+## Decisões (uma por linha, com a resposta do usuário)
+
+- Q1 — Slug `ultramarine-pipeline`; o Fredo serve só para esta sabatina — sim
+- Q2 — Plugin do Claude Code, para o autor primeiro e o time depois; sem outros harnesses agora — sim
+- Q3 — Níveis Patrulha, Missão e Campanha; começa no menor e sobe só com motivo declarado; dinheiro, autenticação, dados pessoais e migração são no mínimo Missão — sim
+- Q4 — No máximo uma revisão do plano e uma rodada de correção após o code review; só bloqueia erro real, risco de segurança ou requisito descumprido — sim
+- Q5 — Autônomo: código, testes, commits em branch própria, review e correções. Sempre humano: merge, deploy, publicação, migração em banco compartilhado, exclusão de dados e mudança de escopo. Push e PR são autorizados junto com o Visto do plano — sim
+- Q6 — Uma entrada, 5 skills de fase, 3 skills avulsas (`security-guard`, `system-design`, `ui-ux-handler`) e Guias sob demanda — sim
+- Q7 — Modelo forte no planejamento e na revisão, menor em tarefa bem especificada, médio quando exige julgamento; configurável e registrado por Missão — sim
+- Q8 — Até 3 Lições por Missão; skill nova só após 2 ocorrências, em `.claude/skills/` do projeto e com Visto; skill sem uso é aposentada — sim
+- Q9 — Skills e prompts entre agentes em inglês; conversa e documentos de aprovação no idioma do usuário — sim
+- Q10 — Fluxo principal e poucos Guias primeiro, com teste antes do resto — sim; depois da Q22, vale como ordem de construção, não como limite da entrega
+- Q11 — Um arquivo por Missão em `docs/ultramarine/missions/<data>-<slug>.md`: cabeçalho, definições, plano, Visto, resultado e diário; a Campanha tem só um índice — sim
+- Q12 — O agente descobre os fatos e o humano responde e valida; mapa curto em `docs/ultramarine/recon.md`; banco só leitura e com autorização — sim
+- Q13 — Sabatina: Patrulha até 1 pergunta; Missão até 2 rodadas de 5; Campanha até 3 rodadas; dúvida restante vira suposição aprovada no Visto — sim
+- Q14 — Chapter para 4 ou mais tarefas com pelo menos 2 independentes, até 3 agentes simultâneos; individual nos demais casos; escolha junto do Visto — sim
+- Q15 — Um revisor com contexto limpo no fim da Missão; revisor de segurança só com dinheiro, autenticação, dados pessoais, upload ou endpoint exposto — sim
+- Q16 — Duas falhas seguidas exigem causa e permitem uma mudança de rota no escopo aprovado; se falhar de novo, volta ao humano — sim
+- Q17 — Lições em `docs/ultramarine/lessons.md`, até 30 por projeto; as universais viram proposta para os Guias, sem dado de cliente — sim
+- Q18 — Hook bloqueia as ações que exigem humano; reconhece só padrões conhecidos e não substitui permissões restritas — sim
+- Q19 — Metas medidas nas 5 primeiras Missões reais, incluindo defeitos achados depois da entrega — sim
+- Q20 — Sem ticket piloto; comparativo entre (A) Claude sem plugin, (B) `ask`, `writing-plans`, `tdd` ou `subagent-driven-development` e `code-review` do mattpocock, (C) Ultramarine e (D) Fredo completo, este pelo histórico e com 1 caso ao vivo; B é a referência principal — proposto pelo usuário, sim
+- Q21 — Vitória: igualar ou superar B nos testes escondidos e gastar menos tokens; perder para A no ajuste pequeno indica Patrulha pesada demais — sim
+- Q22 — Entrega: junto — o usuário prefere uma entrega única — (nome não informado)
+- Q23 — RF-1 a RF-10 e RNF-1 a RNF-4 — confirmados em bloco
+- Q24 — RF-11 a RF-14 e ordem de construção (fluxo principal, comparativo, depois skills avulsas e Guias) — confirmados em bloco
+
+## Requisitos funcionais (Histórias com Cenários)
+
+RF-1 — Como dev, quero uma entrada única, para não escolher skill
+- RF-1/C1 — Dado um ajuste pequeno e reversível Quando peço Então ele é feito sem arquivo criado pela pipeline
+- RF-1/C2 — Dado um pedido que toca dinheiro, autenticação, dados pessoais ou migração Quando peço Então vira no mínimo Missão, com o motivo na tela
+- RF-1/C3 — Dado "Faça um CRM" Quando peço Então recebo a lista de Missões para aprovar, sem código escrito
+
+RF-2 — Como dev, quero Reconhecimento, para o agente conhecer o terreno
+- RF-2/C1 — Dado um projeto sem mapa Quando inicio uma Missão Então `recon.md` é criado e pede minha confirmação
+- RF-2/C2 — Dado um mapa existente Quando inicio outra Missão Então só a área tocada é conferida
+
+RF-3 — Como dev, quero uma sabatina curta, para definir o que é resolver
+- RF-3/C1 — Dada uma Missão Quando a sabatina ocorre Então há no máximo 2 rodadas de 5 perguntas, com opções e recomendação
+- RF-3/C2 — Dada uma dúvida restante Quando o limite acaba Então ela aparece como suposição no Visto
+
+RF-4 — Como responsável, quero aprovar o plano, para nada ser executado sem Visto
+- RF-4/C1 — Dado um plano sem Visto Quando peço a execução Então ela não começa
+- RF-4/C2 — Dado um plano aprovado Quando a Execução inicia Então o arquivo mostra nome, data, autorização e modo (individual ou Chapter)
+
+RF-5 — Como dev, quero Execução autônoma e limitada, para não haver loop
+- RF-5/C1 — Dadas duas falhas seguidas na tarefa Quando a única nova rota também falha Então a pipeline para e mostra o que tentou
+- RF-5/C2 — Dada uma Missão terminada Quando leio o resultado Então cada critério está resolvido, parcial ou falhou, com evidência
+
+RF-6 — Como dev, quero revisão com contexto limpo, para achar o que o autor não viu
+- RF-6/C1 — Dada a Execução terminada Quando a revisão roda Então ela recebe só diff, critérios e decisões aceitas
+- RF-6/C2 — Dado um bloqueio após uma rodada de correção Quando ele persiste Então a decisão vem para mim
+
+RF-7 — Como responsável, quero bloqueio real de ação perigosa, para manter a disciplina
+- RF-7/C1 — Dado merge, push forçado, deploy conhecido ou comando destrutivo Quando o agente tenta Então o hook barra e pede autorização
+
+RF-8 — Como time, quero Lições reaproveitadas, para errar menos
+- RF-8/C1 — Dada uma Missão encerrada Quando finaliza Então há de zero a 3 Lições com evidência
+- RF-8/C2 — Dado um padrão repetido em 2 Missões Quando a segunda termina Então recebo proposta de skill, criada só com meu Visto
+
+RF-9 — Como dev, quero Guias por gatilho, para ter protocolo sem peso
+- RF-9/C1 — Dada uma integração sem idempotência documentada Quando o plano sai Então ele proíbe retry de escrita e prevê consulta de status e reconciliação
+- RF-9/C2 — Dada uma Missão sem integração Quando o plano sai Então o Guia de integrações não foi lido
+
+RF-10 — Como autor, quero o comparativo, para provar o ganho
+- RF-10/C1 — Dados os casos (ajuste pequeno, `login-rate-limit` e integração com timeout ambíguo) e os braços Quando rodo Então recebo uma tabela com nota dos testes escondidos, tokens, custo, tempo e ciclos
+
+### Acrescentados pela entrega única
+
+RF-11 — Como dev, quero `security-guard`, para achar brechas cruzando frontend, backend e infraestrutura
+- RF-11/C1 — Dado um projeto Quando rodo a auditoria Então recebo tabela priorizada com severidade, local, evidência, exploração, impacto e correção, sem alteração de código
+- RF-11/C2 — Dada uma API que aceita `userId` de outro usuário e um frontend que esconde a ação Quando audito Então a falha é relatada com os dois lados citados
+- RF-11/C3 — Dado um projeto sem frontend Quando audito Então os itens de frontend saem como não aplicáveis, sem achado inventado
+
+RF-12 — Como dev, quero `system-design`, para escolher arquitetura do tamanho do problema
+- RF-12/C1 — Dada uma POC de poucos usuários Quando desenho o sistema Então recebo diagrama C4 em Mermaid, a opção mais simples que atende e o sinal que justificaria evoluir
+- RF-12/C2 — Dada uma escolha com alternativa defensável Quando ela é aprovada Então vira ADR com o que foi descartado e por quê
+
+RF-13 — Como dev, quero `ui-ux-handler`, para revisar telas e o fluxo entre elas
+- RF-13/C1 — Dadas uma ou mais telas Quando peço a análise Então cada problema cita tela, efeito no usuário e correção
+- RF-13/C2 — Dado um projeto com padrão visual próprio Quando peço tela nova Então a proposta usa esse padrão e destaca qualquer exceção
+
+RF-14 — Como dev, quero os demais Guias, para aplicar a experiência acumulada quando couber
+- RF-14/C1 — Dados os Guias code-design, development-driver, testes, git-flow, observabilidade, integrações, idempotência e locks, saga, outbox, hexagonal e modularização Quando abro qualquer um Então ele diz quando usar, quando não usar e como provar que funcionou
+- RF-14/C2 — Dado um projeto em DDD com monolito modular Quando o plano sai Então ele propõe arquitetura hexagonal; em CRUD simples, propõe camadas
+
+## Referências de tela
+
+nenhuma
+
+## Requisitos não funcionais (RNF-1, ...)
+
+- RNF-1 — Mediana de até 1.500 palavras de artefato por Missão
+- RNF-2 — Skills e prompts entre agentes em inglês; conversa e documentos de aprovação no idioma do usuário
+- RNF-3 — Texto próprio; ideia externa leva crédito
+- RNF-4 — Cada skill com até 1.000 palavras e sem bloco comum repetido
+
+## Fora de escopo
+
+- Suporte a OpenCode, Cursor e outros harnesses
+- Merge, deploy e publicação sem autorização humana
+- Meta de cobertura de código
+- Migrar dossiês antigos do Fredo
+- Repetir tickets reais já entregues: vem depois do comparativo, em cópia isolada, com tickets escolhidos pelo usuário
+
+## Perguntas em aberto (deve ficar vazia)

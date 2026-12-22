@@ -1,0 +1,71 @@
+# Ultramarine
+
+Pipeline de desenvolvimento de software com agentes, guiada pela doutrina Teórico e Prático: nenhuma ação sem reflexão, nenhuma reflexão sem ação.
+
+## Language
+
+### Doutrina
+
+**Teórico**:
+A análise de um problema que termina em uma abordagem escolhida e em critérios que dizem o que significa resolvê-lo.
+_Avoid_: Brainstorm, estudo
+
+**Prático**:
+A execução da abordagem do Teórico, que responde a cada critério com evidência: resolvido, parcial ou falhou.
+_Avoid_: Implementação, mão na massa
+
+**Ativismo**:
+O extremo a evitar em que há ação sem reflexão e nada se aprende.
+
+**Verbalismo**:
+O extremo a evitar em que há reflexão sem ação e nada muda.
+
+### Níveis de trabalho
+
+**Patrulha**:
+Um pedido pequeno e reversível, ou uma pergunta, resolvido sem arquivo obrigatório.
+_Avoid_: Tarefa rápida, quick fix
+
+**Missão**:
+Uma entrega que cabe em um único ciclo das cinco fases e em um único arquivo.
+_Avoid_: Ticket, história, feature
+
+**Campanha**:
+Um pedido amplo, dividido em Missões que rodam cada uma por conta própria.
+_Avoid_: Épico, projeto
+
+### Fases
+
+**Reconhecimento**:
+A fase que estabelece onde e em que condições o trabalho acontece.
+_Avoid_: Discovery, exploração
+
+**Definições**:
+A fase que estabelece o que deve ser resolvido, para quem e com quais critérios.
+_Avoid_: Spec, levantamento
+
+**Planejamento**:
+A fase que escolhe como resolver e termina no Visto humano.
+_Avoid_: Design
+
+**Execução**:
+A fase que realiza o plano e reúne evidência para cada critério.
+_Avoid_: Desenvolvimento
+
+**Finalização**:
+A fase que verifica se a entrega é segura, a entrega e registra o que se aprendeu.
+_Avoid_: Fechamento, release
+
+### Governo
+
+**Visto**:
+A aprovação de uma pessoa identificada, com data e com o que ela autorizou.
+_Avoid_: Ok, sign-off, gate
+
+**Guia**:
+Conhecimento especializado consultado só quando um gatilho da Missão o exige.
+_Avoid_: Skill micro, protocolo
+
+**Lição**:
+Uma observação com evidência, colhida em uma Missão e reaproveitável em outra.
+_Avoid_: Retro, aprendizado

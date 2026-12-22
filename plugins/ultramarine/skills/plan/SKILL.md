@@ -63,10 +63,14 @@ Then wait. How to treat the answer:
 - **A change**: edit the plan, show what changed and ask again. An approval counts only for the text it was given to.
 - **Another mode**: the choice is theirs. Record it.
 
-With the name, record the approval:
+With the name, record the approval in the Bash tool; the quoted `EOF` keeps the shell from touching the text:
 
 ```bash
-node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" approve "<file>" --name "<name>" --mode <individual|chapter> --authorizes "<what was authorized, in plain words, on one line>"
+node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" approve "<file>" <<'EOF'
+name: <name>
+mode: <individual|chapter>
+authorizes: <what was authorized, in plain words, on one line>
+EOF
 ```
 
 The script stores a hash of everything above the marker, so later edits there cancel the sign-off, and adds a `sign-off:` line to the Log, from which failures and reviews are counted again. If it fails, show the error; never fill in the approval fields by hand. If it succeeds, invoke `ultramarine:execute`.

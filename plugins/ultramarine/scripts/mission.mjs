@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { text as readAll } from 'node:stream/consumers';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
@@ -69,7 +70,7 @@ export function log(text, { entry, date }) {
   if (broken.length) throw new Error(broken.join('; '));
   const line = (entry ?? '').replace(/\s*[\r\n\u2028\u2029]\s*/g, ' ').trim();
   if (!line) throw new Error('the text of the entry is required');
-  if (/^[^\p{L}\p{N}]*sign-off[^\p{L}\p{N}]*:/iu.test(line)) throw new Error('only `approve` records a sign-off');
+  if (/^[^\p{L}\p{N}]*(\d{4}-\d{2}-\d{2}[^\p{L}\p{N}]*)?sign-off[^\p{L}\p{N}]*:/iu.test(line)) throw new Error('only `approve` records a sign-off');
   return append(text, `${date} ${line}`);
 }
 
@@ -178,26 +179,50 @@ function today() {
   return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
 }
 
-function main(args) {
+// Free text never goes through a shell argument, where an apostrophe or a backtick could cut or run it.
+async function input() {
+  const { stdin } = process;
+  const timer = setTimeout(() => stdin.destroy(new Error('nothing arrived on standard input')), 3000);
+  try {
+    const given = stdin.isTTY ? '' : await readAll(stdin);
+    if (!given.trim()) throw new Error('the text must come on standard input');
+    return given;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// One `key: value` per line.
+function signOffFields(given) {
+  const fields = {};
+  for (const line of given.split(/\r?\n/).filter((line) => line.trim())) {
+    const [, key, value] = line.match(/^(name|mode|authorizes):(.*)$/) ?? [];
+    if (!key || Object.hasOwn(fields, key)) throw new Error(`expected one line each of name:, mode: and authorizes:, got: ${line}`);
+    fields[key] = value.trim();
+  }
+  return fields;
+}
+
+async function main(args) {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
-    options: { name: { type: 'string' }, mode: { type: 'string' }, authorizes: { type: 'string' }, all: { type: 'boolean' } },
+    options: { all: { type: 'boolean' } },
   });
-  const [command, file, ...entry] = positionals;
+  const [command, file, ...extra] = positionals;
   if (command === 'list') {
     for (const line of listMissions(process.cwd(), values.all)) console.log(line);
     return [];
   }
-  if (!['approve', 'gate', 'close', 'lessons', 'log'].includes(command) || !file || entry.length !== (command === 'log' ? 1 : 0))
-    throw new Error('usage: mission.mjs approve <file> --name <n> --mode individual|chapter --authorizes <text> | log <file> <text> | gate|close|lessons <file> | list [--all]');
+  if (!['approve', 'gate', 'close', 'lessons', 'log'].includes(command) || !file || extra.length)
+    throw new Error('usage: mission.mjs approve <file> (name:, mode: and authorizes: lines on standard input) | log <file> (text on standard input) | gate|close|lessons <file> | list [--all]');
   const text = readFileSync(file, 'utf8');
   if (command === 'approve') {
-    writeFileSync(file, approve(text, { ...values, date: today() }));
+    writeFileSync(file, approve(text, { ...signOffFields(await input()), date: today() }));
     return [];
   }
   if (command === 'log') {
-    writeFileSync(file, log(text, { entry: entry[0], date: today() }));
+    writeFileSync(file, log(text, { entry: await input(), date: today() }));
     return [];
   }
   if (command === 'gate') return gate(text);
@@ -209,7 +234,7 @@ function main(args) {
 
 if (process.argv[1] && pathToFileURL(realpathSync(process.argv[1])).href === import.meta.url) {
   try {
-    const errors = main(process.argv.slice(2));
+    const errors = await main(process.argv.slice(2));
     for (const error of errors) console.log(error);
     process.exitCode = errors.length ? 1 : 0;
   } catch (error) {

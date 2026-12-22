@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -99,16 +99,22 @@ test('CLI: exit codes, one error per line, approve writes the file', () => {
   const dir = mkdtempSync(join(tmpdir(), 'ultramarine-'));
   const file = join(dir, 'mission.md');
   const run = (...args) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8' });
+  const sign = (input) => spawnSync(process.execPath, [SCRIPT, 'approve', file], { encoding: 'utf8', input }).status;
   try {
     writeFileSync(file, MISSION);
     const blocked = run('gate', file);
     assert.equal(blocked.status, 1);
     assert.ok(blocked.stdout.trim().split('\n').length > 1);
-    assert.equal(run('approve', file, '--name', OK.name, '--mode', 'chapter', '--authorizes', OK.authorizes).status, 0);
+    assert.equal(sign(`name: ${OK.name}\r\nmode: chapter\r\nauthorizes: ${OK.authorizes}\r\n`), 0);
+    assert.equal(parse(readFileSync(file, 'utf8')).meta.authorizes, OK.authorizes);
     assert.match(parse(readFileSync(file, 'utf8')).meta.approved_at, /^\d{4}-\d{2}-\d{2}$/);
     assert.equal(run('gate', file).status, 0);
     assert.equal(run('close', file).status, 1);
-    assert.equal(run('approve', file, '--mode', 'chapter', '--authorizes', 'x').status, 1);
+    const signed = readFileSync(file, 'utf8');
+    for (const input of ['', 'mode: chapter\nauthorizes: x', 'name: Ana\nmode: chapter\nauthorizes: x\nand push', 'name: Ana\nname: Bia\nmode: chapter\nauthorizes: x', 'name: Ana\nmode: chapter\nauthorizes: x\nstate: done'])
+      assert.equal(sign(input), 1, input);
+    assert.equal(run('approve', file, '--name', 'Ana', '--mode', 'chapter', '--authorizes', 'x').status, 1);
+    assert.equal(readFileSync(file, 'utf8'), signed);
     assert.equal(run('nope', file).status, 1);
     assert.equal(run('gate', join(dir, 'absent.md')).status, 1);
     writeFileSync(file, lessons(1).replace('| 1 |', '| 2 |'));
@@ -300,23 +306,51 @@ test('log keeps CRLF and flattens line breaks', () => {
 });
 test('log refuses a sign-off, an empty text and a broken file', () => {
   const signed = approve(MISSION, OK);
-  for (const entry of ['sign-off: Ana, individual', '  Sign-off : Ana', '\nsign-off: Ana', '**sign-off:** Ana', '- sign-off: Ana'])
+  for (const entry of ['sign-off: Ana, individual', '  Sign-off : Ana', '\nsign-off: Ana', '**sign-off:** Ana', '- sign-off: Ana', '2026-12-23 sign-off: Ana, individual', '- 2026-12-23 sign-off: Ana', '[2026-12-23] - sign-off: Ana'])
     assert.throws(() => log(signed, { entry, date: '2026-12-23' }), /approve/, entry);
   for (const entry of ['', ' \n ', undefined]) assert.throws(() => log(signed, { entry, date: '2026-12-23' }), /text/);
   assert.throws(() => log('no frontmatter', { entry: 'x', date: '2026-12-23' }), /frontmatter/);
 });
-test('CLI: log writes the file, and leaves it alone on refusal', () => {
+// On Windows a bare `bash` may be WSL, so use the one that comes with git.
+const BASH = process.platform === 'win32' ? join(execFileSync('git', ['--exec-path'], { encoding: 'utf8' }).trim(), '../../../bin/bash.exe') : 'bash';
+const HARD = `T1 falhou: esperava 'id;month;total' e veio "outra"; \`touch pwned\` $(touch pwned) $HOME D'Ávila \\n %PATH%`;
+test('CLI: free text reaches log and approve intact through a quoted heredoc in Bash', () => {
   const dir = mkdtempSync(join(tmpdir(), 'ultramarine-'));
   const file = join(dir, 'mission.md');
-  const run = (...args) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8' }).status;
+  const bash = (command, input) => {
+    const script = `node "${SCRIPT.replaceAll('\\', '/')}" ${command} "mission.md" <<'EOF'\n${input}\nEOF\n`;
+    const { status, stdout, stderr } = spawnSync(BASH, ['-c', script], { cwd: dir, encoding: 'utf8' });
+    assert.deepEqual([status, stdout, stderr], [0, '', '']);
+  };
+  try {
+    writeFileSync(file, MISSION);
+    bash('approve', `name: Ana D'Ávila\nmode: individual\nauthorizes: ${HARD}`);
+    const { meta } = parse(readFileSync(file, 'utf8'));
+    assert.deepEqual([meta.approved_by, meta.authorizes], ["Ana D'Ávila", HARD]);
+    bash('log', `${HARD}\nsegunda linha`);
+    assert.ok(readFileSync(file, 'utf8').endsWith(` ${HARD} segunda linha\n`));
+    assert.deepEqual(gate(readFileSync(file, 'utf8')), []);
+    assert.deepEqual(readdirSync(dir), ['mission.md']);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+test('CLI: log refuses a text argument and a missing text, and never hangs', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ultramarine-'));
+  const file = join(dir, 'mission.md');
   try {
     writeFileSync(file, approve(MISSION, OK));
-    assert.equal(run('log', file, 'T1 feita: `npm test`, 0 falhas'), 0);
-    assert.match(readFileSync(file, 'utf8'), /\n- \d{4}-\d{2}-\d{2} T1 feita: `npm test`, 0 falhas\n$/);
     const before = readFileSync(file, 'utf8');
-    assert.equal(run('log', file, 'sign-off: Ana'), 1);
-    assert.equal(run('log', file), 1);
-    assert.equal(run('log', file, 'two', 'texts'), 1);
+    const run = (args, options) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8', timeout: 20_000, ...options });
+    assert.equal(run(['log', file, 'text'], { input: 'text' }).status, 1);
+    assert.equal(run(['log', file], { input: '' }).status, 1);
+    assert.equal(run(['log', file], { stdio: ['ignore', 'pipe', 'pipe'] }).status, 1);
+    // An open pipe that nobody writes to.
+    const child = spawn(process.execPath, [SCRIPT, 'log', file], { timeout: 20_000 });
+    let said = '';
+    child.stdout.on('data', (data) => { said += data; });
+    assert.equal(await new Promise((resolve) => child.on('close', resolve)), 1);
+    assert.match(said, /standard input/);
     assert.equal(readFileSync(file, 'utf8'), before);
   } finally {
     rmSync(dir, { recursive: true, force: true });

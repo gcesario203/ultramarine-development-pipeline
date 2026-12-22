@@ -30,10 +30,12 @@ Any other uncommitted change outside `docs/ultramarine` is the user's: leave it 
 
 A task is done when it is committed; do not redo it. Failures, new routes, reviews and correction rounds count only if they come after the last `sign-off:` line. If all tasks are done, run only the reviews still missing after that line; with none missing and no blocker left, go to the Result.
 
-Write every Log entry with this command, never by editing: it dates the entry and puts it after the sign-off, where later sessions look. Single quotes keep the shell from running what is in backticks.
+Write every Log entry with this command in the Bash tool, never by editing: it dates the entry and puts it after the sign-off, where later sessions look. The quoted `EOF` keeps the shell from running what the text quotes.
 
 ```bash
-node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" log "<file>" '<what happened>'
+node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" log "<file>" <<'EOF'
+<what happened>
+EOF
 ```
 
 ## Tasks

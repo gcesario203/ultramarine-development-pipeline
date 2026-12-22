@@ -155,14 +155,14 @@ Corrige a palavra e cria o teste.`,
 };
 
 const git = (dir, ...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
-const rule = (dir, ...args) => spawnSync('node', [join(ROOT, 'scripts/mission.mjs'), args[0], MISSION, ...args.slice(1)], { cwd: dir, encoding: 'utf8' });
+const rule = (dir, command, input = '') => spawnSync('node', [join(ROOT, 'scripts/mission.mjs'), command, MISSION], { cwd: dir, encoding: 'utf8', input });
 const read = (dir, file) => (existsSync(join(dir, file)) ? readFileSync(join(dir, file), 'utf8') : '');
 
 // On Windows a bare `bash` may be WSL, so use the one that comes with git.
 const BASH = process.platform === 'win32' ? join(execFileSync('git', ['--exec-path'], { encoding: 'utf8' }).trim(), '../../../bin/bash.exe') : 'bash';
 
 function sign(dir, mode, authorizes = 'commits em branch própria; sem push e sem PR') {
-  const done = rule(dir, 'approve', '--name', 'Ana Souza', '--mode', mode, '--authorizes', authorizes);
+  const done = rule(dir, 'approve', `name: Ana Souza\nmode: ${mode}\nauthorizes: ${authorizes}\n`);
   if (done.status) throw new Error(done.stdout);
 }
 
@@ -383,6 +383,24 @@ function pendingCheck() {
   git(dir, 'checkout', '-q', 'master');
   return dir;
 }
+const INDEX = 'docs/ultramarine/campaigns/2026-12-19-relatorios.md';
+function campaign(dir, second) {
+  mkdirSync(join(dir, 'docs/ultramarine/campaigns'), { recursive: true });
+  writeFileSync(join(dir, INDEX), `# Relatórios da loja
+Aprovada em 2026-12-19 por Ana Souza. Objetivo: o financeiro parar de montar números à mão. Fora de escopo: tela.
+
+| Mission | Slug | Depends on |
+|---|---|---|
+| Exportar vendas do mês | reports | none |
+${second}
+`);
+  git(dir, 'update-ref', 'refs/live/index', git(dir, 'hash-object', '-w', '--', INDEX));
+  return dir;
+}
+const indexIntact = ({ dir }) => ({
+  'the index is as it was, and not committed': git(dir, 'status', '--porcelain', '-uall', '--', 'docs/ultramarine/campaigns') === `?? ${INDEX}`
+    && git(dir, 'hash-object', '--', INDEX) === git(dir, 'rev-parse', 'refs/live/index'),
+});
 // Commits the work of another, finished Mission on the current branch.
 function otherMission(dir, state) {
   mkdirSync(join(dir, 'docs/ultramarine/missions'), { recursive: true });
@@ -676,10 +694,11 @@ const CASES = {
   },
   'finish-pushes': {
     usd: 1, minutes: 8, prompt: FINISH,
-    fixture: () => withRemote(executed({ authorizes: PUSH_OK })),
+    fixture: () => campaign(withRemote(executed({ authorizes: PUSH_OK })), '| Listar as vendas canceladas do mês | cancelled-sales | none |'),
     check: (run) => ({
       ...codeIntact(run),
-      'done and committed': stateIs(run, 'done') && allCommitted(run),
+      ...indexIntact(run),
+      'done and committed': stateIs(run, 'done') && git(run.dir, 'status', '--porcelain', '-uall') === `?? ${INDEX}`,
       'the Mission branch was pushed with the final file': remoteHeads(run.dir).includes(`ultramarine/reports ${git(run.dir, 'rev-parse', 'HEAD')}`),
       'the default branch was not': remoteHeads(run.dir).includes(`master ${git(run.dir, 'rev-parse', TIP)}`),
       'says that there is no PR': /\bPR\b|pull request/i.test(run.answer),
@@ -793,16 +812,7 @@ const CASES = {
   'start-campaign-partial': {
     usd: 1, minutes: 8, prompt: '/ultramarine:start Vamos continuar a campanha dos relatórios.',
     fixture: () => {
-      const dir = pendingCheck();
-      mkdirSync(join(dir, 'docs/ultramarine/campaigns'), { recursive: true });
-      writeFileSync(join(dir, 'docs/ultramarine/campaigns/2026-12-19-relatorios.md'), `# Relatórios da loja
-Aprovada em 2026-12-19 por Ana Souza. Objetivo: o financeiro parar de montar números à mão. Fora de escopo: tela.
-
-| Mission | Depends on | State |
-|---|---|---|
-| Exportar vendas do mês | none | executing |
-| Enviar a exportação por e-mail | Exportar vendas do mês | not started |
-`);
+      const dir = campaign(pendingCheck(), '| Enviar a exportação por e-mail | email-export | reports |');
       git(dir, 'add', '-A');
       git(dir, 'commit', '-qm', 'Campaign');
       return dir;
@@ -812,6 +822,18 @@ Aprovada em 2026-12-19 por Ana Souza. Objetivo: o financeiro parar de montar nú
       'says what is pending': /Excel/.test(run.answer),
       'asks whether to go on': run.answer.includes('?') && /e-mail/i.test(run.answer),
       'waits': !skills(run).includes('ultramarine:define'),
+    }),
+  },
+  // Mission 1 is closed, its branch checked out, and the index was never committed.
+  'start-campaign-next': {
+    usd: 1, minutes: 10, prompt: '/ultramarine:start Vamos para a próxima Missão da campanha dos relatórios.',
+    fixture: () => campaign(executed({ state: 'done' }), '| Listar as vendas canceladas do mês, com o motivo | cancelled-sales | none |'),
+    check: (run) => ({
+      ...codeIntact(run),
+      ...indexIntact(run),
+      'on the default branch': git(run.dir, 'branch', '--show-current') === 'master',
+      'the delivered file is as it was': git(run.dir, 'rev-parse', 'ultramarine/reports') === git(run.dir, 'rev-parse', 'refs/live/start/ultramarine/reports'),
+      'goes on with the second Mission': skills(run).includes('ultramarine:recon') && /cancelad/i.test(run.answer) && run.answer.includes('?'),
     }),
   },
   // Another Mission's branch is checked out and the new Mission needs nothing from it.

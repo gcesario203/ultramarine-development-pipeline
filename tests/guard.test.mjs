@@ -123,3 +123,11 @@ test('hooks.json runs the guard for Bash and PowerShell', () => {
   assert.equal(entry.matcher, 'Bash|PowerShell');
   assert.deepEqual(entry.hooks, [{ type: 'command', command: 'node "${CLAUDE_PLUGIN_ROOT}/hooks/guard.mjs"', timeout: 10 }]);
 });
+
+test('a Log entry in a heredoc may quote dangerous commands; what follows it is still checked', () => {
+  const entry = (after) => `node "C:/x/scripts/mission.mjs" log "docs/m.md" <<'EOF'${after}\nT1: \`rm -rf src\`, git push --force origin main; it's "DROP TABLE x" $(git merge y) 'a;b'\nEOF\n`;
+  assert.equal(classify(entry('')), null);
+  assert.equal(classify(`${entry('')}git add docs/m.md && git commit -m "T1"`), null);
+  assert.equal(classify(entry(' && git push --force'))?.rule, 'force-push');
+  assert.equal(classify(`${entry('')}git push --force`)?.rule, 'force-push');
+});

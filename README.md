@@ -35,7 +35,14 @@ Ela escolhe o nível e diz o motivo. Se discordar, corrija.
 
 O que toca autenticação, dados pessoais ou migração, ou afeta como o dinheiro é calculado, cobrado, movido ou guardado, é no mínimo Missão. Mudar só a forma de exibir um valor pode ser Patrulha; se o número muda, como em arredondamento, conversão ou soma, não.
 
-Uma Missão passa por Reconhecimento, Definições, Planejamento, Execução e Finalização. Você responde a poucas perguntas, dá o Visto no plano, com seu nome, e recebe o resultado. Para retomar uma Missão aberta, chame `/ultramarine:start` de novo.
+Toda Missão começa pela Intermissão, uma triagem que lê o pedido e o código que ele toca e escolhe o caminho:
+
+- **Pedido claro**: você recebe uma única mensagem com o entendimento, os critérios, as suposições e os riscos. O Visto, com seu nome, leva direto à Execução, à revisão e à Finalização. O mapa do projeto não é criado.
+- **Pedido com decisão em aberto**: o Ultramarine diz qual é a decisão e segue por Reconhecimento, Definições e Planejamento. Você responde a poucas perguntas, dá o Visto no plano, com seu nome, e vêm a Execução, a revisão e a Finalização.
+
+Risco não é falta de clareza: um pedido claro que toca autenticação pode seguir o caminho direto, e a revisão, inclusive a de segurança, continua igual. Você pode trocar de caminho antes da Execução, é só pedir. Se surgir uma decisão em aberto durante a Execução, a Missão para e pede um novo Visto.
+
+Para retomar uma Missão aberta, chame `/ultramarine:start` de novo.
 
 Uma Missão pode terminar em um de três estados:
 

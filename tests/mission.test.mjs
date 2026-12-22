@@ -27,6 +27,11 @@ test('planHash is 12 hex chars and ignores trailing whitespace', () => {
 });
 test('gate blocks a mission without approval', () => assert.match(gate(MISSION).join(), /approved_by/));
 test('gate accepts an approved mission', () => assert.deepEqual(gate(approve(MISSION, OK)), []));
+test('the route survives the approval and can change without cancelling it', () => {
+  const direct = approve(MISSION.replace('route:', 'route: direct'), OK);
+  assert.equal(parse(direct).meta.route, 'direct');
+  assert.deepEqual(gate(direct.replace('route: direct', 'route: full')), []);
+});
 test('gate blocks a plan edited after approval', () =>
   assert.match(gate(approve(MISSION, OK).replace('C2', 'C9')).join(), /changed after approval/));
 test('gate blocks a state that does not allow execution', () =>

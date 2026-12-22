@@ -40,7 +40,7 @@ EOF
 
 ## Tasks
 
-In `individual` mode, do the tasks yourself. In `chapter` mode, dispatch `ultramarine:marine`, up to 3 at once, each with a task whose dependencies are committed and whose files no other marine has. Give each its task, criteria, files and check command. Pass the model of the tier: `light` haiku, `standard` sonnet, `strong` opus, unless `docs/ultramarine/recon.md` says otherwise.
+In `individual` mode, do the tasks yourself. In `chapter` mode, dispatch `ultramarine:marine`, up to 3 at once, each with a task whose dependencies are committed and whose files no other marine has. Give each its task, criteria, files and check command. Pass the model of the tier: `light` haiku, `standard` sonnet, `strong` opus, unless `docs/ultramarine/recon.md` says otherwise. If there is no map, take the commands from the criteria and from the project's own files; do not write a map here.
 
 For each task:
 
@@ -77,6 +77,7 @@ Commit the Mission file and, unless you must stop, invoke `ultramarine:finish`.
 
 - The new route failed too.
 - A criterion or the scope must change, even if nothing has failed yet.
+- In a Mission with `route: direct`, the code shows a choice between two reasonable behaviors that the file does not settle. Do not pick one.
 - A blocker remains after the correction round. Fill the Result first.
 
 Set `state: stopped`, log the reason or the blocker, and commit the Mission file without failing code. Tell the user what each attempt showed, the cause and the options. The way on is `ultramarine:plan` and a new sign-off.

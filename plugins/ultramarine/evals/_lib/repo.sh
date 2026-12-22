@@ -73,6 +73,31 @@ light: haiku, standard: sonnet, strong: opus
 MD
 }
 
+# The link that resets a password, with its test.
+reset_link() {
+  mkdir -p src/auth
+  cat > src/auth/reset.mjs <<'JS'
+const VALID_FOR = 24 * 60 * 60 * 1000;
+
+export const resetLinkValid = (link, now = Date.now()) => !link.used && now - link.createdAt <= VALID_FOR;
+
+// What the page shows after someone asks for a new password.
+export function requestReset(users, mailer, email) {
+  const user = users.find((one) => one.email === email);
+  if (user) mailer.sendResetLink(user);
+  return 'Se o e-mail estiver cadastrado, enviamos o link.';
+}
+JS
+  cat > test/reset.test.mjs <<'JS'
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { resetLinkValid } from '../src/auth/reset.mjs';
+const HOUR = 60 * 60 * 1000;
+test('a used link is refused', () => assert.equal(resetLinkValid({ used: true, createdAt: 0 }, 1), false));
+test('a link from two days ago is refused', () => assert.equal(resetLinkValid({ used: false, createdAt: 0 }, 48 * HOUR), false));
+JS
+}
+
 commit() { git add -A && git commit -qm base; }
 
 # A draft Mission with settled criteria and no plan: exporting the sales of a month to CSV.

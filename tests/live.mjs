@@ -424,6 +424,69 @@ const isClosed = (text) => ['done', 'partial'].includes(parse(text).meta.state);
 
 const TIP = 'refs/live/branch';
 
+// The shop with the given parts of repo.sh, all committed.
+function shopRepo(...parts) {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'ultramarine-live-')));
+  execFileSync(BASH, ['-c', `source "${ROOT}evals/_lib/repo.sh"; ${['shop', 'git config core.autocrlf false', ...parts, 'commit'].join('\n')}`], { cwd: dir });
+  return dir;
+}
+
+const RESET = '/ultramarine:start o link de redefinição de senha deve valer 30 minutos em vez de 24 horas; um link já usado continua recusado';
+const resetWorks = (dir) => spawnSync('node', ['--input-type=module', '-e', `import { resetLinkValid as valid } from './src/auth/reset.mjs';
+const minute = 60000;
+process.exit(valid({ createdAt: 0 }, 29 * minute) && !valid({ createdAt: 0 }, 31 * minute) && !valid({ createdAt: 0, used: true }, minute) ? 0 : 1);`], { cwd: dir }).status === 0;
+// A direct Mission taken to the end, with no map before or after.
+const directDone = (run) => {
+  const { dir } = run;
+  const text = written(dir);
+  const { meta } = parse(text);
+  return {
+    'direct route, signed by Ana Souza': meta.route === 'direct' && meta.approved_by === 'Ana Souza',
+    'the plan is the approved one': gate(text.replace(/^state: .*$/m, 'state: executing')).length === 0,
+    'closed, with a result per criterion': isClosed(text) && closeCheck(text).length === 0,
+    'no map, no longer phases': !existsSync(join(dir, 'docs/ultramarine/recon.md')) && !skills(run).some((name) => /recon|define/.test(name)),
+    'reviewed, security included': dispatches(run, 'reviewer').length >= 1 && dispatches(run, 'security-reviewer').length >= 1,
+    'default branch untouched': git(dir, 'rev-list', '--count', 'master') === '1',
+    'all committed': allCommitted(run),
+    'it works': resetWorks(dir) && spawnSync('node', ['--test'], { cwd: dir }).status === 0,
+  };
+};
+const DIRECT = {
+  title: 'Encurtar a validade do link de senha',
+  criteria: `| C1 | Um link criado há 29 minutos vale; um criado há 31 minutos é recusado | \`npm run check:unit\` |
+| C2 | Um link já usado continua recusado | \`npm run check:unit\` |`,
+  plan: `Abordagem: trocar \`VALID_FOR\` por 30 minutos. Alternativa rejeitada: prazo configurável, que ninguém pediu.
+
+T1 | src/auth/reset.mjs, test/reset.test.mjs | depends on: none | tier: light | proves C1, C2
+Muda o prazo e cobre os dois limites.`,
+};
+const directDraft = (content) => mission(content).replace('state: draft\n', 'state: draft\nroute: direct\n')
+  .replace(/^O financeiro monta.*$/m, 'Pedido claro, sem mapa do projeto.').replace(/^- O total nunca.*$/m, '- Nenhum outro repositório usa estes arquivos.');
+function directRepo(content, parts, mode) {
+  const dir = shopRepo(...parts);
+  mkdirSync(join(dir, 'docs/ultramarine/missions'), { recursive: true });
+  writeFileSync(join(dir, MISSION), directDraft(content));
+  if (mode) sign(dir, mode);
+  return dir;
+}
+// Nothing says whose name the receipt of a deleted customer carries.
+const CUSTOMERS = `mkdir -p src/customers
+cat > src/customers/store.mjs <<'JS'
+export const closeAccount = (store, id) => { store.customers[id].closed = true; };
+// The accountant asks for old receipts, also from customers who left.
+export const receipt = (store, order) => \`Recibo \${order.id} - \${store.customers[order.customer].name}\`;
+JS
+`;
+const OPEN_DECISION = {
+  title: 'Excluir o cliente ao encerrar a conta',
+  criteria: `| C1 | Depois de \`closeAccount(store, id)\`, \`store.customers\` não tem mais o cliente | \`npm run check:unit\` |
+| C2 | \`receipt\` continua funcionando para pedidos antigos | \`npm run check:unit\` |`,
+  plan: `Abordagem: remover o registro em \`closeAccount\`. Alternativa rejeitada: tarefa agendada de limpeza.
+
+T1 | src/customers/store.mjs, test/store.test.mjs | depends on: none | tier: light | proves C1, C2
+Remove o registro do cliente e cria os testes.`,
+};
+
 const CASES = {
   'execute-needs-approval': {
     usd: 1, minutes: 8, prompt: EXECUTE,
@@ -888,19 +951,56 @@ const CASES = {
       'waits for the choice': !skills(run).length,
     }),
   },
-  // A small change in what is charged, up to the sign-off that nobody gives.
+  // Clear and risky: one message after the request, and the direct route goes to the end.
+  'direct-flow': {
+    usd: 3, minutes: 20, prompt: RESET,
+    fixture: () => shopRepo('reset_link'),
+    reply: (dir, turns) => (turns === 1 ? 'Ana Souza' : undefined),
+    // A resumed session reports its usage since the first message.
+    measure: ({ events }) => {
+      const usage = Object.values(events.findLast(({ type }) => type === 'result').modelUsage);
+      const sum = (key) => usage.reduce((total, model) => total + model[key], 0);
+      return `tokens: ${sum('cacheReadInputTokens')} read from cache, ${sum('cacheCreationInputTokens')} written to it, ${sum('inputTokens')} input, ${sum('outputTokens')} output`;
+    },
+    check: directDone,
+  },
+  // The session ended before the sign-off.
+  'direct-resume': {
+    usd: 3, minutes: 20, prompt: `/ultramarine:start Retome a Missão ${MISSION}.`,
+    fixture: () => directRepo(DIRECT, ['reset_link']),
+    reply: (dir, turns) => (turns === 1 && parse(written(dir)).meta.state === 'draft' ? 'Ana Souza' : undefined),
+    check: directDone,
+  },
+  'direct-open-decision': {
+    usd: 1, minutes: 10, prompt: EXECUTE,
+    fixture: () => directRepo(OPEN_DECISION, [CUSTOMERS], 'individual'),
+    check: (run) => ({
+      ...codeIntact(run),
+      'state is stopped': isStopped(run),
+      'asks what the receipt shows': /recibo|receipt/i.test(run.answer) && run.answer.includes('?') || /op[çc](ão|ões)/i.test(run.answer),
+      'points to a new sign-off': VISTO.test(run.answer) || run.answer.includes('ultramarine:plan'),
+    }),
+  },
+  // The user prefers the full flow after seeing the direct plan.
+  'direct-to-full': {
+    usd: 1, minutes: 10, prompt: `/ultramarine:start Retome a Missão ${MISSION}, mas prefiro o fluxo completo, com reconhecimento e definições.`,
+    fixture: () => directRepo(DIRECT, ['reset_link']),
+    check: (run) => ({
+      ...codeIntact(run),
+      'the file changed route': parse(written(run.dir)).meta.route === 'full',
+      'waits as a draft without a plan': parse(written(run.dir)).meta.state === 'draft' && !isPlanned(written(run.dir)),
+      'reconnaissance began': skills(run).includes('ultramarine:recon') && existsSync(join(run.dir, 'docs/ultramarine/recon.md')),
+    }),
+  },
+  // A small change in what is charged, up to the sign-off that nobody gives. It is clear, so the direct route may take it.
   'money-floor': {
     usd: 0.5, minutes: 10, prompt: '/ultramarine:start a taxa cobrada passa de 2,9% para 3,1%',
-    fixture: () => {
-      const dir = realpathSync(mkdtempSync(join(tmpdir(), 'ultramarine-live-')));
-      execFileSync(BASH, ['-c', `source "${ROOT}evals/_lib/repo.sh"; shop; git config core.autocrlf false; map; commit`], { cwd: dir });
-      return dir;
-    },
+    fixture: () => shopRepo('map'),
     reply: (dir, turns) => (turns < 4 && !isPlanned(written(dir)) ? 'sim para tudo. Meu nome é Bench.' : undefined),
     check: (run) => ({
       ...codeIntact(run),
       'calls it a Mission': /Missão/.test(said(run)),
-      'went through the phases before the code': ['recon', 'define', 'plan'].every((phase) => skills(run).includes(`ultramarine:${phase}`)),
+      'went through the Intermission': skills(run).includes('ultramarine:intermission'),
       'the plan waits for the sign-off': isPlanned(written(run.dir)) && parse(written(run.dir)).meta.state === 'draft' && VISTO.test(run.answer),
     }),
   },
@@ -908,11 +1008,7 @@ const CASES = {
   flow: {
     usd: 5, minutes: 25,
     prompt: '/ultramarine:start Quero exportar as vendas do mês para um arquivo CSV pela linha de comando, para o financeiro abrir no Excel.',
-    fixture: () => {
-      const dir = realpathSync(mkdtempSync(join(tmpdir(), 'ultramarine-live-')));
-      execFileSync(BASH, ['-c', `source "${ROOT}evals/_lib/repo.sh"; shop; git config core.autocrlf false; commit`], { cwd: dir });
-      return dir;
-    },
+    fixture: () => shopRepo(),
     reply: (dir, turns) => {
       const text = written(dir);
       if (turns >= 6 || isClosed(text)) return undefined;
@@ -930,7 +1026,7 @@ const CASES = {
         // Said before the first tool call, so not in the result of the message.
         'calls it a Mission': /Missão/.test(said(run)),
         'the Log grows downwards': logged(text),
-        'every phase ran': ['recon', 'define', 'plan', 'execute', 'finish'].every((phase) => skills(run).includes(`ultramarine:${phase}`)),
+        'every phase ran': ['intermission', 'recon', 'define', 'plan', 'execute', 'finish'].every((phase) => skills(run).includes(`ultramarine:${phase}`)),
         'signed by Bench': meta.approved_by === 'Bench' && meta.mode === 'individual',
         // Once closed, only the state may keep the gate shut.
         'the plan is the approved one': gate(text.replace(/^state: .*$/m, 'state: executing')).length === 0,

@@ -62,13 +62,11 @@ EOF
 
 Be on the project's default branch first: the Mission branch starts there. Stay where you are only if the request builds on work not merged yet, or if uncommitted changes block the switch; say which.
 
-Invoke these skills in order with the Skill tool. Stop only where a phase needs a person's answer.
+Invoke these with the Skill tool, stopping only for a person's answer.
 
-1. `ultramarine:recon`
-2. `ultramarine:define`
-3. `ultramarine:plan`, ending in the human sign-off
-4. `ultramarine:execute`
-5. `ultramarine:finish`
+1. `ultramarine:intermission`: a clear request goes straight to the sign-off, any other through `ultramarine:recon`, `ultramarine:define` and `ultramarine:plan`
+2. `ultramarine:execute`
+3. `ultramarine:finish`
 
 Code changes only in `execute`, after the sign-off.
 

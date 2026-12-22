@@ -1,6 +1,7 @@
 ---
 level: mission
 state: draft
+route:
 models:
 approved_by:
 approved_at:

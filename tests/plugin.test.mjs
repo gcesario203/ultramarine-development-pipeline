@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../plugins/ultramarine/', import.meta.url));
-const PHASES = ['recon', 'define', 'plan', 'execute', 'finish'];
+const PHASES = ['intermission', 'recon', 'define', 'plan', 'execute', 'finish'];
 const MAX_WORDS = 1000;
 const REPEATED_WORDS = 40;
 

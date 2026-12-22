@@ -1,0 +1,48 @@
+---
+name: intermission
+description: Triage phase of Ultramarine. Use at the start of every new Mission, before reconnaissance, or when the user wants to switch between the direct route and the full flow. Decides whether the request is clear enough to need a single sign-off.
+---
+
+# Intermission
+
+Find out whether the request still hides a decision. If it does not, one sign-off is enough and the review at the end does the rest. No code changes here.
+
+## Read
+
+Read the code that the request touches and whoever uses it, `docs/ultramarine/recon.md` if it exists, and only the Guides whose trigger in `${CLAUDE_PLUGIN_ROOT}/references/guides/INDEX.md` applies. Create no map, and ask nobody to confirm one.
+
+## Is it clear?
+
+It is when all four hold. Check each against the request and the code:
+
+1. The request says the expected result, so you can write the criteria without inventing a rule.
+2. The request says, or the code shows, what must not change.
+3. You know where the change goes, and it is one area.
+4. No doubt is left with two reasonable answers that lead to different code, or to behavior the user would notice.
+
+A doubt with one sensible default is an assumption, not a doubt. Size and risk are other questions: a one-line request can be vague, and one about passwords can be clear.
+
+## Clear: the direct route
+
+Look at what the change itself makes worse or opens, not only at what it fixes: what can someone do afterwards that they could not do before, and what else reads what changes?
+
+Copy `${CLAUDE_PLUGIN_ROOT}/references/mission-template.md` to `docs/ultramarine/missions/<YYYY-MM-DD>-<slug>.md`, keep its keys, headings and marker line, and fill what is above the marker, in the user's language:
+
+- `route: direct` in the frontmatter
+- the problem and what stays out
+- criteria `C1`, `C2`..., one observable behavior per row, each with the test or command that would fail without it
+- under Assumptions, each default you chose, and each risk with what the plan does about it, even if that is nothing
+- a plan of a few lines: the approach and the tasks, as `T1 | <files> | depends on: none | tier: light | proves C1` (or `standard`, `strong`)
+
+Then invoke `ultramarine:plan`, which finds the plan written and asks for the sign-off.
+
+## Not clear: the full flow
+
+Invoke `ultramarine:recon`, followed by `ultramarine:define` and `ultramarine:plan`. The next message that waits for the user opens with the decision that is still open, so do not announce it here. Do not read again what you read here.
+
+## Changing the route
+
+The user can choose the other route at any time before execution, and that choice wins:
+
+- **To the full flow**: set `route: full` and `state: draft`, empty the Plan section, and continue as above.
+- **To the direct route**: write each open doubt as an assumption, with the answer you recommend, and continue as above.

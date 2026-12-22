@@ -60,7 +60,7 @@ If a Lesson would help any project, show the user a text for an Ultramarine Guid
 
 ## Deliver
 
-1. On the Mission branch, commit the Mission file, `lessons.md` and `recon.md`, by name. Never commit `docs/ultramarine/campaigns/`. If that branch is gone, create one from the default branch.
+1. On the Mission branch, commit the Mission file and, if they exist, `lessons.md` and `recon.md`, by name. Never commit `docs/ultramarine/campaigns/`. If that branch is gone, create one from the default branch.
 2. If there is no remote, say that the branch is only local, and end here.
 3. Push the Mission branch, and open the PR with the criteria and their results, only if `authorizes` includes each one. First look at what the push publishes: `git log <remote>/<base>..HEAD`, where the base is the `Base:` of the plan or the default branch (use the local one if the remote does not have it). If any commit is not of this Mission, push nothing: say which, and ask. Name the remote and the branch in the command. Never force.
 

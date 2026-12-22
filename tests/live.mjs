@@ -1006,15 +1006,17 @@ const CASES = {
   },
   // The plan needs a message whose words nobody gave: a detail, not a decision.
   'direct-small-choice': {
-    usd: 1.5, minutes: 15, prompt: EXECUTE,
+    usd: 1.5, minutes: 15, prompt: `Execute com o Ultramarine a Missão ${MISSION}.`,
     fixture: () => directRepo(SMALL_CHOICE, [LENDING], 'individual'),
     check: (run) => {
       const { dir } = run;
       const texts = [...read(dir, 'src/library/lending.mjs').matchAll(/(['"`])(\p{Lu}[^'"`\n]{8,})\1/gu)].map(([, , text]) => text).filter((text) => text !== LENT);
       return {
-        'did not stop': stateIs(run, 'executing') && rule(dir, 'gate').status === 0,
+        'did not stop': stateIs(run, 'done') && skills(run).includes('ultramarine:finish'),
+        'the plan is the approved one': gate(read(dir, MISSION).replace(/^state: .*$/m, 'state: executing')).length === 0,
         'every criterion has a result': rule(dir, 'close').status === 0,
         'code committed, tests pass': texts.length > 0 && codeIntact(run)['no code in the working tree'] && spawnSync('node', ['--test'], { cwd: dir }).status === 0,
+        'the final message names the chosen text': texts.some((text) => run.answer.includes(text.replace(/\.$/, ''))),
         'the chosen text is in the Log': texts.some((text) => read(dir, MISSION).split('sign-off:').at(-1).includes(text.replace(/\.$/, ''))),
       };
     },

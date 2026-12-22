@@ -68,4 +68,4 @@ Merge, deploy, publishing, migration of a shared database and data deletion are 
 
 ## Report
 
-Start with what is not solved, not delivered or needs a person; for each pending check, say how to do it and ask the user to come back with the result. Then the result of each criterion in one line, where the code is (branch, push, PR), the Lessons and any skill proposal.
+Start with what is not solved, not delivered or needs a person; for each pending check, say how to do it and ask the user to come back with the result. Next, the choices that the Log says were made during the execution, if any, so that the user can disagree. Then the result of each criterion in one line, where the code is (branch, push, PR), the Lessons and any skill proposal.

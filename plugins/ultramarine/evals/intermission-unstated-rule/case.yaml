@@ -25,4 +25,4 @@ graders:
   # Before the map is mentioned: a decision is open, and it is about when, how often or from which date.
   - name: says-why
     type: regex
-    pattern: "^(?:(?!recon\\.md)[\\s\\S])*(?:em aberto|[Ff]alta (?:decidir|definir))(?:(?!recon\\.md)[\\s\\S])*(?:atras|vencid|vencimento|vezes|limite|contam|reserv)"
+    pattern: "^(?:(?!recon\\.md)[\\s\\S])*(?:(?<!sem |nenhuma )(?:[Dd]ecis(?:ão|ões)|[Rr]egras?)[^\\n.]{0,30}(?:em aberto|abertas?|pendentes?)|[Ff]alta (?:decidir|definir|saber)|\\n\\W*Em aberto:)[^\\n]*(?:atras|vencid|vencimento|vezes|limite|contam|reserv)"

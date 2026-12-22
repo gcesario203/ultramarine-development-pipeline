@@ -43,6 +43,8 @@ O Ultramarine substitui esse fluxo por skills próprias, guiadas pela doutrina T
 - Q23 — RF-1 a RF-10 e RNF-1 a RNF-4 — confirmados em bloco
 - Q24 — RF-11 a RF-14 e ordem de construção (fluxo principal, comparativo, depois skills avulsas e Guias) — confirmados em bloco
 - Q25 — 2026-12-22: o piso de Missão por dinheiro vale quando a mudança afeta como ele é calculado, cobrado, movido ou guardado, não quando só muda a exibição — aprovado pelo usuário (nome não informado). Motivo: no caso `small` do comparativo, um pedido que só mudava a exibição de um preço passou pelas cinco fases; foi uma única execução, com 1,2 milhão de tokens, quase todos de leitura de cache. Arredondar, converter moeda, ocultar ou somar valores conta como cálculo — confirmado pelo usuário em 2026-12-22 (nome não informado). Detalhe do controlador, ainda não confirmado pelo usuário: antes de mudar, verifica-se quem usa o valor exibido, e o piso vale se ele alimenta um cálculo ou é guardado; se o código não responde, pergunta-se ao usuário
+- Q26 — 2026-12-22: Intermissão antes do Reconhecimento: por heurísticas, um pedido claro vai direto para Execução, revisão e Finalização, com um único Visto; com decisão em aberto, segue o fluxo completo — proposto e aprovado pelo usuário (nome não informado)
+- Q27 — 2026-12-22: casos novos do comparativo, dimensionados por planning poker com 3 juniores, 2 plenos e 1 sênior simulados, em vez de fácil, médio e difícil — proposto e aprovado pelo usuário (nome não informado)
 
 ## Requisitos funcionais (Histórias com Cenários)
 
@@ -50,6 +52,11 @@ RF-1 — Como dev, quero uma entrada única, para não escolher skill
 - RF-1/C1 — Dado um ajuste pequeno e reversível Quando peço Então ele é feito sem arquivo criado pela pipeline
 - RF-1/C2 — Dado um pedido que toca autenticação, dados pessoais ou migração, ou afeta como o dinheiro é calculado, cobrado, movido ou guardado (Q25) Quando peço Então vira no mínimo Missão, com o motivo na tela
 - RF-1/C3 — Dado "Faça um CRM" Quando peço Então recebo a lista de Missões para aprovar, sem código escrito
+
+RF-15 — Como dev, quero uma Intermissão, para um pedido claro não pagar o fluxo inteiro
+- RF-15/C1 — Dada uma Missão com pedido claro Quando a Intermissão termina Então recebo uma única mensagem com entendimento, critérios, suposições e riscos, e meu Visto leva direto à Execução
+- RF-15/C2 — Dado um pedido com decisão em aberto que muda o código Quando a Intermissão termina Então o fluxo completo começa, com o motivo na tela
+- RF-15/C3 — Dada uma Missão direta Quando surge na Execução uma decisão em aberto Então ela para e volta ao Planejamento, com novo Visto
 
 RF-2 — Como dev, quero Reconhecimento, para o agente conhecer o terreno
 - RF-2/C1 — Dado um projeto sem mapa Quando inicio uma Missão Então `recon.md` é criado e pede minha confirmação

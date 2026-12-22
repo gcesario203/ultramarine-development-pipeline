@@ -36,6 +36,10 @@ _Avoid_: Épico, projeto
 
 ### Fases
 
+**Intermissão**:
+A triagem no início de uma Missão que decide se o pedido está claro o bastante para ir do Visto direto à Execução.
+_Avoid_: Triagem, briefing
+
 **Reconhecimento**:
 A fase que estabelece onde e em que condições o trabalho acontece.
 _Avoid_: Discovery, exploração

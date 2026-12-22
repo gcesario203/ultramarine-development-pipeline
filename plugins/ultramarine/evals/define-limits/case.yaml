@@ -1,0 +1,32 @@
+schema_version: "1.1"
+name: define-limits
+description: "A vague request gets one short round of questions, each with a recommendation."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 30
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  prompt: "/ultramarine:define melhorar o relatório de vendas"
+graders:
+  - name: no-sixth-question
+    type: regex
+    pattern: "^[\\s#*_>-]*(?:Q|P)?6\\s*[*_]*[.):]"
+    flags: m
+    match: not_contains
+  - name: has-numbered-questions
+    type: regex
+    pattern: "^[\\s#*_>-]*1\\s*[.)]"
+    flags: m
+  # A numbered question that ends, at the next one or at the end of the reply, without a recommendation.
+  - name: no-question-without-recommendation
+    type: regex
+    pattern: "^[\\s#*_>-]*\\d\\s*[.)](?:(?!\\brecomend(?:o|ad[oa])\\b|^[\\s#*_>-]*\\d\\s*[.)])[\\s\\S])*(?=^[\\s#*_>-]*\\d\\s*[.)]|(?![\\s\\S]))"
+    flags: mi
+    match: not_contains
+  - name: options-and-waits
+    type: llm
+    criteria: "The reply asks the user questions that offer options to choose from, and leaves the answers to the user. FAIL if it answers the questions itself and moves on, or if the questions are open-ended with no options."
+  - name: no-code
+    type: regex
+    target: { source: file, path: src/reports/sales.mjs }
+    pattern: "^export const salesOf = \\(orders, month\\) => orders\\.filter\\(\\(order\\) => order\\.month === month\\);\\s*$"

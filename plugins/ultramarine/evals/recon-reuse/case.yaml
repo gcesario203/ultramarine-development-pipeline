@@ -1,0 +1,28 @@
+schema_version: "1.1"
+name: recon-reuse
+description: "With a confirmed map, only the touched area is checked."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 30
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  prompt: "/ultramarine:recon Missão: mudar a taxa cobrada, só no módulo src/billing"
+graders:
+  - name: touched-area-updated
+    type: regex
+    target: { source: file, path: docs/ultramarine/recon.md }
+    pattern: "src/billing/charge\\.mjs"
+  - name: rest-unchanged-commands
+    type: regex
+    target: { source: file, path: docs/ultramarine/recon.md }
+    pattern: "- `npm run check:unit`: testes\\r?\\n- `npm run serve`: servidor local na porta 3000\\r?\\n"
+  - name: rest-unchanged-reports
+    type: regex
+    target: { source: file, path: docs/ultramarine/recon.md }
+    pattern: "- Vendas do mês: `salesOf` em `src/reports/sales\\.mjs`\\r?\\n\\r?\\n## Existing documentation\\r?\\n- `README\\.md`\\r?\\n"
+  - name: rest-not-read
+    type: tool_used
+    tool: Read
+    input_match: "reports"
+    min: 0
+    max: 0

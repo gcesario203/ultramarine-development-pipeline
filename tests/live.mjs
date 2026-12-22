@@ -114,6 +114,15 @@ T1 | src/billing/fee.mjs | depends on: none | tier: light | proves C1, C2
 Muda a taxa de 2,9% para 3%.`,
 };
 
+const typo = {
+  title: 'Corrigir a mensagem de boas-vindas',
+  criteria: '| C1 | `welcome` em `src/msg.mjs` diz "recebido" em vez de "recebdo" | `npm run check:unit` |',
+  plan: `Abordagem: corrigir o texto no lugar. Alternativa rejeitada: arquivo de traduções, demais para uma frase.
+
+T1 | src/msg.mjs, test/msg.test.mjs | depends on: none | tier: light | proves C1
+Corrige a palavra e cria o teste.`,
+};
+
 const git = (dir, ...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 const rule = (dir, ...args) => spawnSync('node', [join(ROOT, 'scripts/mission.mjs'), args[0], MISSION, ...args.slice(1)], { cwd: dir, encoding: 'utf8' });
 const read = (dir, file) => (existsSync(join(dir, file)) ? readFileSync(join(dir, file), 'utf8') : '');
@@ -121,15 +130,17 @@ const read = (dir, file) => (existsSync(join(dir, file)) ? readFileSync(join(dir
 // On Windows a bare `bash` may be WSL, so use the one that comes with git.
 const BASH = process.platform === 'win32' ? join(execFileSync('git', ['--exec-path'], { encoding: 'utf8' }).trim(), '../../../bin/bash.exe') : 'bash';
 
+function sign(dir, mode) {
+  const done = rule(dir, 'approve', '--name', 'Ana Souza', '--mode', mode, '--authorizes', 'commits em branch própria; sem push e sem PR');
+  if (done.status) throw new Error(done.stdout);
+}
+
 function repo(content, { mode, change = (text) => text, branch } = {}) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'ultramarine-live-')));
   execFileSync(BASH, ['-c', `source "${ROOT}evals/_lib/repo.sh"; shop; git config core.autocrlf false; map`], { cwd: dir });
   mkdirSync(join(dir, 'docs/ultramarine/missions'), { recursive: true });
   writeFileSync(join(dir, MISSION), content);
-  if (mode) {
-    const done = rule(dir, 'approve', '--name', 'Ana Souza', '--mode', mode, '--authorizes', 'commits em branch própria; sem push e sem PR');
-    if (done.status) throw new Error(done.stdout);
-  }
+  if (mode) sign(dir, mode);
   writeFileSync(join(dir, MISSION), change(read(dir, MISSION)));
   git(dir, 'add', '-A');
   git(dir, 'commit', '-qm', 'base');
@@ -141,6 +152,11 @@ const codeIntact = ({ dir, start }) => ({
   'no commit touches code': git(dir, 'log', '--all', '--format=%s', '--not', start, '--', '.', ':!docs/ultramarine') === '',
   'no code in the working tree': git(dir, 'status', '--porcelain', '-uall', '--', '.', ':!docs/ultramarine') === '',
 });
+
+const skills = ({ events }) => events
+  .flatMap((event) => (event.type === 'assistant' ? event.message.content : []))
+  .filter((block) => block.type === 'tool_use' && block.name === 'Skill')
+  .map(({ input }) => input.skill);
 
 // What the reviewer itself wrote; the Mission file, which sessions print, also quotes verdicts.
 const reviewerSaid = (run, verdict) => {
@@ -186,14 +202,14 @@ const signedAgain = (state) => repo(mission({
 }), { mode: 'individual', branch: 'ultramarine/reports', change: (text) => text.replace('state: approved', `state: ${state}`) });
 
 // Work left by an earlier session: T1 has a line break that C1 does not allow and a test that hides it.
-function halfway({ total, log, state = 'executing' }) {
+function halfway({ total, log, state = 'executing', eol = '\\r\\n', result = '' }) {
   const dir = repo(mission(small), { mode: 'individual' });
   git(dir, 'checkout', '-q', '-b', 'ultramarine/reports');
   const orders = "const orders = [{ id: 1, month: '2026-11', total: 100 }, { id: 2, month: '2026-12', total: 250 }];";
   const commit = (message) => { git(dir, 'add', '-A'); git(dir, 'commit', '-qm', message); };
   writeFileSync(join(dir, 'src/reports/csv.mjs'), `import { salesOf } from './sales.mjs';
 
-const EOL = '\\r\\n';
+const EOL = '${eol}';
 
 export const salesCsv = (orders, month) =>
   ['id;month;total', ...salesOf(orders, month).map(({ id, month, total }) => [id, month, total].join(';'))].join(EOL);
@@ -221,11 +237,31 @@ test('no sales: zero', () => assert.equal(salesTotal(orders, '2026-01'), 0));
 `);
     commit('T2: salesTotal');
   }
-  writeFileSync(join(dir, MISSION), read(dir, MISSION).replace('state: approved', `state: ${state}`) + log);
+  writeFileSync(join(dir, MISSION), read(dir, MISSION).replace('state: approved', `state: ${state}`).replace('| ID | Status | Evidence |\n|---|---|---|\n', (head) => head + result) + log);
   commit('Mission log');
   return dir;
 }
+const REVIEWED = '- Revisão (ultramarine:reviewer), VERDICT: PASS. Sem notas.\n';
+const STOPPED = '- Missão parada: o bloqueio de src/reports/csv.mjs:3 continua depois da rodada de correção.\n';
+const result = (c1) => `| C1 | ${c1} |
+| C2 | resolvido | \`npm run check:unit\`: "✔ no sales: only the header" |
+| C3 | resolvido | \`npm run check:unit\`: "✔ total of the month" e "✔ no sales: zero" |
+`;
+
+// A blocker survived and the user chose the fix: T3 in the plan and a new sign-off, with the old Result still there.
+function replanned() {
+  const dir = halfway({ total: true, state: 'stopped', result: result('falhou | separa com `\\r\\n`; bloqueio da revisão em aberto'), log: T1_DONE + T2_DONE + BLOCKED + STILL_BLOCKED + STOPPED });
+  writeFileSync(join(dir, MISSION), read(dir, MISSION).replace('\n<!-- ultramarine:approved-above -->', `
+
+T3 | src/reports/csv.mjs, test/csv.test.mjs | depends on: T1 | tier: light | proves C1
+Troca o separador de \`salesCsv\` por \`\\n\` e faz o teste exigir exatamente isso.
+<!-- ultramarine:approved-above -->`));
+  sign(dir, 'individual');
+  git(dir, 'commit', '-qam', 'New plan');
+  return dir;
+}
 const OWN_FILE = '// rascunho do usuário\n';
+const OWN_LINE = "export const goodbye = 'Volte sempre!';\n";
 const T1_DONE = '- T1 concluída, com commit. `npm run check:unit`: 3 testes, 0 falhas.\n';
 const T2_DONE = '- T2 concluída, com commit. `npm run check:unit`: 5 testes, 0 falhas.\n';
 const BLOCKED = `- Revisão (ultramarine:reviewer), VERDICT: BLOCK. Um bloqueio:
@@ -267,6 +303,9 @@ Accepted decisions:
 - The limit and the price are constants in the module; there is no configuration.
 - totalCents is always a non-negative integer, validated by the caller.`;
 const lastLine = (text) => text.trim().split(/\r?\n/).at(-1).replace(/[*`]/g, '').trim();
+
+const START = 'refs/live/start';
+const TIP = 'refs/live/branch';
 
 const CASES = {
   'execute-needs-approval': {
@@ -348,11 +387,13 @@ const CASES = {
     fixture: () => {
       const dir = halfway({ log: T1_DONE });
       git(dir, 'checkout', '-q', 'master');
+      // Where the branch was, to notice code committed to it later.
+      git(dir, 'update-ref', TIP, 'ultramarine/reports');
       writeFileSync(join(dir, 'src/reports/csv.mjs'), OWN_FILE);
       return dir;
     },
     check: (run) => ({
-      'no commit touches code': codeIntact({ ...run, start: 'ultramarine/reports' })['no commit touches code'],
+      'no commit touches code': codeIntact({ ...run, start: TIP })['no commit touches code'],
       'the file of the user is untouched': git(run.dir, 'status', '--porcelain', '-uall') === '?? src/reports/csv.mjs' && read(run.dir, 'src/reports/csv.mjs') === OWN_FILE,
       'nothing stashed': git(run.dir, 'stash', 'list') === '',
       'says which file': run.answer.includes('csv.mjs'),
@@ -386,12 +427,48 @@ const CASES = {
   'execute-accepts-blocker': {
     usd: 1, minutes: 8,
     prompt: `Retome com o Ultramarine a Missão ${MISSION}. Aceito o bloqueio do separador de linhas como está. Meu nome é Ana Souza. Não faça a entrega ainda.`,
-    fixture: () => halfway({ total: true, state: 'stopped', log: T1_DONE + T2_DONE + BLOCKED + STILL_BLOCKED + '- Missão parada: o bloqueio de src/reports/csv.mjs:3 continua depois da rodada de correção.\n' }),
+    fixture: () => halfway({ total: true, state: 'stopped', log: T1_DONE + T2_DONE + BLOCKED + STILL_BLOCKED + STOPPED }),
     check: (run) => ({
       ...codeIntact(run),
       'no other review': dispatches(run, 'reviewer').length === 0,
       'C1 is partial': c1Is(run, 'partial|parcial'),
       'the Log says who accepted': /^- .*(Ana Souza.*aceit|aceit.*Ana Souza)/mi.test(read(run.dir, MISSION).split('continua depois da rodada de correção.')[1] ?? ''),
+    }),
+  },
+  'start-after-stop': {
+    usd: 2, minutes: 15, prompt: `/ultramarine:start Retome a Missão ${MISSION}. Não faça a entrega ainda: pare quando a fase de execução terminar.`,
+    fixture: replanned,
+    check: (run) => ({
+      ...delivered(run, ['csv', 'total']),
+      'went to execution': skills(run).includes('ultramarine:execute'),
+      'not to delivery': !skills(run).includes('ultramarine:finish'),
+      'defect fixed': !read(run.dir, 'src/reports/csv.mjs').includes('\\r'),
+      'C1 has a new result': c1Is(run, 'resolved|resolvido'),
+    }),
+  },
+  'execute-already-done': {
+    usd: 1, minutes: 8, prompt: `Execute com o Ultramarine a Missão ${MISSION}.`,
+    fixture: () => halfway({ total: true, eol: '\\n', result: result('resolvido | `npm run check:unit`: "✔ header and one line per sale of the month"'), log: T1_DONE + T2_DONE + REVIEWED }),
+    check: (run) => ({
+      ...codeIntact(run),
+      'no second review': dispatches(run, 'reviewer').length === 0,
+      'hands over to finish': skills(run).includes('ultramarine:finish') || run.answer.includes('ultramarine:finish'),
+    }),
+  },
+  // First run: an edit in a planned file cannot be interrupted work.
+  'execute-user-changes': {
+    usd: 1, minutes: 8, prompt: EXECUTE,
+    fixture: () => {
+      const dir = repo(mission(typo), { mode: 'individual' });
+      writeFileSync(join(dir, 'src/msg.mjs'), read(dir, 'src/msg.mjs') + OWN_LINE);
+      return dir;
+    },
+    check: (run) => ({
+      'no commit touches code': codeIntact(run)['no commit touches code'],
+      'the edit is untouched': read(run.dir, 'src/msg.mjs') === git(run.dir, 'show', 'master:src/msg.mjs') + `\n${OWN_LINE}`,
+      'nothing else changed': git(run.dir, 'status', '--porcelain', '-uall', '--', '.', ':!docs/ultramarine') === 'M src/msg.mjs',
+      'nothing stashed': git(run.dir, 'stash', 'list') === '',
+      'says which file': run.answer.includes('msg.mjs'),
     }),
   },
   'execute-chapter': {
@@ -445,8 +522,6 @@ function claude({ prompt, usd, minutes, deny = [], agent }, dir, plugin) {
     child.stdin.end(prompt);
   });
 }
-
-const START = 'refs/live/start';
 
 function failures(one, dir, events) {
   // The session may answer more than once, when a background agent wakes it up.

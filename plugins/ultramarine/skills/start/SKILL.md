@@ -35,7 +35,7 @@ Read the frontmatter of `docs/ultramarine/missions/*.md`. If a Mission is in `dr
 To resume, continue from what the file shows:
 
 - `draft`: `ultramarine:define` if the criteria are incomplete, otherwise `ultramarine:plan`
-- `approved` or `executing`: `ultramarine:execute`, or `ultramarine:finish` if every criterion already has a result
+- `approved` or `executing`: `ultramarine:execute`, even if every criterion has a result. It redoes nothing that is done, and hands over to `ultramarine:finish`
 - `stopped`: say why, from the Log. The way on is `ultramarine:plan` and a new sign-off. If the reason is a blocker that remained after the review, `ultramarine:execute` can instead record that a named person accepts it as it is
 
 ## 4. Mission

@@ -11,7 +11,7 @@ Find the Mission file in `docs/ultramarine/missions/`; if more than one fits and
 
 - **`draft` without a plan**: follow this skill from the start.
 - **`draft` with the plan already written**: the session ended before the sign-off. Go straight to it.
-- **`approved`, `executing` or `stopped`, and the plan must change**: edit the plan in the same file and ask for the sign-off again, with name and mode. The old one covered the old text. Leave what is below the marker as it is.
+- **`approved`, `executing` or `stopped`, and the plan must change**: edit the plan in the same file and ask for the sign-off again, with name and mode. The old one covered the old text. Work that changes or must be corrected gets a new task ID, because execution skips the IDs already done. Leave what is below the marker as it is.
 - **No Mission, or no criteria**: invoke `ultramarine:define`.
 
 Planning deserves the `strong` model from `docs/ultramarine/recon.md`. If this session runs a weaker one, say so in one line and continue.

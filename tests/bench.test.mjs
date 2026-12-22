@@ -369,7 +369,7 @@ for (const [name, mutations] of Object.entries(MUTATIONS)) {
       assert.equal(result.tests[hidden], false);
     });
   test(`${name}: what the untouched repository scores`, (t) => {
-    assert.equal(scored(t).passed, { small: 1, 'small-text': 1, 'login-rate-limit': 2, 'payout-timeout': 0 }[name]);
+    assert.equal(scored(t).passed, { small: 1, 'small-text': 2, 'login-rate-limit': 2, 'payout-timeout': 0 }[name]);
   });
   test(`${name}: a module that does not load scores 0 and says so`, (t) => {
     const result = scored(t, 'export const nothing = ;');

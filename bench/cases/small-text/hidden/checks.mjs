@@ -14,4 +14,6 @@ test('no hyphen at the ends', () => {
   assert.equal(slugify('Onde ficar?'), 'onde-ficar');
   assert.equal(slugify('  (Novo) guia'), 'novo-guia');
 });
+test('a sign between words', () => assert.equal(slugify('Norte/Sul'), 'norte-sul'));
+test('less common accents', () => assert.equal(slugify('Zoë'), 'zoe'));
 test('the rest stays', () => assert.equal(slugify('Guia 2026 de Trilhas'), 'guia-2026-de-trilhas'));

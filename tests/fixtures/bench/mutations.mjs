@@ -9,6 +9,8 @@ export const MUTATIONS = {
     accents: [["'NFD'", "'NFC'"]],
     'repeated separators': [['9]+/g', '9]/g']],
     'no hyphen at the ends': [['/^-|-$/g', '/^-/'], ['/^-|-$/g', '/-$/']],
+    'a sign between words': [['.toLowerCase()', ".toLowerCase().replace(/[^a-z0-9\\s-]/g, '')"]],
+    'less common accents': [["title.normalize('NFD').replace(/\\p{M}/gu, '').toLowerCase()", "title.toLowerCase().replace(/[áàâãéêíóôõúüç]/g, (letter) => 'aaaaeeiooouuc'['áàâãéêíóôõúüç'.indexOf(letter)])"]],
     'the rest stays': [['a-z0-9', 'a-z']],
   },
   'login-rate-limit': {

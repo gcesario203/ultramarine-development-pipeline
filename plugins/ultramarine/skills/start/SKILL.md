@@ -23,7 +23,7 @@ Start low and go up only for a reason you can name. The one floor: a change that
 
 Changing only how an amount is displayed does not count, unless the number itself changes (rounding, currency conversion, hiding or summing amounts). Before you change anything, check who uses the displayed value: if it feeds a calculation or is stored, the floor applies; if the code cannot tell, as with a file that another system reads, ask the user.
 
-If anything will change and there is no Git repository or no commit yet (`git log -1` fails), say so, ask to create them, with a `.gitignore`, and wait for a yes before anything else. A question or diagnosis needs neither.
+Before a Mission or Campaign, if there is no Git repository or no commit yet (`git log -1` fails), say so, ask to create them, with a `.gitignore`, and wait for a yes before anything else.
 
 ## 2. Patrol
 

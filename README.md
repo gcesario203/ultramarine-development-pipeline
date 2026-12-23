@@ -9,7 +9,7 @@ Os termos estão em [CONTEXT.md](CONTEXT.md).
 Requer:
 
 - **Claude Code, Git e Node 24**, com `node` no PATH. Sem ele, o hook não roda e não protege nada.
-- **Um repositório Git com pelo menos um commit** no projeto em que você vai trabalhar. Se faltar, `/ultramarine:start` avisa e pede para criar.
+- **Um repositório Git com pelo menos um commit** no projeto em que você vai trabalhar. Se faltar, `/ultramarine:start` avisa e pede para criar antes de uma Missão ou Campanha.
 - **GitHub CLI (`gh`) com login feito e um remoto no GitHub**, só para abrir o PR. Em outro servidor, o push funciona e o PR fica com você.
 
 No terminal, a partir de uma cópia deste repositório:

@@ -46,7 +46,7 @@ export function approve(text, { name, mode, authorizes, date }) {
   const broken = structureErrors(text);
   if (broken.length) throw new Error(broken.join('; '));
   if (!MODES.includes(mode)) throw new Error(`mode must be one of: ${MODES.join(', ')}`);
-  const criteria = rows(parse(text).approved, 'C');
+  const criteria = rows(parse(text).approved.split(/^## Assumptions/m)[0], 'C');
   if (!criteria.length || criteria.some(([, criterion, proof]) => !criterion || !proof))
     throw new Error('fill in the criteria first: each one needs a text and how it will be proven');
   const values = { approved_by: name, approved_at: date, authorizes, mode, approved_plan: planHash(text, authorizes), state: 'approved' };

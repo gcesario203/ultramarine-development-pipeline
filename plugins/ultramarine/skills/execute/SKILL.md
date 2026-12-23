@@ -16,19 +16,19 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" list
 node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" gate "<file>"
 ```
 
-If they say to run from the root, do so first. If the gate fails or cannot run, change no code, say which sign-off is missing or stale, and point to `ultramarine:plan`; if the state is `stopped`, give the choices under "When to stop". Never repair the approval yourself.
+If they say to run from the root, do so. If the gate fails or cannot run, change no code, say which sign-off is missing or stale, and point to `ultramarine:plan`; if the state is `stopped`, give the choices under "When to stop". Never repair the approval yourself.
 
-If the Mission has no branch yet (`working tree`, or the default branch), in this order and before any code:
+If the Mission has no branch yet (`working tree`, or a branch whose name does not end with the slug), in this order, before any code:
 
 1. Look for uncommitted changes in the files of the tasks. They are the user's: stop and say which.
-2. Create the branch from its base: the one in the `Base:` line of the plan or, without that line, the project's default branch. The name ends with the slug (the file name without the date), after the prefix this project uses. If you cannot, stop and say so.
+2. Create the branch from its base: the one in the `Base:` line of the plan or, without that line, the project's default branch. The name ends with the slug (the file name without the date), after this project's prefix. If you cannot, stop and say so.
 3. Set `state: executing` and commit the Mission file alone.
 
 If it already has one, uncommitted changes in the files of an unfinished task are interrupted work: check them and build on them. If the state is `approved`, the plan was signed again: empty the old Result table and set `state: executing`.
 
-Any other uncommitted change outside `docs/ultramarine` is the user's: leave it alone, or stop and say which if it is in the way.
+Any other uncommitted change outside `docs/ultramarine` is the user's: leave it alone or, if in the way, stop and say which.
 
-A task is done when it is committed; do not redo it. Failures, new routes, reviews and correction rounds count only if they come after the last `sign-off:` line. If all tasks are done, run only the reviews still missing after that line; with none missing and no blocker left, go to the Result.
+A task is done when it is committed; do not redo it. Failures, new routes, reviews and correction rounds count only if they come after the last `sign-off:` line. If all are done, run only the reviews still missing after that line; with none missing and no blocker left, go to the Result.
 
 Write every Log entry with this command in the Bash tool, never by editing. Keep `EOF` quoted.
 

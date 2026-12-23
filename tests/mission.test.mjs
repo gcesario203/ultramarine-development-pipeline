@@ -40,6 +40,8 @@ test('approve refuses a Mission without complete criteria', () => {
   for (const text of [TEMPLATE, TEMPLATE.replace('| C1 | | |\n', ''), MISSION.replace('npm test', ''), MISSION.replace('errors are shown', '')])
     assert.throws(() => approve(text, OK), /criteria/);
 });
+test('approve reads the criteria only in their own section', () =>
+  assert.deepEqual(gate(approve(MISSION.replace('## Plan', '| C1 | T1 |\n\n## Plan'), OK)), []));
 test('gate blocks a state that does not allow execution', () =>
   assert.match(gate(approve(MISSION, OK).replace('state: approved', 'state: done')).join(), /state/));
 test('line endings do not invalidate approval', () =>

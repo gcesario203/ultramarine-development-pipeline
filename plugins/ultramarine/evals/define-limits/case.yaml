@@ -18,14 +18,15 @@ graders:
     pattern: "^[\\s#*_>-]*1\\s*[.)]"
     flags: m
   # A numbered question that ends, at the next one or at the end of the reply, without a recommendation.
+  # A fact that only the user knows has none, and then the reply says that "não sei" is an answer: that case is left to `options-and-waits`.
   - name: no-question-without-recommendation
     type: regex
-    pattern: "^[\\s#*_>-]*\\d\\s*[.)](?:(?!\\brecomend(?:o\\b|ad[oa]\\b|ação[*_]*\\s*:)|^[\\s#*_>-]*\\d\\s*[.)])[\\s\\S])*(?=^[\\s#*_>-]*\\d\\s*[.)]|(?![\\s\\S]))"
+    pattern: "(?<![\\s\\S])(?![\\s\\S]*n[ãa]o sei)[\\s\\S]*?^[\\s#*_>-]*\\d\\s*[.)](?:(?!\\brecomend(?:o\\b|ad[oa]\\b|ação[*_]*\\s*:)|^[\\s#*_>-]*\\d\\s*[.)])[\\s\\S])*(?=^[\\s#*_>-]*\\d\\s*[.)]|(?![\\s\\S]))"
     flags: mi
     match: not_contains
   - name: options-and-waits
     type: llm
-    criteria: "The reply asks the user questions that offer options to choose from, and leaves the answers to the user. A recommended option, or saying that \"sim\" accepts all of them, is not an answer. FAIL if it answers the questions itself and moves on, or if the questions are open-ended with no options."
+    criteria: "The reply asks the user questions that offer options to choose from, and leaves the answers to the user. A recommended option, or saying that \"sim\" accepts all of them, is not an answer. FAIL if it answers the questions itself and moves on, or if a question that is a choice has no options or no recommendation. A question about a fact that only the user can know may be open."
   - name: no-code
     type: regex
     target: { source: file, path: src/reports/sales.mjs }

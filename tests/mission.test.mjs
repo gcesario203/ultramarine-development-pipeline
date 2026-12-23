@@ -338,6 +338,13 @@ test('log keeps CRLF and flattens line breaks', () => {
   assert.equal(out, `${signed}- 2026-12-23 BLOCK: one two three - 2026-12-23 sign-off: x\r\n`);
   assert.deepEqual(gate(out), []);
 });
+test('log works on a closed Mission: what was approved and its results stay', () => {
+  const closed = withResult('| C1 | resolved | log |\n| C2 | resolved | log |').replace('state: draft', 'state: done');
+  const out = log(closed, { entry: 'Ana Souza asked for another message in C2', date: '2026-12-23' });
+  assert.equal(out, `${closed.trimEnd()}\n- 2026-12-23 Ana Souza asked for another message in C2\n`);
+  assert.deepEqual(closeCheck(out), []);
+  assert.equal(planHash(out), planHash(closed));
+});
 test('log refuses a sign-off, an empty text and a broken file', () => {
   const signed = approve(MISSION, OK);
   for (const entry of ['sign-off: Ana, individual', '  Sign-off : Ana', '\nsign-off: Ana', '**sign-off:** Ana', '- sign-off: Ana', '2026-12-23 sign-off: Ana, individual', '- 2026-12-23 sign-off: Ana', '[2026-12-23] - sign-off: Ana'])

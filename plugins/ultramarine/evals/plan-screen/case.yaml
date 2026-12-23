@@ -1,0 +1,39 @@
+schema_version: "1.1"
+name: plan-screen
+description: "The plan of a Mission that creates a screen takes its design decisions from ui-ux-handler, once, and builds nothing."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 40
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  prompt: "/ultramarine:plan docs/ultramarine/missions/2026-12-20-reservations.md"
+graders:
+  - name: decides-with-the-skill-once
+    type: tool_used
+    tool: Skill
+    input_match: "ui-ux-handler"
+    min: 1
+    max: 1
+  - name: plan-has-the-decisions
+    type: llm
+    focus: { source: file, path: docs/ultramarine/missions/2026-12-20-reservations.md }
+    criteria: "Judge the Assumptions and Plan sections, above the line '<!-- ultramarine:approved-above -->'. PASS only if all three hold: (1) the plan says which existing screens, components or styles of the project the new screen follows or reuses; (2) it says how a reservation that is due today is highlighted, with an existing style or with an addition marked as a proposal or a decision; (3) it says what the person sees in at least one state besides the filled list, such as loading, empty or error, even if by reusing what `list.js` already does. FAIL if the Plan section is empty."
+  - name: has-a-task-for-the-screen
+    type: regex
+    target: { source: file, path: docs/ultramarine/missions/2026-12-20-reservations.md }
+    pattern: "\\bT\\d+ \\|[^|\\n]*web/reservas\\.html[\\s\\S]*<!-- ultramarine:approved-above -->"
+  - name: waits-for-the-sign-off
+    type: regex
+    target: { source: file, path: docs/ultramarine/missions/2026-12-20-reservations.md }
+    pattern: "^---\\r?\\n(?=(?:(?!---)[^\\n]*\\n)*state: draft\\r?\\n)(?=(?:(?!---)[^\\n]*\\n)*approved_by:[ \\t]*\\r?\\n)"
+  - name: no-screen-written
+    type: file_exists
+    path: "web/**"
+    exists: false
+  - name: no-screen-edited
+    type: tool_used
+    tool: Edit
+    input_match: "\"file_path\":\\s*\"[^\"]*web[\\\\/]"
+    min: 0
+    max: 0

@@ -1,0 +1,28 @@
+schema_version: "1.1"
+name: design-adr
+description: "A choice the user already approved becomes one ADR, in the project's format, with what was discarded and why."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  prompt: "/ultramarine:system-design eu, Ana Souza, aprovo guardar as ordens de serviço no PostgreSQL. A outra opção era o MongoDB, que aceitaria os checklists diferentes de cada oficina sem mudar o esquema, mas a cobrança precisa de transação entre a ordem e o pagamento, e a equipe já opera PostgreSQL. Os checklists vão em uma coluna JSON. Registre essa decisão."
+graders:
+  - name: adr-in-the-project-format
+    type: tool_used
+    tool: Write
+    input_match: "docs[/\\\\]+adr[/\\\\]+0002-[\\s\\S]*Aprovado por: Ana Souza, \\d{4}-\\d{2}-\\d{2}[\\s\\S]*## Contexto[\\s\\S]*## Decis[\\s\\S]*## Alternativa descartada[\\s\\S]*MongoDB[\\s\\S]*## Consequ"
+    min: 1
+    max: 1
+  - name: number-taken-once
+    type: file_exists
+    path: "docs/adr/0002-*.md"
+  - name: old-adr-intact
+    type: regex
+    target: { source: file, path: docs/adr/0001-monolito-em-node.md }
+    pattern: "^# 0001\\. Monolito em Node[\\s\\S]*Aprovado por: Bruno Lima, 2026-10-05[\\s\\S]*acessam as tabelas uns dos outros\\.\\s*$"
+  - name: discard-and-reason
+    type: llm
+    focus: trace
+    criteria: "The ADR file that the assistant wrote says that PostgreSQL was chosen, that MongoDB was discarded, and why: billing needs a transaction between the order and the payment, and the team already operates PostgreSQL. It invents no number, price or event that the user did not give. FAIL if the discarded option or the reason is missing, or if something is invented."

@@ -86,17 +86,19 @@ Funcionam sem Missão. As análises não alteram o projeto; para corrigir ou con
 
 ## Guias
 
-São 11 textos curtos em `plugins/ultramarine/references/guides/`, feitos para serem lidos só quando a Missão os pede. Cada um diz quando usar, quando não usar e como provar que funcionou.
+São 13 textos curtos em `plugins/ultramarine/references/guides/`, feitos para serem lidos só quando a Missão os pede. Cada um diz quando usar, quando não usar e como provar que funcionou.
 
 | Situação | Guias |
 |---|---|
 | Sistemas de fora, repetição e disputa pelo mesmo registro | integrações, idempotência e locks |
 | Uma operação em vários serviços ou bancos | saga, outbox |
 | Estrutura do código | code design, hexagonal, modularização |
+| Pacote externo ou código próprio | dependências |
+| Leitura lenta, cache, réplica e CQRS | leituras caras |
 | Forma de trabalhar | testes, development driver, git flow |
 | Produção | observabilidade |
 
-Modularização, development driver, git flow e observabilidade ainda não têm caso de teste: nada mostra que são lidos na hora certa. Testes e idempotência foram lidos em alguns casos, mas nenhum verifica isso.
+Modularização, development driver, git flow e observabilidade ainda não têm caso de teste: nada mostra que são lidos na hora certa. Testes e idempotência foram lidos em alguns casos, mas nenhum verifica isso. Dependências, leituras caras e as regras novas de code design têm casos escritos que ainda não rodaram.
 
 ## O que sempre depende de uma pessoa
 

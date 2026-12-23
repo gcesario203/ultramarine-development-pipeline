@@ -99,3 +99,8 @@ for (const file of guideFiles)
     assert.deepEqual([...text.matchAll(/^## (.+)$/gm)].map(([, title]) => title.trim()), GUIDE_SECTIONS);
     assert.ok(words(text).length <= MAX_GUIDE_WORDS, `${words(text).length} words: the limit is ${MAX_GUIDE_WORDS}`);
   });
+
+test('the README counts the guides that exist', () => {
+  const readme = readFileSync(join(ROOT, '..', '..', 'README.md'), 'utf8');
+  assert.equal(Number(readme.match(/São (\d+) textos curtos em `plugins\/ultramarine\/references\/guides\/`/)?.[1]), guideFiles.length);
+});

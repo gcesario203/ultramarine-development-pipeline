@@ -27,7 +27,7 @@ Um pedido pequeno e reversível, ou uma pergunta, resolvido sem arquivo obrigat�
 _Avoid_: Tarefa rápida, quick fix
 
 **Missão**:
-Uma entrega que cabe em um único ciclo das cinco fases e em um único arquivo.
+Uma entrega que cabe em um único ciclo das seis fases, quatro delas na rota direta, e em um único arquivo.
 _Avoid_: Ticket, história, feature
 
 **Campanha**:
@@ -36,8 +36,10 @@ _Avoid_: Épico, projeto
 
 ### Fases
 
+São seis. A rota direta usa quatro: Intermissão, Planejamento, Execução e Finalização.
+
 **Intermissão**:
-A triagem no início de uma Missão que decide se o pedido está claro o bastante para ir do Visto direto à Execução.
+A fase que abre uma Missão e decide se o pedido está claro o bastante para ir do Visto direto à Execução.
 _Avoid_: Triagem, briefing
 
 **Reconhecimento**:
@@ -64,7 +66,8 @@ _Avoid_: Fechamento, release
 
 **Visto**:
 A aprovação de uma pessoa identificada, com data e com o que ela autorizou.
-_Avoid_: Ok, sign-off, gate
+Nos textos em inglês, chama-se *sign-off*, e a conferência dele pelo script, *gate*. Esses dois nomes ficam fora do texto em português.
+_Avoid_: Ok
 
 **Guia**:
 Conhecimento especializado consultado só quando um gatilho da Missão o exige.

@@ -77,7 +77,7 @@ Funcionam sem Missão. As análises não alteram o projeto; para corrigir ou con
 
 | Skill | O que entrega |
 |---|---|
-| `/ultramarine:security-guard` | Auditoria de segurança do projeto ou da parte que você indicar, cruzando tela, API e infraestrutura: achados por severidade, com local, evidência, exploração, impacto e correção, e o que bloqueia a publicação. Suspeita sem prova fica separada, e segredo não deve aparecer inteiro |
+| `/ultramarine:security-guard` | Auditoria de segurança do projeto ou da parte que você indicar, cruzando tela, API e infraestrutura: uma tabela por severidade, com local, evidência, exploração, impacto e correção, e o que bloqueia a publicação. Suspeita sem prova fica separada, e segredo não deve aparecer inteiro |
 | `/ultramarine:system-design` | Até 5 perguntas, só as que mudam a escolha. Depois, diagramas C4 em Mermaid, a opção mais simples que atende comparada com uma alternativa, os riscos e o sinal, com número, para evoluir. Se você aprovar, com seu nome, a escolha vira um ADR, sem commit |
 | `/ultramarine:ui-ux-handler` | Análise de telas e do caminho entre elas, por imagem ou código: onde está o problema, o que acontece com a pessoa e a correção. Para tela nova, segue o padrão visual do projeto, aponta as exceções e passa a construção para `start` |
 
@@ -118,6 +118,23 @@ Tudo fica no projeto em que você trabalha, para entrar no Git:
 | `.claude/skills/` | Skills criadas a partir de Lições, com Visto |
 
 O arquivo atual de uma Missão em andamento é o da branch dela. O mapa e as Lições de uma Missão ainda sem merge também ficam só nessa branch: a próxima Missão não os vê.
+
+## Metas das cinco primeiras Missões
+
+Para saber se o processo vale o que custa, anote quatro números em cada uma das cinco primeiras Missões reais. No Git Bash, na raiz do projeto, este comando mostra o que os arquivos já guardam:
+
+```bash
+wc -w docs/ultramarine/missions/*.md; grep -niE "sign-off:|defects after|defeitos depois" docs/ultramarine/missions/*.md
+```
+
+| Número | Onde está |
+|---|---|
+| Palavras por Missão | Primeira parte da saída. A meta é uma mediana de até 1.500 |
+| Vistos | Linhas `sign-off:` de cada arquivo. Mais de uma quer dizer que o plano voltou para aprovação |
+| Defeitos achados depois da entrega | Linha `Defects after <Missão>`. Fica no registro da Missão seguinte, porque a pergunta é feita quando ela começa. Para a quinta, anote você mesmo |
+| Perguntas | O arquivo não guarda. Conte na conversa as que você respondeu antes do Visto |
+
+O comando só vê a branch atual: rode depois do merge das cinco.
 
 ## Limites
 

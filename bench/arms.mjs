@@ -1,4 +1,4 @@
-// The four ways of working that the benchmark compares, as the messages a person would send.
+// The ways of working that the benchmark compares, as the messages a person would send.
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -69,4 +69,9 @@ export const ARMS = {
     // `auto` only accepts a name given in its own message.
     steps: (request) => [ASK(request), '/sbox-fredo:auto Conduza o ticket que está em docs/fredo/. Meu nome é Bench.'],
   },
+  // One sentence, to see whether what the plugin gains from its questions fits in it.
+  E: { title: 'Claude que pergunta', plugins: [], steps: (request) => [`${request}\n\nAntes de começar, me pergunte o que faltar.`] },
 };
+
+// The ones that run without --arm. B, the flow that Ultramarine replaced, matched its results at about three times the cost; B and D stay for a run asked by name.
+export const DEFAULT_ARMS = ['A', 'E', 'C'];

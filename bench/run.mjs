@@ -1,5 +1,5 @@
 // Comparative benchmark: the same requests through four ways of working (bench/arms.mjs). Paid and run by hand.
-// Usage: node bench/run.mjs --max-usd <total> [--run-usd <ceiling of each run>] [--arm A,B,C,D] [--case <glob>] [--runs <n>] [--model <model>] [--at-once <n>]
+// Usage: node bench/run.mjs --max-usd <total> [--run-usd <ceiling of each run>] [--arm A,B,C,D,E] [--case <glob>] [--runs <n>] [--model <model>] [--at-once <n>]
 // In a case with facts.md a simulated user answers, and a judge reads what the arm told about the risks (bench/people.mjs). The others get the fixed reply.
 // In a case whose case.json has `quality`, a second judge reads the delivered files (bench/quality.mjs).
 // Then:  node bench/report.mjs bench/results/<file>.jsonl
@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join, matchesGlob } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { ARMS, REPLY, pluginRoot } from './arms.mjs';
+import { ARMS, DEFAULT_ARMS, REPLY, pluginRoot } from './arms.mjs';
 import { REASON, behaviours, reasonOf, unscored } from './report.mjs';
 import { JUDGE_USD, USER_USD, judgeRisks, simulatedUser, toolNames } from './people.mjs';
 import { QUALITY_USD, deliveredFiles, judgeQuality } from './quality.mjs';
@@ -41,7 +41,7 @@ export function parseOptions(args) {
   const { values } = parseArgs({
     args,
     options: {
-      arm: { type: 'string', default: Object.keys(ARMS).join() },
+      arm: { type: 'string', default: DEFAULT_ARMS.join() },
       case: { type: 'string', default: '*' },
       runs: { type: 'string', default: '1' },
       'max-usd': { type: 'string' },
@@ -417,7 +417,7 @@ async function main(args) {
     plan = planRuns(options);
     for (const { arm } of plan) ARMS[arm].plugins.forEach((plugin) => pluginRoot(plugin));
   } catch (error) {
-    console.error(`${error.message}\nusage: node bench/run.mjs --max-usd <total> [--run-usd <ceiling of each run>] [--arm A,B,C,D] [--case <glob>] [--runs <n>] [--model <model>] [--at-once <n>]
+    console.error(`${error.message}\nusage: node bench/run.mjs --max-usd <total> [--run-usd <ceiling of each run>] [--arm A,B,C,D,E] [--case <glob>] [--runs <n>] [--model <model>] [--at-once <n>]
    or: node bench/run.mjs --judge <results.jsonl> --max-usd <total> [--every]`);
     return 2;
   }

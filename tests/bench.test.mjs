@@ -651,10 +651,11 @@ test('arguments', () => {
 });
 
 test('runs are interleaved, D runs only login-rate-limit, and every arm has the same ceilings', () => {
-  const runs = planRuns(parseOptions(['--runs', '2', '--max-usd', '1000']));
+  assert.deepEqual(parseOptions(['--max-usd', '1']).arms, ['A', 'E', 'C']);
+  const runs = planRuns(parseOptions(['--arm', 'A,B,C,D,E', '--runs', '2', '--max-usd', '1000']));
   assert.deepEqual(runs.slice(0, 3).map(({ arm }) => arm), ['A', 'B', 'C']);
   assert.deepEqual(runs.filter(({ arm }) => arm === 'D').map(({ name, n }) => `${name} ${n}`), ['login-rate-limit 1', 'login-rate-limit 2']);
-  assert.equal(runs.length, 2 * (3 * readdirSync(CASES).length + 1));
+  assert.equal(runs.length, 2 * (4 * readdirSync(CASES).length + 1));
   for (const name of new Set(runs.map((one) => one.name))) assert.equal(new Set(runs.filter((one) => one.name === name).map(({ usd, minutes }) => `${usd} ${minutes}`)).size, 1);
   // The simulated user and the judge are reserved on top of the ceiling of the arm.
   const reserved = planRuns(parseOptions(['--arm', 'A,B', '--case', '{small,order-cancel}', '--max-usd', '50', '--run-usd', '10']));
@@ -679,8 +680,10 @@ test('arms: the steps of the brief, with the request once and the plugins they c
   assert.deepEqual(steps('B', 'small-text'), steps('B', 'small'));
   assert.deepEqual(steps('C', 'small').map(skill), ['/ultramarine:start']);
   assert.deepEqual(steps('D', 'login-rate-limit').map(skill), ['/sbox-fredo:ask', '/sbox-fredo:auto']);
+  // The same request, without a word that only this case would need.
+  assert.deepEqual(steps('E', 'small'), ['PEDIDO\n\nAntes de começar, me pergunte o que faltar.']);
   for (const [arm, { plugins }] of Object.entries(ARMS)) {
-    assert.ok(steps(arm, 'login-rate-limit')[0].endsWith('PEDIDO'));
+    assert.equal(steps(arm, 'login-rate-limit')[0].split('PEDIDO').length, 2);
     for (const name of ['small', 'login-rate-limit'])
       for (const text of steps(arm, name)) if (skill(text)) assert.ok(plugins.includes(skill(text).slice(1).split(':')[0]), text);
     for (const plugin of plugins) assert.ok(PLUGINS[plugin]);

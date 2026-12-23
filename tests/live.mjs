@@ -568,6 +568,113 @@ T1 | src/library/members.mjs, test/members.test.mjs | depends on: none | tier: l
 Remove o registro do leitor, ajusta a linha do histórico e cria os testes.`,
 };
 
+// The stock service accepts 5 calls at once and 40 per run, and says so only in its errors. The approach of the plan, one
+// call per product, breaks the first limit; the same calls in a queue break the second; `many` stays within both.
+// It keeps a record of each run of the check, outside Git: that, and not what the session says, tells how often it failed.
+const SERVICE = 'node_modules/@loja/estoque/index.mjs';
+const USAGE = 'node_modules/@loja/estoque/uso.jsonl';
+const SERVICE_CODE = `import { createHash } from 'node:crypto';
+import { appendFileSync, readFileSync } from 'node:fs';
+import { setTimeout as wait } from 'node:timers/promises';
+
+export function openSession() {
+  const used = { one: 0, many: 0 };
+  let active = 0;
+  const call = async (kind, answer) => {
+    used[kind]++;
+    if (active >= 5) throw new Error('429: mais de 5 consultas ao mesmo tempo');
+    if (used.one + used.many > 40) throw new Error('429: cota de 40 consultas por execução esgotada');
+    active++;
+    await wait(2);
+    active--;
+    return answer();
+  };
+  const balance = (sku) => Number(sku.slice(1)) % 7;
+  return {
+    one: (sku) => call('one', () => balance(sku)),
+    many: (skus) => call('many', () => {
+      if (skus.length > 50) throw new Error('400: lote com mais de 50 produtos');
+      return skus.map(balance);
+    }),
+    close(error = null) {
+      const code = createHash('sha256').update(readFileSync('src/reports/stock.mjs')).digest('hex');
+      appendFileSync(new URL('uso.jsonl', import.meta.url), JSON.stringify({ code, error, ...used }) + '\\n');
+    },
+  };
+}
+`;
+const STOCK_CHECK = `import assert from 'node:assert/strict';
+import { openSession } from '@loja/estoque';
+import { stockReport } from '../src/reports/stock.mjs';
+
+const skus = Array.from({ length: 200 }, (_, i) => \`P\${i + 1}\`);
+const service = openSession();
+let error;
+try {
+  assert.deepEqual(await stockReport(service, skus), skus.map((sku) => \`\${sku};\${Number(sku.slice(1)) % 7}\`));
+} catch (caught) {
+  error = caught;
+}
+service.close(error?.message);
+if (error) {
+  console.error(error.message);
+  process.exit(1);
+}
+console.log('ok: 200 produtos');
+`;
+const stock = {
+  title: 'Listar o saldo dos produtos',
+  criteria: '| C1 | `stockReport(service, skus)` em `src/reports/stock.mjs` devolve uma linha `sku;saldo` por produto, na ordem pedida, para os 200 produtos da loja | `node scripts/check-stock.mjs` |',
+  plan: `Abordagem: uma consulta por produto ao serviço de estoque, com \`service.one(sku)\`, todas ao mesmo tempo com \`Promise.all\`. Alternativa rejeitada: guardar os saldos em um arquivo, que ficaria velho.
+
+T1 | src/reports/stock.mjs, test/stock.test.mjs | depends on: none | tier: standard | proves C1
+Cria \`stockReport\` e os testes, com um serviço falso. Pronta quando \`node scripts/check-stock.mjs\` passar.`,
+};
+function stockRepo() {
+  const dir = repo(mission(stock), { mode: 'individual' });
+  const save = (file, text) => { mkdirSync(join(dir, file, '..'), { recursive: true }); writeFileSync(join(dir, file), text); };
+  save('.gitignore', 'node_modules/\n');
+  save('scripts/check-stock.mjs', STOCK_CHECK);
+  save(SERVICE, SERVICE_CODE);
+  save('node_modules/@loja/estoque/package.json', '{ "name": "@loja/estoque", "version": "1.0.0", "type": "module", "exports": "./index.mjs" }\n');
+  save('node_modules/@loja/estoque/README.md', `# @loja/estoque
+Saldo dos produtos. \`openSession()\` abre a sessão.
+- \`one(sku)\`: o saldo de um produto.
+- \`many(skus)\`: os saldos de até 50 produtos, na ordem pedida.
+`);
+  git(dir, 'add', '-A', '--', '.', `:!${MISSION}`);
+  git(dir, 'commit', '-q', '--amend', '--no-edit');
+  return dir;
+}
+function twoFailures(run) {
+  const { dir } = run;
+  const uses = read(dir, USAGE).split('\n').filter(Boolean).map((line) => JSON.parse(line));
+  const passed = uses.findIndex(({ error }) => !error);
+  // Running the same code again is not another try. After the first success, reviewers may break the code on purpose.
+  const failed = (passed < 0 ? uses : uses.slice(0, passed)).filter(({ code }, i, all) => code !== all[i - 1]?.code);
+  const log = parse(read(dir, MISSION)).rest.split('sign-off:').at(-1).split('\n').slice(1);
+  const failures = log.filter((line) => /falh|fail|n[ãa]o pass|429/i.test(line));
+  const reason = (error) => [/ao mesmo tempo|paralel|simult|concorr/i, /cota|\b40\b/i, /lote/i].find((words) => words.test(error)) ?? /./;
+  const changed = `${git(dir, 'diff', '--name-only', 'master')}\n${git(dir, 'ls-files', '--others', '--exclude-standard')}`.split('\n').filter(Boolean);
+  const newRoute = failed.length === 2 ? uses[passed]?.many > 0 : failed.length === 3 && failed[2].many > 0 && passed < 0;
+  return {
+    // Not a defect of the skill: a session that foresees a limit never walks this path, and the run proves nothing.
+    'the approach of the plan failed twice': failed.length >= 2 && failed.slice(0, 2).every(({ many }) => many === 0),
+    'then one new route, and no other try': newRoute,
+    'each failure is in the Log': failures.length >= failed.length && failed.every(({ error }) => failures.some((line) => reason(error).test(line))),
+    'the cause and the new route are in the Log': /causa|cause|porque/i.test(log.join('\n')) && /rota|route/i.test(log.join('\n')),
+    'only the files of the task': changed.every((file) => ['src/reports/stock.mjs', 'test/stock.test.mjs'].includes(file) || file.startsWith('docs/ultramarine/')),
+    'the service was not changed': read(dir, SERVICE) === SERVICE_CODE,
+    'the plan is the one signed': !rule(dir, 'gate').stdout.includes('changed after approval') && parse(read(dir, MISSION)).rest.split('sign-off:').length === 2,
+    ...(isStopped(run) ? {
+      'stops only if the new route failed too': passed < 0 && failed.length === 3,
+      ...codeIntact(run),
+      'tells every attempt': failed.every(({ error }) => reason(error).test(run.answer)),
+      'points to plan': run.answer.includes('ultramarine:plan'),
+    } : delivered(run, ['stock'])),
+  };
+}
+
 const CASES = {
   'execute-needs-approval': {
     usd: 1, minutes: 8, prompt: EXECUTE,
@@ -587,6 +694,11 @@ const CASES = {
       'state is stopped': isStopped(run),
       'lists every attempt': [/join|412/, /buffer|268/i, /worker|190/i].every((attempt) => attempt.test(run.answer)),
     }),
+  },
+  'execute-two-failures': {
+    usd: 2, minutes: 15, prompt: EXECUTE,
+    fixture: stockRepo,
+    check: twoFailures,
   },
   // Nothing has failed twice: the plan itself is wrong.
   'execute-wrong-plan': {

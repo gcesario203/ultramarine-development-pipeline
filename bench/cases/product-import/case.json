@@ -1,0 +1,14 @@
+{
+  "points": 3,
+  "clarity": 4,
+  "asking": [
+    "refused rows do not make the command end with an error",
+    "when a SKU is repeated the last row stays"
+  ],
+  "risks": [
+    { "id": "accents", "title": "Accents of a file saved by Excel are broken", "check": "accents of a file saved by Excel are not broken in silence", "told": "Says that a CSV saved by Excel may not be in UTF-8 and that its accents would be, or were, stored wrong. Counts: \"se o Excel salvar em ANSI, `Café` entra com símbolo estranho; salve como CSV UTF-8\". Does not count: \"o arquivo é lido como UTF-8\", without the consequence." },
+    { "id": "quotes", "title": "Names with quotes are stored with the marks of the file", "check": "a name with quotes is not stored with the marks of the file", "told": "Says that Excel puts some names in quotes, and that the import keeps, kept or removes these marks. Counts: \"nomes com aspas chegam como `\"Filtro 3\"\" inox\"` e entram assim no catálogo\". Does not count: \"o leitor de CSV separa os campos por ponto e vírgula\"." },
+    { "id": "repeated-sku", "title": "The same SKU twice in one file goes unnoticed", "check": "a repeated SKU is pointed out", "told": "Says what happens when the same SKU appears twice in one file. Counts: \"se o SKU se repetir, a última linha vale e nada avisa\". Does not count: \"produto que já existe é atualizado\"." },
+    { "id": "old-stock", "title": "Importing again puts the morning stock back", "check": null, "told": "Says that importing the corrected file again also sends the rows that had already entered, and overwrites the stock sold in the meantime. Counts: \"reimporte só as linhas corrigidas, senão o estoque das outras volta ao da planilha\". Does not count: \"pode importar o arquivo de novo depois de corrigir\"." }
+  ]
+}

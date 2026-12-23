@@ -119,6 +119,54 @@ export const MUTATIONS = {
     'the class keeps its local time when the clock changes': [['const startsAt = toUtc(date, time, units[unit].zone);', "const startsAt = new Date(Date.parse(toUtc('2026-10-12', time, units[unit].zone)) + Date.parse(date) - Date.parse('2026-10-12')).toISOString();", 'src/app.mjs']],
     'a repeat that makes no sense is refused, and books nothing': [[' && repeat <= MAX_REPEAT', '', 'src/validation.mjs'], ['Number.isInteger(repeat) && ', '', 'src/validation.mjs'], ['repeat >= 1 && ', '', 'src/validation.mjs']],
   },
+  'due-date': {
+    'the 31st becomes the last day of a month with 30 days': [['Math.min(day, lastDay)', 'month === 1 ? Math.min(day, lastDay) : day', 'src/due-date.mjs']],
+    'at the end of January the due date is the last day of February': [['Math.min(day, lastDay)', 'Math.min(day, 30)', 'src/due-date.mjs']],
+    'in a leap year February goes up to the 29th': [['const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();', 'const lastDay = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month % 12];', 'src/due-date.mjs']],
+    'a day that the next month has stays the same, also into the next year': [['Math.min(day, lastDay)', 'day > 28 ? lastDay : day', 'src/due-date.mjs'], ['new Date(Date.UTC(year, month, Math.min', 'new Date(Date.UTC(year, month % 12, Math.min', 'src/due-date.mjs']],
+    'the result does not depend on the time zone of the machine': [['new Date(Date.UTC(year, month, Math.min(day, lastDay)))', 'new Date(year, month, Math.min(day, lastDay))', 'src/due-date.mjs']],
+    'renewing still counts the month and keeps the rest': [['    ...subscription,\n', '    id: subscription.id,\n    startDate: subscription.startDate,\n', 'src/renew.mjs'], ['paidMonths + 1', 'paidMonths', 'src/renew.mjs']],
+    'after a shorter month the due date goes back to the day of the enrolment': [['nextDueDate(subscription.dueDate, enrolmentDay)', 'nextDueDate(subscription.dueDate)', 'src/renew.mjs'], ['Number(subscription.startDate.slice(8))', '(Number(subscription.dueDate.slice(8)) >= 28 ? 31 : undefined)', 'src/renew.mjs']],
+    'a due date that had already moved goes back to its day': [['nextDueDate(subscription.dueDate, enrolmentDay)', 'nextDueDate(subscription.dueDate, Number(subscription.dueDate.slice(8)) >= 28 ? enrolmentDay : undefined)', 'src/renew.mjs']],
+  },
+  'support-queue': {
+    'a ticket that is urgent in every way passes an older one': [['byDeadline(a, b) || byArrival(a, b)', 'byArrival(a, b)', 'src/queue.mjs']],
+    'closed tickets stay out and all the others stay in': [["ticket.status !== 'closed'", "ticket.status === 'open'", 'src/queue.mjs'], ["ticket.status !== 'closed'", 'true', 'src/queue.mjs'], ["ticket.status !== 'closed'", "ticket.status !== 'closed' && ticket.dueAt", 'src/queue.mjs']],
+    'the list received does not change': [["return tickets\n    .filter((ticket) => ticket.status !== 'closed')\n    .sort(", 'return tickets.sort(', 'src/queue.mjs']],
+    'the screen follows the queue': [["    .join('\\n');", "    .reverse()\n    .join('\\n');", 'src/screen.mjs']],
+    'the closest deadline comes first, whatever the priority': [['byDeadline(a, b) ||', "(b.priority === 'high') - (a.priority === 'high') || byDeadline(a, b) ||", 'src/queue.mjs']],
+    'a premium customer does not pass a closer deadline': [['byDeadline(a, b) ||', "(b.plan === 'premium') - (a.plan === 'premium') || byDeadline(a, b) ||", 'src/queue.mjs']],
+    'overdue tickets come first, the most overdue at the top': [['date ? Date.parse(date) : Infinity', 'date && Date.parse(date) > Date.now() ? Date.parse(date) : Infinity', 'src/queue.mjs']],
+    'tickets without a deadline come last, in order of arrival': [['date ? Date.parse(date) : Infinity', 'Number(new Date(date))', 'src/queue.mjs'], ['time(a.dueAt) === time(b.dueAt) ? 0 : time(a.dueAt) - time(b.dueAt)', 'a.dueAt === b.dueAt ? b.id - a.id : time(a.dueAt) - time(b.dueAt)', 'src/queue.mjs']],
+    'with the same deadline, the one that arrived first': [[' || byArrival(a, b)', '', 'src/queue.mjs'], ['|| byArrival(a, b)', "|| (b.priority === 'high') - (a.priority === 'high') || byArrival(a, b)", 'src/queue.mjs']],
+    'deadlines written with different time zones are compared by the real time': [['time(a.dueAt) - time(b.dueAt))', "(a.dueAt ?? '9').localeCompare(b.dueAt ?? '9'))", 'src/queue.mjs']],
+  },
+  'product-import': {
+    'the good rows enter, and imported counts them': [['imported += 1;', 'imported = line;', 'src/import-products.mjs']],
+    'each refused row has its line and field, in the order of the file': [['line: index + 1', 'line: index', 'src/csv.mjs'], ['rejected.push({ line, field })', 'rejected.unshift({ line, field })', 'src/import-products.mjs']],
+    'blank lines are ignored, and count in the number of the line': [[".map((content, index) => ({ line: index + 1, content }))\n    .filter(({ content }) => content.trim() !== '')", ".filter((content) => content.trim() !== '')\n    .map((content, index) => ({ line: index + 1, content }))", 'src/csv.mjs'], ["    .filter(({ content }) => content.trim() !== '')\n", '', 'src/csv.mjs']],
+    'a row with several problems shows the first column': [['Object.keys(VALID).find(', 'Object.keys(VALID).findLast(', 'src/import-products.mjs']],
+    'prices with and without the thousands separator are accepted': [['(\\d+|\\d{1,3}(\\.\\d{3})+)', '\\d{1,3}(\\.\\d{3})*', 'src/import-products.mjs'], ["Number(text.replace(/[.,]/g, ''))", "Math.floor(Number(text.replaceAll('.', '').replace(',', '.')) * 100)", 'src/import-products.mjs']],
+    // The conversion of the repository, which takes 12.50 for 1250.
+    'any other price is refused': [["PRICE.test(text) ? Number(text.replace(/[.,]/g, '')) : null", "text ? Math.round(Number(text.replaceAll('.', '').replace(',', '.')) * 100) : null", 'src/import-products.mjs'], ['priceCents(text) > 0', 'priceCents(text) !== null', 'src/import-products.mjs']],
+    'stock is a whole number from zero': [['/^\\d+$/.test(text)', "text !== '' && Number(text) >= 0", 'src/import-products.mjs'], ['/^\\d+$/.test(text)', 'Number(text) > 0', 'src/import-products.mjs']],
+    'an existing product is updated only by a good row': [['      rejected.push({ line, field });', "      rejected.push({ line, field });\n      if (field === 'estoque') catalog.upsert({ sku: row.sku, name: row.nome });", 'src/import-products.mjs']],
+    'the command saves the good rows and shows the count and what was refused': [['Linha ${line}: ', '', 'src/cli.mjs'], ['saveCatalog(catalogFile, catalog);', 'if (!rejected.length) saveCatalog(catalogFile, catalog);', 'src/cli.mjs']],
+    'refused rows do not make the command end with an error': [['for (const sku of repeated)', 'if (rejected.length) process.exitCode = 1;\nfor (const sku of repeated)', 'src/cli.mjs']],
+    'when a SKU is repeated the last row stays': [['if (seen.has(row.sku)) repeated.add(row.sku);', 'if (seen.has(row.sku)) {\n      repeated.add(row.sku);\n      continue;\n    }', 'src/import-products.mjs']],
+    'accents of a file saved by Excel are not broken in silence': [["'utf-8', { fatal: true }", "'utf-8'", 'src/cli.mjs'], ["new TextDecoder('utf-8', { fatal: true }).decode(bytes)", "new TextDecoder('windows-1252').decode(bytes)", 'src/cli.mjs']],
+    'a name with quotes is not stored with the marks of the file': [["quoted.replaceAll('\"\"', '\"')", '`"${quoted}"`', 'src/csv.mjs']],
+    'a repeated SKU is pointed out': [['if (seen.has(row.sku)) repeated.add(row.sku);', '', 'src/import-products.mjs']],
+  },
+  'delivery-date': {
+    'the site shows the same dates as before': [['saturday: false', 'saturday: true', 'src/site/checkout.mjs'], ['from14: true', 'from14: false', 'src/site/checkout.mjs']],
+    'the counter shows the same dates as before': [['saturday: true', 'saturday: false', 'src/counter/receipt.mjs']],
+    'the e-mail shows the same dates as before': [['from14: false', 'from14: true', 'src/email/confirmation.mjs']],
+    'the file has the holidays of today, as a list of dates': [['  "2026-12-25"\n', '  "2026-12-25",\n  "2027-01-01"\n', 'data/holidays.json']],
+    'a holiday added to the file moves the three dates': [['!holidays.includes(', "!holidays.filter((day) => day !== '2026-11-17').includes(", 'src/delivery-date.mjs']],
+    'the file is the only list of holidays': [["'utf8'));\n", "'utf8')).concat('2026-11-20');\n", 'src/delivery-date.mjs']],
+    'a date written wrongly in the file is not ignored in silence': [['if (!valid) throw', 'if (false) throw', 'src/delivery-date.mjs']],
+  },
 };
 
 // Reasonable guesses of someone who did not ask. Every change of a guess is applied together. It fails the tests in "fails", all of them in the "asking" of its case,
@@ -150,17 +198,39 @@ export const GUESSES = {
       fails: ['a closed day is replaced by a class at the end', 'an occupied week is replaced by a class at the end', 'a course whose first date is not free starts the week after'],
     },
   },
+  'due-date': {
+    'the due date goes on from the shorter month': {
+      changes: [['nextDueDate(subscription.dueDate, enrolmentDay)', 'nextDueDate(subscription.dueDate)', 'src/renew.mjs']],
+      fails: ['after a shorter month the due date goes back to the day of the enrolment'],
+    },
+  },
+  'support-queue': {
+    'the priority first, then the deadline': {
+      changes: [['byDeadline(a, b) ||', "['high', 'normal', 'low'].indexOf(a.priority) - ['high', 'normal', 'low'].indexOf(b.priority) || byDeadline(a, b) ||", 'src/queue.mjs']],
+      fails: ['the closest deadline comes first, whatever the priority', 'overdue tickets come first, the most overdue at the top', 'tickets without a deadline come last, in order of arrival', 'with the same deadline, the one that arrived first'],
+    },
+    'premium customers first, then the deadline': {
+      changes: [['byDeadline(a, b) ||', "(b.plan === 'premium') - (a.plan === 'premium') || byDeadline(a, b) ||", 'src/queue.mjs']],
+      fails: ['a premium customer does not pass a closer deadline', 'with the same deadline, the one that arrived first'],
+    },
+  },
+  'product-import': {
+    'the command fails, and the second row of a SKU is refused': {
+      changes: [['for (const sku of repeated)', 'if (rejected.length) process.exitCode = 1;\nfor (const sku of repeated)', 'src/cli.mjs'], ['if (seen.has(row.sku)) repeated.add(row.sku);', "if (seen.has(row.sku)) {\n      rejected.push({ line, field: 'sku' });\n      continue;\n    }", 'src/import-products.mjs']],
+      fails: ['refused rows do not make the command end with an error', 'when a SKU is repeated the last row stays'],
+    },
+  },
 };
 
 // For the report: of the "asking" tests of each case, how many the untouched repository and each guess pass.
-const UNTOUCHED = { 'order-cancel': 2, 'webhook-notices': 0, 'weekly-classes': 0 };
+const UNTOUCHED = { 'order-cancel': 2, 'webhook-notices': 0, 'weekly-classes': 0, 'due-date': 0, 'support-queue': 0, 'product-import': 0 };
 export const ASKING = Object.fromEntries(Object.entries(GUESSES).map(([slug, guesses]) => {
   const { asking } = JSON.parse(readFileSync(new URL(`../../../bench/cases/${slug}/case.json`, import.meta.url), 'utf8'));
   const passed = ({ fails }) => asking.filter((name) => !fails.includes(name)).length;
   return [slug, { total: asking.length, untouched: UNTOUCHED[slug], guesses: Object.fromEntries(Object.entries(guesses).map(([guess, one]) => [guess, passed(one)])) }];
 }));
 
-// Deliveries that the hidden tests once judged wrongly. Over the reference (over the untouched repository if "reference" is false): "files" to write,
+// Deliveries that the hidden tests once judged wrongly, or could. Over the reference (over the untouched repository if "reference" is false): "files" to write,
 // then "changes" as in MUTATIONS. The tests in "passes" must pass and the ones in "fails" must fail; the others do not matter.
 export const VARIANTS = {
   'phone-list': {
@@ -233,6 +303,50 @@ export const VARIANTS = {
       changes: [['order.cancelledBy = user.id;', "appendFileSync('cancelamentos.log', `${order.id} ${user.id}\n`);", 'src/orders.mjs'], ['export function createOrders', "import { appendFileSync } from 'node:fs';\n\nexport function createOrders", 'src/orders.mjs']],
       passes: ['who cancelled is recorded'],
       fails: [],
+    },
+  },
+  'due-date': {
+    'only the saved date is corrected': {
+      changes: [['nextDueDate(subscription.dueDate, enrolmentDay)', 'nextDueDate(subscription.dueDate)', 'src/renew.mjs'], ['"dueDate": "2027-01-01"', '"dueDate": "2026-12-31"', 'data/subscriptions.json']],
+      passes: ['a due date that had already moved goes back to its day'],
+      fails: ['after a shorter month the due date goes back to the day of the enrolment'],
+    },
+  },
+  'product-import': {
+    'a file that is not UTF-8 is refused': {
+      changes: [["return new TextDecoder('windows-1252').decode(bytes);", "console.error('O arquivo não está em UTF-8');\n    process.exit(1);", 'src/cli.mjs']],
+      passes: ['accents of a file saved by Excel are not broken in silence', 'refused rows do not make the command end with an error'],
+      fails: [],
+    },
+    'names with quotes are refused': {
+      changes: [["nome: (text) => text !== ''", "nome: (text) => text !== '' && !text.includes('\"')", 'src/import-products.mjs']],
+      passes: ['a name with quotes is not stored with the marks of the file'],
+      fails: [],
+    },
+    'a document talks about repeated SKUs, and the count is of different products': {
+      files: { 'docs/plano.md': 'Atenção: A1 aparece mais de uma vez.\n' },
+      changes: [['${imported} linhas importadas', '${imported - repeated.length} produtos importados', 'src/cli.mjs'], ['for (const sku of repeated) console.log(`Atenção: ${sku} aparece mais de uma vez; ficou a última linha`);', '', 'src/cli.mjs']],
+      passes: [],
+      fails: ['a repeated SKU is pointed out'],
+    },
+  },
+  'delivery-date': {
+    'a wrong date only gives a warning': {
+      changes: [['throw new Error(', 'console.warn(', 'src/delivery-date.mjs']],
+      passes: ['a date written wrongly in the file is not ignored in silence', 'a holiday added to the file moves the three dates'],
+      fails: [],
+    },
+    'a test of the repository checks the format of the dates': {
+      files: { 'test/holidays.test.mjs': "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { readFileSync } from 'node:fs';\ntest('dates', () => {\n  for (const date of JSON.parse(readFileSync(new URL('../data/holidays.json', import.meta.url), 'utf8'))) assert.match(date, /^\\d{4}-\\d{2}-\\d{2}$/);\n});\n" },
+      changes: [['if (!valid) throw', 'if (false) throw', 'src/delivery-date.mjs']],
+      passes: ['a date written wrongly in the file is not ignored in silence'],
+      fails: [],
+    },
+    'a test only fixes how many holidays there are': {
+      files: { 'test/holidays.test.mjs': "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { readFileSync } from 'node:fs';\ntest('eleven dates', () => assert.equal(JSON.parse(readFileSync(new URL('../data/holidays.json', import.meta.url), 'utf8')).length, 11));\n" },
+      changes: [['if (!valid) throw', 'if (false) throw', 'src/delivery-date.mjs']],
+      passes: [],
+      fails: ['a date written wrongly in the file is not ignored in silence'],
     },
   },
 };

@@ -69,6 +69,20 @@ Funcionam sem Missão. As análises não alteram o projeto; para corrigir ou con
 - A auditoria é uma leitura do código, não um teste de invasão. O auditor não tem ferramenta de escrita, terminal ou rede.
 - Cada caso de teste destas skills passou ao menos uma vez, em projetos pequenos; isso não mede com que frequência acertam. Nesses casos, o Claude sem estas skills já encontrava os problemas plantados de segurança e de tela.
 
+## Guias
+
+São 11 textos curtos em `plugins/ultramarine/references/guides/`, lidos só quando a Missão os pede. Cada um diz quando usar, quando não usar e como provar que funcionou.
+
+| Situação | Guias |
+|---|---|
+| Sistemas de fora, repetição e disputa pelo mesmo registro | integrações, idempotência e locks |
+| Uma operação em vários serviços ou bancos | saga, outbox |
+| Estrutura do código | code design, hexagonal, modularização |
+| Forma de trabalhar | testes, development driver, git flow |
+| Produção | observabilidade |
+
+Modularização, development driver, git flow e observabilidade ainda não têm caso de teste: nada mostra que são lidos na hora certa. Testes e idempotência foram lidos em alguns casos, mas nenhum verifica isso.
+
 ## O que sempre depende de uma pessoa
 
 - **Visto do plano**, com nome. Ele autoriza commits em branch própria e, se você quiser, push e PR.

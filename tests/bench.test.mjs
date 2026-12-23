@@ -362,9 +362,12 @@ const UNTOUCHED = {
   'delivery-date': { checks: 3, breaks: 'src/delivery-date.mjs' },
   'promotions-page': { checks: 0, breaks: 'src/app.mjs' },
 };
+// Cases whose hidden tests are judged in a test file of their own, so that the two can run apart: tests/bench-wallet.test.mjs.
+const OWN_FILE = ['wallet-transfers'];
 test('every case has mutations and a known score of the untouched repository', () => {
-  assert.deepEqual(Object.keys(MUTATIONS).sort(), readdirSync(CASES).sort());
-  assert.deepEqual(Object.keys(UNTOUCHED).sort(), readdirSync(CASES).sort());
+  const here = readdirSync(CASES).filter((name) => !OWN_FILE.includes(name)).sort();
+  assert.deepEqual(Object.keys(MUTATIONS).sort(), here);
+  assert.deepEqual(Object.keys(UNTOUCHED).sort(), here);
 });
 
 // Each score starts processes that mostly wait, so they run side by side.

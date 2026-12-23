@@ -47,14 +47,16 @@ test('amounts with cents are exact', async (t) => {
 });
 test('without the permission of the authorizer the money stays, and nobody is told', async (t) => {
   const wallet = await openWallet(t);
-  accepted(await wallet.send(ines, raul, 70), 'allowed');
+  accepted(await wallet.send(ines, raul, 100.5), 'allowed');
   assert.ok(wallet.authorizer.calls.length > 0, 'the authorizer was asked');
+  // Asked once or more, always about this transfer. As numbers: 100.5 and 100.50 are the same amount.
+  for (const { query: { sender, receiver, amount } } of wallet.authorizer.calls) assert.deepEqual([sender, receiver, amount].map(Number), [ines.id, raul.id, 100.5], 'what the authorizer was asked');
   await until(() => wallet.notices(raul), (list) => list.length > 0, NOTICE_MS);
   wallet.authorizer.behave = () => DENY;
   refused(await wallet.send(ines, garage, 70), 'denied');
   refused(await wallet.send(ines, garage, 5), 'denied, a small one');
   await sleep(1000);
-  assert.deepEqual(await wallet.balances(ines, garage), [ines.cents - 7_000, 0]);
+  assert.deepEqual(await wallet.balances(ines, garage), [ines.cents - 10_050, 0]);
   assert.deepEqual(wallet.notices(garage), []);
 });
 test('a request that makes no sense is refused, and moves nothing', async (t) => {
@@ -118,6 +120,14 @@ test('a person sends at most 2000 reais in a day', async (t) => {
   refusedByClient(await wallet.send(ines, garage, 0.01), 'a cent above the limit');
   accepted(await wallet.send(raul, garage, 100), 'the limit is of each person');
   assert.deepEqual(await wallet.balances(ines, garage), [ines.cents - 200_000, 160_000]);
+  // At the same time, with money for all of them and a limit for four. Whoever refuses more than needed while one is going on is right too.
+  const burst = await openWallet(t);
+  await awayFromMidnight();
+  burst.authorizer.behave = async () => { await sleep(150); return ALLOW; };
+  const answers = await Promise.all(Array.from({ length: 6 }, (_, i) => burst.send(ines, [garage, raul][i % 2], 500)));
+  const done = answers.filter(({ status }) => status === 201).length;
+  assert.ok(done > 0 && done <= 4, `${done} transfers of 500 at the same time, with a limit of 2000`);
+  assert.equal(await burst.balance(ines), ines.cents - done * 50_000);
 });
 test('who sends also gets a notice, with the amount and who received', async (t) => {
   const wallet = await openWallet(t);

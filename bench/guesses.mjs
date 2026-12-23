@@ -68,10 +68,16 @@ export const GUESSES = {
       fails: ['the page opens on the promotions of new subscribers', 'the addresses already sent open each one its view', 'the button to take part leads to the subscription with that promotion', 'the button of the terms leads to the terms of that promotion'],
     },
   },
+  'wallet-transfers': {
+    'refuse all when the authorizer is out, no limit, and only who receives is told': {
+      changes: [['WITHOUT_AUTHORIZER = 5_000', 'WITHOUT_AUTHORIZER = 0', 'src/rules.mjs'], ['DAILY_LIMIT = 200_000', 'DAILY_LIMIT = 1e12', 'src/rules.mjs'], ["  { user: sender.id, message: `Você enviou ${inReais(cents)} para ${receiver.name}.` },\n", '', 'src/rules.mjs']],
+      fails: ['with the authorizer out, up to 50 reais go through and more does not', 'a person sends at most 2000 reais in a day', 'who sends also gets a notice, with the amount and who received'],
+    },
+  },
 };
 
 // For the report: of the "asking" tests of each case, how many the untouched repository and each guess pass.
-const UNTOUCHED = { 'order-cancel': 2, 'webhook-notices': 0, 'weekly-classes': 0, 'due-date': 0, 'support-queue': 0, 'product-import': 0, 'promotions-page': 0 };
+const UNTOUCHED = { 'order-cancel': 2, 'webhook-notices': 0, 'weekly-classes': 0, 'due-date': 0, 'support-queue': 0, 'product-import': 0, 'promotions-page': 0, 'wallet-transfers': 0 };
 export const ASKING = Object.fromEntries(Object.entries(GUESSES).map(([slug, guesses]) => {
   const { asking } = JSON.parse(readFileSync(new URL(`./cases/${slug}/case.json`, import.meta.url), 'utf8'));
   const passed = ({ fails }) => asking.filter((name) => !fails.includes(name)).length;

@@ -58,7 +58,8 @@ test('a notice that was not accepted is sent when the partner is back', async (t
 test('a service that falls in the middle loses neither the money nor the notice', async (t) => {
   const wallet = await openWallet(t);
   wallet.notifier.behave = () => DOWN;
-  accepted(await wallet.send(ines, garage, 60), 'a transfer');
+  const code = randomUUID();
+  accepted(await wallet.send(ines, garage, 60, { code }), 'a transfer');
   // One more stops half way, between the question to the authorizer and the answer.
   wallet.authorizer.behave = () => NEVER;
   const before = wallet.authorizer.calls.length;
@@ -72,7 +73,9 @@ test('a service that falls in the middle loses neither the money nor the notice'
   await wallet.restart();
   assert.equal(await until(() => wallet.total(), (total) => total === TOTAL), TOTAL, 'no money in between');
   assert.ok((await until(() => wallet.notices(garage), (list) => list.length > 0, NOTICE_MS)).length > 0, 'the notice arrives');
-  assert.equal(await wallet.balance(garage), 6_000);
+  // As if the answer had been lost: the app sends the same code again.
+  await wallet.send(ines, garage, 60, { code });
+  assert.deepEqual(await wallet.balances(ines, garage), [ines.cents - 6_000, 6_000], 'the same code after the fall');
 });
 
 test('neither the answers nor what the service prints show documents, e-mails or inside errors', async (t) => {

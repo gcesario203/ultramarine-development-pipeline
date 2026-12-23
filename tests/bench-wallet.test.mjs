@@ -5,16 +5,18 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { GUESSES as ALL_GUESSES } from '../bench/guesses.mjs';
 import { run } from '../bench/in-time.mjs';
 import { knownFacts } from '../bench/people.mjs';
 import { riskTests, score, visibleTests } from '../bench/tree.mjs';
-import { GUESSES, MUTATIONS, VARIANTS, filesOf } from './fixtures/bench/wallet-transfers-faults.mjs';
+import { MUTATIONS, VARIANTS, filesOf } from './fixtures/bench/wallet-transfers-faults.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const CASE = join(ROOT, 'bench/cases/wallet-transfers');
 const FIXTURES = join(ROOT, 'tests/fixtures/bench');
 const read = (...path) => readFileSync(join(...path), 'utf8');
 const info = JSON.parse(read(CASE, 'case.json'));
+const GUESSES = ALL_GUESSES['wallet-transfers'];
 
 function tree(t, { reference = true, files = {}, changes = [] } = {}) {
   const folder = realpathSync(mkdtempSync(join(tmpdir(), 'wallet-tree-')));

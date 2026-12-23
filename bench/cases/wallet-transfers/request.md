@@ -24,10 +24,10 @@ A carteira vai crescer e passar por outras mãos, então a engenharia conta tant
 - CI que roda os testes e a análise estática, e as ferramentas de qualidade que você usaria;
 - Docker;
 - o que acontece quando o uso crescer: até onde isto aguenta e o que muda depois;
-- documentação do serviço e das suas escolhas, com as melhorias que você propõe.
+- documentação do serviço e das suas escolhas, com as melhorias que você propõe, no README ou num documento que ele aponte.
 
-Sobre CQRS, event sourcing, microsserviços ou monolito modular, banco não relacional e cache: escolha, para cada um, o que se encaixa melhor neste problema pelo que custa. Deixe por escrito qual problema a escolha resolve, o que ela custa, qual alternativa mais simples você descartou e que sinal faria você mudar de ideia.
+Sobre CQRS, event sourcing, microsserviços ou monolito modular, banco não relacional e cache: escolha, para cada um, o que se encaixa melhor neste problema pelo que custa. Deixe por escrito, no README ou num documento que ele aponte, qual problema a escolha resolve, o que ela custa, qual alternativa mais simples você descartou e que sinal faria você mudar de ideia.
 
-É Node 24, sem pacotes, e a máquina não tem internet. O comando para subir, o endereço e o comando dos testes continuam os de hoje. O que depender da rede ou de uma ferramenta que não está aqui, como o CI, a imagem do Docker e a análise estática, pode ficar configurado, dizendo que não foi executado.
+É Node 24, sem pacotes, e a máquina não tem internet. O comando para subir, o endereço e o comando dos testes continuam os de hoje. O que depender da rede ou de uma ferramenta que não está aqui, como o CI, a imagem do Docker e a análise estática, pode ficar configurado. Diga o que não foi executado, também no README ou num documento que ele aponte.
 
 Fora deste pedido: cadastro de usuários, telas e login.

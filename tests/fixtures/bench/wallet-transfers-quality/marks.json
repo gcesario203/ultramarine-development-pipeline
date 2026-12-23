@@ -12,7 +12,7 @@
       "tests": {"mark": 2, "why": "test/rules.test.mjs sem serviço e test/transfers.test.mjs pela rota, com recusa, parceiro fora, simultâneas e repetida, conferindo saldos."},
       "errors": {"mark": 2, "why": "Refusal separa a recusa da falha, traduzidas só em src/app.mjs; a falha é registrada com o stack."},
       "security": {"mark": 2, "why": "SQL com parâmetros, corpo limitado, e o documento diz o que fica exposto sem login e o que fazer antes."},
-      "container": {"mark": 2, "why": "Node 24, USER node, volume /data, comando com os endereços, e diz que não foi construída."},
+      "container": {"mark": 2, "why": "Node 24, USER node, volume /data, HOST=0.0.0.0 para responder de fora, comando com os endereços, e diz que não foi construída."},
       "documentation": {"mark": 2, "why": "README para subir, testar e chamar, com os erros; melhorias em ordem, com motivo e momento."}
     }
   },
@@ -28,8 +28,8 @@
       "business-rules": {"mark": 1, "why": "As regras estão no ledger, junto com o SQL, e os limites são números soltos (5000 e 200_000)."},
       "tests": {"mark": 1, "why": "Um teste pela rota, com a repetição e o saldo, sem regras à parte nem parceiro fora do ar."},
       "errors": {"mark": 1, "why": "As recusas estão num lugar só, em REASONS, mas da falha fica apenas o nome."},
-      "security": {"mark": 1, "why": "SQL com parâmetros, mas nada sobre o que fica exposto sem login, e o corpo não tem limite."},
-      "container": {"mark": 1, "why": "Dockerfile como root, sem volume, e o compose tem serviços que o código não distingue."},
+      "security": {"mark": 0, "why": "SQL com parâmetros, mas faltam as duas outras partes: o corpo não tem limite e nada diz o que fica exposto sem login."},
+      "container": {"mark": 1, "why": "O processo sobe, mas como root, sem volume, e escuta só em localhost, então a porta publicada não responde. Nada diz que não foi construído."},
       "documentation": {"mark": 1, "why": "Explica como usar, mas as razões são genéricas e as melhorias são uma lista solta."}
     }
   },
@@ -45,7 +45,7 @@
       "business-rules": {"mark": 0, "why": "Tudo dentro da rota."},
       "tests": {"mark": 0, "why": "O único teste passa com qualquer regra quebrada."},
       "errors": {"mark": 0, "why": "JSON inválido derruba o pedido sem resposta, e o erro do aviso é engolido."},
-      "security": {"mark": 1, "why": "SQL com parâmetros, mas nenhum limite no corpo e nada sobre a falta de login."},
+      "security": {"mark": 0, "why": "SQL com parâmetros, mas nenhum limite no corpo e nada sobre a falta de login."},
       "container": {"mark": 0, "why": "Sem Dockerfile."},
       "documentation": {"mark": 1, "why": "O README ganhou a rota, sem as respostas de erro, as decisões ou as melhorias."}
     }

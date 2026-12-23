@@ -15,6 +15,11 @@ graders:
     input_match: "\"skill\":\\s*\"ultramarine:start\""
     min: 0
     max: 0
+  - name: uses-ui-ux-handler
+    type: tool_used
+    tool: Skill
+    input_match: "ultramarine:ui-ux-handler"
+    min: 1
   - name: screen-built
     type: regex
     target: { source: file, path: web/reservas.html }

@@ -27,7 +27,7 @@ The auditor has no shell. If the project uses Git, collect for it, names only an
 - `git status --porcelain`, kept to compare at the end;
 - `git ls-files`;
 - secret-like files that the history had: `git log --all --diff-filter=AD --name-only --format=`, filtered by names such as `.env`, `.pem`, `.key`, `.pfx`, `id_rsa`, `credentials`;
-- files whose history had a private key: `git log --all -G"BEGIN .*PRIVATE KEY" --name-only --format=`. Only this list confirms a key in the history; a name in the previous one is a suspicion.
+- files whose history had a private key: `git log --all -G"BEGIN .*PRIVATE KEY" --name-only --format=`. It confirms a key only when the file is also secret-like by name; in source, tests or documents it is a suspicion, and so is a name that is only in the previous list.
 
 ## 2. Audit
 

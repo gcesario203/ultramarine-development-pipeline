@@ -20,7 +20,7 @@ Look for what decides an architecture:
 - **Availability**: how long it may stop, how much data may be lost, whether it must work without a network.
 - **Cost**: money per month, who will operate it and what they know.
 
-Ask only what is still unknown and would change the choice: if every answer leads to the same design, assume one and say so. Send at most 5 questions in one message, numbered, each with options and the one you recommend and why, and say that "yes" accepts them all ("sim" in Portuguese). Then wait, without delivering the design. What remains unknown becomes an assumption.
+Ask only what is still unknown and would change the choice: if every answer leads to the same design, assume one and say so. Send once, in one message, at most 5 questions, numbered, each with options and the one you recommend and why, and say that "yes" accepts them all ("sim" in Portuguese). Then wait, without delivering the design. What remains unknown becomes an assumption.
 
 ## 2. Choose
 
@@ -28,7 +28,7 @@ Turn the scale into numbers: operations per second at the busiest moment, storag
 
 First ask whether something ready or already paid for meets the need; if so, recommend it and build no new system. Otherwise start from what exists or, without it, from one application and one database. Every other piece, such as a second service, queue, cache or replica, enters only if you can name the requirement or number that fails without it.
 
-Compare the simplest option that meets everything with one alternative that a competent person could defend. For both: whether it meets each requirement, what it costs to build and to operate, what happens when a part fails, and how hard it is to leave. Recommend one, and say under which condition the other would win. If a simpler option than the recommended one was rejected, say which requirement it fails.
+Compare the simplest option that meets everything with one alternative that a competent person could defend. For both: whether it meets each requirement, what it costs to build and to operate, what happens when a part fails, and how hard it is to leave. Recommend one, and say under which condition the other would win. If a simpler option was rejected, say which requirement it fails.
 
 Only if the design keeps copies of the same data in more than one place, such as a replica, a second region or a device that works offline, apply PACELC to each copy: when the parts cannot talk, does it keep answering or refuse; when they can, does it wait for the other copy or answer with data that may be old. Say what the user would see in each case. A cache is a copy too: for it, settle only how old the data may be. A backup is not. Without copies, do not bring it up.
 
@@ -71,7 +71,7 @@ End by asking which option the user approves, and the name of who approves, to r
 
 ## 4. Record the decision
 
-Write an ADR only when a person approved the choice and there was a real alternative. Otherwise say so and create nothing. If the approval came without a name, ask for it and wait; a name found in Git or in the system does not count. "Yes" to the questions of section 1 approves answers, not the design.
+Write an ADR, with the name of who approved, only when a person approved the choice and there was a real alternative. Otherwise say so and create nothing. If the approval came without a name, ask for it and wait; a name found in Git or in the system does not count. "Yes" to the questions of section 1 approves answers, not the design.
 
 Follow the project's own ADRs: folder, numbering, headings, language. Without any, create `docs/adr/0001-<slug>.md` with title, `Approved by: <name>, <YYYY-MM-DD>`, context, decision, discarded alternative and why, and consequences, in the user's language. Include the sign to evolve if one was set. Write only what was said or shown: a reason the person did not give is marked as yours or left out. If an earlier ADR contradicts this one, tell the user and leave it as it is. Do not commit, and say so.
 

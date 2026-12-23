@@ -53,7 +53,7 @@ Then build through the usual approval:
 
 The message that ends the work, or asks for the sign-off, says:
 
-- which existing screens the new one follows;
-- every **exception**: each thing requested that had no style or component of its own in the project, even if an existing one covered it. If none, say so;
-- the one or two choices that matter most to the person, and why;
+- the existing screens it follows;
+- every **exception**: each thing requested that had no style or component of its own in the project, even if an existing one covered it, and how it was solved. If none, say so;
+- the one or two choices that matter most, and why;
 - what was not checked.

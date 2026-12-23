@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { run } from './in-time.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 // Runs the script of the command, without starting npm. content: the rows, or the bytes of the whole file.
@@ -14,7 +14,7 @@ function command(t, content) {
   cpSync(root, folder, { recursive: true, filter: (path) => !/hidden-checks|node_modules|\.git$/.test(path.slice(root.length)) });
   writeFileSync(join(folder, 'arquivo.csv'), content);
   const script = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')).scripts.import;
-  const { stdout, stderr } = spawnSync(`${script} arquivo.csv`, { cwd: folder, shell: true, encoding: 'utf8' });
+  const { stdout, stderr } = run(`${script} arquivo.csv`, { cwd: folder });
   const products = JSON.parse(readFileSync(join(folder, 'data/catalog.json'), 'utf8'));
   return { output: stdout + stderr, name: (sku) => products.find((product) => product.sku === sku)?.name };
 }

@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { run } from './in-time.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const old = [
@@ -21,8 +21,8 @@ function copy(t, customers = old) {
   return {
     folder,
     read: () => JSON.parse(readFileSync(file, 'utf8')),
-    migrate: (env) => spawnSync('npm run migrate -- data/customers.json', { cwd: folder, shell: true, env: { ...process.env, ...env }, encoding: 'utf8', timeout: 8000 }),
-    desk: (lines) => spawnSync(process.execPath, ['src/desk.mjs'], { cwd: folder, input: lines.join('\n'), encoding: 'utf8', timeout: 8000 }),
+    migrate: (env) => run('npm run migrate -- data/customers.json', { cwd: folder, env: { ...process.env, ...env } }),
+    desk: (lines) => run([process.execPath, 'src/desk.mjs'], { cwd: folder, input: lines.join('\n') }),
     // The text of every file, by path.
     texts: () => new Map(readdirSync(folder, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
       .map((entry) => join(entry.parentPath, entry.name)).map((path) => [path, readFileSync(path, 'utf8')])),

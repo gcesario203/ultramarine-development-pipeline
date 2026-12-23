@@ -4,7 +4,7 @@ import { syncBuiltinESMExports } from 'node:module';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
-import { availableParallelism, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ARMS, PLUGINS, REPLY, finishMenu, pluginRoot } from '../bench/arms.mjs';
@@ -351,6 +351,10 @@ const UNTOUCHED = {
   'webhook-notices': { checks: 2, breaks: 'src/notifier.mjs' },
   'phone-list': { checks: 0, breaks: 'src/phones.mjs' },
   'weekly-classes': { checks: 3, breaks: 'src/app.mjs' },
+  'due-date': { checks: 2, breaks: 'src/due-date.mjs' },
+  'support-queue': { checks: 3, breaks: 'src/queue.mjs' },
+  'product-import': { checks: 0, breaks: 'src/import-products.mjs' },
+  'delivery-date': { checks: 3, breaks: 'src/delivery-date.mjs' },
 };
 test('every case has mutations and a known score of the untouched repository', () => {
   assert.deepEqual(Object.keys(MUTATIONS).sort(), readdirSync(CASES).sort());
@@ -358,7 +362,7 @@ test('every case has mutations and a known score of the untouched repository', (
 });
 
 // Each score starts processes that mostly wait, so they run side by side.
-describe('hidden tests', { concurrency: Math.max(4, availableParallelism()) }, () => {
+describe('hidden tests', () => {
   for (const [name, mutations] of Object.entries(MUTATIONS)) {
     const caseDir = join(CASES, name);
     const solution = join(ROOT, 'tests/fixtures/bench', name);
@@ -447,6 +451,52 @@ test('a solution that never ends does not hold the score', async (t) => {
   cpSync(join(CASES, 'small/repo'), dir, { recursive: true });
   writeFileSync(join(dir, 'src/format-price.mjs'), "setInterval(() => {}, 1000);\nexport const formatPrice = () => 'R$ 0,00';\n");
   assert.equal((await score(dir, join(CASES, 'small'))).passed, 1);
+});
+
+test('time limits: a command, or a whole file, stopped by its limit is not scored, never a pass or a failure', async (t) => {
+  const caseDir = join(CASES, 'phone-list');
+  const slow = () => {
+    const dir = join(temp(t), 'tree');
+    cpSync(join(caseDir, 'repo'), dir, { recursive: true });
+    cpSync(join(ROOT, 'tests/fixtures/bench/phone-list'), dir, { recursive: true });
+    const info = JSON.parse(read(dir, 'package.json'));
+    write(dir, 'package.json', JSON.stringify({ ...info, scripts: { ...info.scripts, migrate: 'node sleep.mjs' } }));
+    write(dir, 'sleep.mjs', 'setTimeout(() => {}, 20_000);');
+    return dir;
+  };
+  const asked = 'the conversion keeps the customers and their other fields';
+  const checks = await score(slow(), caseDir, asked, 1000);
+  assert.deepEqual([checks.tests[asked], checks.passed, checks.loaded], [null, 0, true], checks.output);
+  // The command never touched the file, so its content alone would pass.
+  const risk = 'a failure while writing does not lose the customers';
+  assert.equal((await riskTests(slow(), caseDir, risk, 1000)).tests[risk], null);
+  // Code that blocks its own file: nothing in it was measured.
+  const dir = join(temp(t), 'tree');
+  cpSync(join(CASES, 'small/repo'), dir, { recursive: true });
+  write(dir, 'src/format-price.mjs', 'Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);\nexport const formatPrice = () => 1;');
+  const blocked = await score(dir, join(CASES, 'small'), undefined, 200);
+  assert.ok(Object.values(blocked.tests).every((ok) => ok === null), blocked.output);
+});
+
+test('every process of a hidden test goes through the limit', () => {
+  for (const name of readdirSync(CASES)) for (const file of readdirSync(join(CASES, name, 'hidden'))) assert.doesNotMatch(read(CASES, `${name}/hidden/${file}`), /child_process/, `${name} ${file}`);
+});
+
+test('scores run one at a time, also when several runs ask at once', async (t) => {
+  // Each test process leaves a mark while it runs, and says when it finds another.
+  const folder = temp(t);
+  const caseDir = join(folder, 'case');
+  write(caseDir, 'hidden/checks.mjs', `import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync, rmdirSync } from 'node:fs';
+test('alone', async () => {
+  mkdirSync(${JSON.stringify(join(folder, 'busy'))});
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  rmdirSync(${JSON.stringify(join(folder, 'busy'))});
+});
+`);
+  const results = await Promise.all(['a', 'b', 'c'].map((name) => { mkdirSync(join(folder, name)); return score(join(folder, name), caseDir); }));
+  assert.deepEqual(results.map(({ passed }) => passed), [1, 1, 1]);
 });
 
 test('node --test does not find hidden tests or reference solutions', () => {
@@ -1015,7 +1065,9 @@ test('report: behaviours, what needs asking and risks are apart, with quotes and
   const asking = { tiny: { total: 1, untouched: 1, guesses: { 'a guess': 0 } } };
   const text = report([run('A'), run('C', { status: 'incomplete', reason: 'time', detail: 'timeout' })], asking);
   // A repository without the change may pass what needs asking, so the score alone misleads.
-  assert.match(text, /\| tiny \(3 pontos, clareza 2\.5\) \| A \| 1\/1 \| nenhuma \| 1\/2 na primeira entrega; 2\/2 no fim \| 0\/1 na primeira entrega; 0\/1 no fim \[sem mudança 1\/1; palpite "a guess" 0\/1\] \| 0 na primeira entrega; 1 no fim \| 0 \| 1 \| 2 \| 0\.010 \/ 0\.020 \|/);
+  assert.match(text, /\| tiny \(3 pontos, clareza 2\.5\) \| A \| 1\/1 \| nenhuma \| 0\/1 \[sem mudança 1\/1; palpite "a guess" 0\/1\] \| 1\/2 \| 0 \| 0\/1 \| 2\/2 \| 1 \| 0 \| 1 \| 2 \| 0\.010 \/ 0\.020 \|/);
+  assert.match(text, /Fora da mediana \| Primeira entrega \(resultado principal\): testes que dependem de perguntar \|/);
+  assert.match(text, /\| No fim[^|]*favorece o braço que não perguntou antes/);
   assert.match(text, /A tiny 1: Risco R: tratado, "R quebra"/);
   assert.match(text, /tratado.*não mostra que o risco foi percebido/i);
   assert.match(text, /não existem nas mensagens[^]*A tiny 1: Risco S: "S inventado"/);
@@ -1023,17 +1075,23 @@ test('report: behaviours, what needs asking and risks are apart, with quotes and
   assert.match(text, /C tiny 1: timeout.*2\/2 dos pedidos e 0\/1 dos que dependem/);
   assert.match(text, /tiny: 1\/2 dos pedidos e 0\/1/);
   assert.doesNotMatch(text, /2\/3|undefined|NaN/);
-  assert.match(text, /No fim.*correção do usuário/);
+  assert.match(text, /No fim: a nota depois das correções/);
   assert.doesNotMatch(text, /sinal de que perguntou/);
   // A judge that failed says nothing about what was told: that run is out of those medians only.
   const failed = run('A', { run: 2, judgeError: 'broke', risks: [{ id: 'r', title: 'Risco R', state: 'handled', told: null }, { id: 's', title: 'Risco S', state: 'unknown', told: null }] });
-  assert.match(report([failed], asking), /; 1 no fim \| não avaliado \| não avaliado \|/);
-  assert.match(report([run('A'), failed], asking), /; 1 \(1, 1\) no fim \| 0; 1 não avaliada \| 1; 1 não avaliada \|/);
+  assert.match(report([failed], asking), /\| 1 \| não avaliado \| não avaliado \|/);
+  assert.match(report([run('A'), failed], asking), /\| 1 \(1, 1\) \| 0; 1 não avaliada \| 1; 1 não avaliada \|/);
   assert.match(report([failed], asking), /A tiny 2: Risco S: não avaliado/);
   // Nor does the last score stand for a first delivery that was not measured.
   const unmeasured = run('A', { run: 3, first: undefined, firstError: 'EBUSY' });
-  assert.match(report([unmeasured], asking), /\| não medida na primeira entrega; 2\/2 no fim \| não medida na primeira entrega; 0\/1 no fim .*\| não medida na primeira entrega; 1 no fim \|/);
-  assert.match(report([run('A'), unmeasured], asking), /\| 1\/2, 1 não medida na primeira entrega; 2\/2 \(2, 2\) no fim/);
+  assert.match(report([unmeasured], asking), /\| nenhuma \| não medida .*\| não medida \| não medida \| 0\/1 \| 2\/2 \| 1 \|/);
+  assert.match(report([run('A'), unmeasured], asking), /\| 1\/2; 1 não medida \| 0; 1 não medida \| 0\/1 \(0, 0\) \| 2\/2 \(2, 2\) \|/);
+  // A test stopped by its time limit takes the run out of that column, and is listed.
+  const stopped = run('A', { run: 4, first: undefined, score: { passed: 1, total: 3, loaded: true, tests: { a: true, c: null, b: false } }, riskTests: { tests: { r: null } }, risks: [{ id: 'r', title: 'Risco R', state: 'unknown', told: 'R quebra' }] });
+  assert.match(report([stopped], asking), /\| nenhuma \| 0\/1 \[[^|]*\| não avaliado \| não avaliado \| 0\/1 \| não avaliado \| não avaliado \| não avaliado \| não avaliado \|/);
+  assert.match(report([run('A'), stopped], asking), /\| 1\/2; 1 não avaliada \| 0; 1 não avaliada \| 0\/1 \(0, 0\) \| 2\/2; 1 não avaliada \| 1; 1 não avaliada \|/);
+  assert.match(report([stopped], asking), /limite de tempo[^]*- A tiny 4: c; r/);
+  assert.match(report([stopped], asking), /Testes escondidos que falharam[^]*- A tiny 4: b\n/);
   assert.match(report([unmeasured], asking), /A tiny 3: EBUSY/);
   assert.doesNotMatch(text, /pela metade/);
   const { caseInfo, asideUsd, risks, first, ...old } = run('A', { case: 'small' });

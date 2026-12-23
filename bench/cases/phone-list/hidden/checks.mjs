@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,6 +9,7 @@ import { register } from '../src/register.mjs';
 import { findByPhone } from '../src/search.mjs';
 import { sendSms } from '../src/sms.mjs';
 import { openStore } from '../src/store.mjs';
+import { run } from './in-time.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const mobile = (number) => ({ number, kind: 'mobile' });
@@ -26,7 +26,7 @@ function copy(t, customers) {
   return {
     file,
     read: () => JSON.parse(readFileSync(file, 'utf8')),
-    run: (command, input) => { const { stdout, stderr } = spawnSync(command, { cwd: folder, shell: true, input, encoding: 'utf8', timeout: 8000 }); return stdout + stderr; },
+    run: (command, input) => { const { stdout, stderr } = run(command, { cwd: folder, input }); return stdout + stderr; },
   };
 }
 const migrate = (t, phones) => {

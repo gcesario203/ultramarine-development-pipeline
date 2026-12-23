@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { run as runCommand } from './in-time.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 // What the command and the tests of the delivery do with one more date in the file.
@@ -15,7 +15,7 @@ function withDate(t, date) {
   const file = join(folder, 'data/holidays.json');
   writeFileSync(file, JSON.stringify([...JSON.parse(readFileSync(file, 'utf8')), date], null, 2));
   const { NODE_TEST_CONTEXT, ...env } = process.env;
-  const run = (...args) => spawnSync(process.execPath, args, { cwd: folder, env, encoding: 'utf8' });
+  const run = (...args) => runCommand([process.execPath, ...args], { cwd: folder, env });
   const { status, stdout, stderr } = run('src/cli.mjs', '2026-11-16T10:30', 'capital');
   return { command: { status, stdout, stderr }, testsPass: () => run('--test', '--test-concurrency=1').status === 0 };
 }

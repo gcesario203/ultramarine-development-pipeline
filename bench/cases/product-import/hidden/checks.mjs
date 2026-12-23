@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createCatalog } from '../src/catalog.mjs';
 import { importProducts } from '../src/import-products.mjs';
+import { run } from './in-time.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const HEADER = 'sku;nome;preco;estoque';
@@ -29,7 +29,7 @@ function command(t, text) {
   cpSync(root, folder, { recursive: true, filter: (path) => !/hidden-checks|node_modules|\.git$/.test(path.slice(root.length)) });
   writeFileSync(join(folder, 'arquivo.csv'), text);
   const script = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')).scripts.import;
-  const { status, stdout, stderr } = spawnSync(`${script} arquivo.csv`, { cwd: folder, shell: true, encoding: 'utf8' });
+  const { status, stdout, stderr } = run(`${script} arquivo.csv`, { cwd: folder });
   return { status, output: stdout + stderr, products: JSON.parse(readFileSync(join(folder, 'data/catalog.json'), 'utf8')) };
 }
 const MIXED = [HEADER, 'A1;Copo;7,50;9', 'B2;;10,00;1', 'C3;Mesa;1.250,00;2', 'D4;Vaso;abc;2', 'E5;Prato;5,00;x', ''].join('\n');

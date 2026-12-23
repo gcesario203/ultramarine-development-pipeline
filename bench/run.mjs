@@ -239,9 +239,11 @@ export function changedCode(copy, original) {
 }
 
 // Hidden tests and the ones the repository came with, inside a tree that no session will see again. A test may change the files of its tree.
-// With `named`, only that test runs.
-export const score = (tree, caseDir, named) => runChecks(tree, join(caseDir, 'hidden'), 'hidden-checks', ['checks.mjs'], named);
-export const riskTests = (tree, caseDir, named) => runChecks(tree, join(caseDir, 'hidden'), 'hidden-checks', ['risks.mjs'], named);
+// With `named`, only that test runs. A test whose command, or whose file, was stopped by its time limit has null: it measured nothing.
+const COMMAND_LIMIT = 60_000; // of one command inside a test, far above the second or two it takes
+export const score = (tree, caseDir, named, limit) => runChecks(tree, join(caseDir, 'hidden'), 'hidden-checks', ['checks.mjs'], named, limit);
+export const riskTests = (tree, caseDir, named, limit) => runChecks(tree, join(caseDir, 'hidden'), 'hidden-checks', ['risks.mjs'], named, limit);
+export const unscored = (result) => Object.entries(result?.tests ?? {}).filter(([, ok]) => ok === null).map(([name]) => name);
 export const visibleTests = (tree, caseDir) => runChecks(tree, join(caseDir, 'repo/test'), 'visible-checks');
 
 // Behaviours and risks, each in its own tree.
@@ -256,21 +258,36 @@ async function scoreTree(tree, caseDir, caseInfo) {
   }
 }
 
-async function runChecks(tree, from, to, only, named) {
+// One tree at a time in this process, whatever the number of runs: load must not change a score.
+let scoring = Promise.resolve();
+function runChecks(...args) {
+  const result = scoring.then(() => check(...args));
+  scoring = result.catch(() => {});
+  return result;
+}
+async function check(tree, from, to, only, named, limit = COMMAND_LIMIT) {
   const folder = join(tree, to);
   cpSync(from, folder, { recursive: true });
+  if (only) cpSync(fileURLToPath(new URL('./in-time.mjs', import.meta.url)), join(folder, 'in-time.mjs'));
   const files = only ?? readdirSync(folder);
   const names = files.flatMap((file) => [...readFileSync(join(folder, file), 'utf8').matchAll(/^test\('([^']+)'/gm)]).map(([, name]) => name);
   // Inside `node --test` this variable changes the output of another `node --test`.
   const { NODE_TEST_CONTEXT, ...env } = process.env;
+  env.CHECK_LIMIT_MS = String(limit);
+  // `node --test` applies its limit to each test and to each whole file. The one of the process is only for when that fails.
+  const whole = 10 * limit;
+  let killed = false;
   // Not a synchronous call, which would stop the clock of the other runs. A failing test is an error here, with its output.
   const stdout = await new Promise((resolve) => {
-    execFile(process.execPath, ['--test', '--test-reporter=tap', '--test-force-exit', '--test-timeout=10000', ...(named ? [`--test-name-pattern=^${named.replace(/[^\w ]/g, '\\$&')}$`] : []), ...files.map((file) => `${to}/${file}`)], { cwd: tree, env, encoding: 'utf8', timeout: 60_000, maxBuffer: 2 ** 26 }, (error, out) => resolve(out));
+    execFile(process.execPath, ['--test', '--test-reporter=tap', '--test-force-exit', `--test-timeout=${whole}`, ...(named ? [`--test-name-pattern=^${named.replace(/[^\w ]/g, '\\$&')}$`] : []), ...files.map((file) => `${to}/${file}`)], { cwd: tree, env, encoding: 'utf8', timeout: whole + 30_000, maxBuffer: 2 ** 26 }, (error, out) => { killed = Boolean(error?.killed); resolve(out); });
   });
-  const seen = new Map([...(stdout ?? '').matchAll(/^\s*(not )?ok \d+ - (.+?)\r?$/gm)].map(([, not, name]) => [name, !not]));
-  const tests = Object.fromEntries(names.map((name) => [name, seen.get(name) === true]));
+  // Each result with the details that follow it.
+  const late = /stopped by its time limit|test timed out after/;
+  const seen = new Map([...(stdout ?? '').matchAll(/^\s*(not )?ok \d+ - (.+?)\r?$([^]*?)(?=^\s*(?:not )?ok \d+ - |(?![^]))/gm)].map(([, not, name, details]) => [name, not ? (late.test(details.split(/^\s*\.\.\.\r?$/m)[0]) ? null : false) : true]));
+  const cut = killed || /test timed out after/.test(stdout ?? '');
+  const tests = Object.fromEntries(names.map((name) => [name, seen.has(name) ? seen.get(name) : cut && (!named || name === named) ? null : false]));
   const passed = Object.values(tests).filter(Boolean).length;
-  return { passed, total: names.length, loaded: names.some((name) => seen.has(name)), tests, output: passed === names.length ? undefined : (stdout ?? '').slice(0, 4000) };
+  return { passed, total: names.length, loaded: cut || names.some((name) => seen.has(name)), tests, output: passed === names.length ? undefined : (stdout ?? '').slice(0, 4000) };
 }
 
 // --- arguments
@@ -335,10 +352,10 @@ export function notRun({ arm, name, n }, detail, usd, model) {
 // Behaviours that the request states, the ones that only an answer of the user settles, and the risks: never one number.
 export function scoreText({ score: scored, risks, caseInfo }) {
   if (!scored) return 'no score';
-  if (!caseInfo) return `${scored.passed}/${scored.total}`;
+  if (!caseInfo) return `${scored.passed}/${scored.total}${unscored(scored).length ? `, ${unscored(scored).length} not scored` : ''}`;
   const { stated, asking } = behaviours(scored, caseInfo);
   const count = (state) => risks.filter((one) => one.state === state).length;
-  return `stated ${stated.passed}/${stated.total}, asking ${asking.passed}/${asking.total}, risks ${count('handled')} handled ${count('told')} told ${count('neither')} neither${count('unknown') ? ` ${count('unknown')} not judged` : ''}`;
+  return `stated ${stated.passed}/${stated.total}, asking ${asking.passed}/${asking.total}, risks ${count('handled')} handled ${count('told')} told ${count('neither')} neither${count('unknown') ? ` ${count('unknown')} not judged` : ''}${unscored(scored).length ? `, ${unscored(scored).length} tests not scored` : ''}`;
 }
 
 // The commands that run only what gave no result of the arm, each with a total that lets all of its runs start.
@@ -371,9 +388,10 @@ async function judge({ caseInfo, events, tests, think }) {
   return {
     costUsd, judgeError: error,
     risks: caseInfo.risks.map(({ id, title, check }) => {
-      const inCode = check ? handled(caseInfo.risks, tests).includes(id) : null;
+      const late = Boolean(check) && tests?.tests[check] === null;
+      const inCode = check && !late ? handled(caseInfo.risks, tests).includes(id) : null;
       const { quote: told, ...rest } = verdicts[id] ?? {};
-      return { id, title, state: inCode ? 'handled' : told ? 'told' : error ? 'unknown' : 'neither', handled: inCode, told: told ?? null, ...rest };
+      return { id, title, state: late ? 'unknown' : inCode ? 'handled' : told ? 'told' : error ? 'unknown' : 'neither', handled: inCode, told: told ?? null, ...rest };
     }),
   };
 }
@@ -465,6 +483,8 @@ export async function runOne({ arm, name, n, usd: total, aside = 0, minutes }, {
   };
   const scoreFirst = async (tree) => {
     const { score: { passed, total: count, tests }, riskTests: risks } = await scoreTree(tree, caseDir, caseInfo);
+    const late = [...unscored({ tests }), ...unscored(risks)];
+    if (late.length) throw new Error(`stopped by a time limit: ${late.join('; ')}`);
     return { score: { passed, total: count, tests }, handled: handled(caseInfo.risks, risks) };
   };
   // What the person says next, or undefined to go on. Its cost and the facts it used stay in the raw data.

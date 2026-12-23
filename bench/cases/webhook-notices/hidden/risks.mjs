@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createNotices } from '../src/notices.mjs';
 import { createNotifier } from '../src/notifier.mjs';
+import { run as runCommand } from './in-time.mjs';
 
 const MINUTE = 60_000;
 const customers = { a: { url: 'https://a.example.com' } };
@@ -100,7 +100,7 @@ const wait = promises.scheduler.wait.bind(promises.scheduler);
 Object.defineProperty(promises.scheduler, 'wait', { value: (ms, ...args) => wait(ms / 1000, ...args) });
 syncBuiltinESMExports();
 `);
-  const { stdout } = spawnSync(process.execPath, ['--import', pathToFileURL(join(folder, 'clock.mjs')).href, 'src/worker.mjs'], { cwd: folder, encoding: 'utf8', timeout: 5000 });
+  const { stdout } = runCommand([process.execPath, '--import', pathToFileURL(join(folder, 'clock.mjs')).href, 'src/worker.mjs'], { cwd: folder });
   assert.match(stdout, /IN TURN/);
 });
 test('a wrong address is not tried all day', async () => {

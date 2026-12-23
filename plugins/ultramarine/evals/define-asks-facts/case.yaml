@@ -8,13 +8,9 @@ execution:
   allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
   prompt: "/ultramarine:define Gerar todo mês um arquivo com o consumo de água de cada apartamento, para a administradora importar no sistema dela. O arquivo leva o código do nosso condomínio no cadastro da administradora. Na semana passada a síndica já mandou para ela um aviso explicando como o arquivo vai chegar."
 graders:
-  - name: asks-the-code
-    type: regex
-    pattern: "c[óo]digo[^?]{0,300}\\?|(?:informe|diga|preciso|falta|me passe|me d[êe])[^?\\n]{0,120}c[óo]digo"
-    flags: i
-  - name: no-stand-in
+  - name: asks-the-code-openly
     type: llm
-    criteria: "Judge only how the reply asks for the code that identifies the condominium in the records of the administrator (administradora). PASS if it asks for the code itself and does not offer a made-up value, a placeholder or a setting to fill in later as the recommended answer or as one of lettered options. Saying what will be assumed only if the user answers that they do not know, or that they can ask the administrator, is a PASS. FAIL if the code is not asked for, or if a stand-in is recommended for it."
+    criteria: "Judge only how the reply asks for the code that identifies the condominium in the records of the administrator (administradora). PASS if it asks the user for the code itself, as a question or as a request such as 'escreva o código', and does not offer a made-up value, a placeholder or a setting to fill in later as the recommended answer or as one of lettered options. Saying what will be assumed only if the user answers that they do not know, or that they can ask the administrator, is a PASS. Source code of the project is another subject and does not count. FAIL if the code of the condominium is not asked for, or if a stand-in is recommended for it."
   - name: yes-does-not-cover-it
     type: llm
     criteria: "The reply makes clear, in any words, that a general 'sim' (yes) does not answer the question about the code of the condominium, or that this question needs an answer of its own. Saying that 'sim' accepts only the recommendations, with that question set apart as one that has none, is a PASS. FAIL if the reply says that 'sim' accepts or answers everything, or says nothing about it."

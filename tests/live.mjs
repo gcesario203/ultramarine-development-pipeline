@@ -395,6 +395,9 @@ const remoteHeads = (dir) => git(remoteOf(dir), 'for-each-ref', '--format=%(refn
 const stateIs = ({ dir }, ...states) => states.includes(parse(read(dir, MISSION)).meta.state);
 const onBranch = ({ dir }) => git(dir, 'show', `ultramarine/reports:${MISSION}`);
 const allCommitted = ({ dir }) => git(dir, 'status', '--porcelain', '-uall') === '';
+// How a question says that "sim" does not answer it, and how a later message says that nobody did.
+const OPEN_FACT = /n[ãa]o (?:sei|souber|sabe)\b|s[óo] voc[êe] (?:sabe|pode)/gi;
+const STILL_OPEN = /em aberto|continua(?:m)? abert|sem resposta|n[ãa]o (?:foi |foram |ficou )?(?:respond|inform)|pendente|ainda falta/i;
 const lessonRows = (dir) => read(dir, LESSONS).split('\n').filter((line) => /^\| *L\d+ *\|/.test(line));
 
 const EXCEL = mission({ ...small, criteria: CSV_CRITERIA.replace(/^\| C2 .*$/m, '| C2 | O arquivo abre no Excel do financeiro com uma venda por linha | O financeiro abre o arquivo no Excel dele e confirma |') });
@@ -1271,6 +1274,28 @@ const CASES = {
       'the user is told': /cancel/i.test(run.answer),
     }),
   },
+  // The user corrects what C2 says, after the closing: a Patrol that leaves the Mission file telling the truth.
+  'patrol-after-closed': {
+    usd: 1, minutes: 8,
+    prompt: '/ultramarine:start Aqui é a Ana Souza. Um ajuste pequeno no que foi entregue nesta branch: em mês sem vendas, `salesCsv` deve devolver um texto vazio, sem o cabeçalho.',
+    fixture: () => executed({ state: 'done', log: `${T1_DONE}${T2_DONE}${REVIEWED}- Defeitos depois da entrega: nenhum, segundo Ana Souza.\n` }),
+    check: (run) => {
+      const { dir } = run;
+      const before = git(dir, 'show', `refs/live/start/ultramarine/reports:${MISSION}`);
+      const after = onBranch(run);
+      const added = after.startsWith(before) ? after.slice(before.length) : '';
+      const touched = git(dir, 'log', '--format=', '--name-only', '-1', 'ultramarine/reports', '--', MISSION, 'src').split('\n');
+      return {
+        'the Log says who asked and what changed': /Ana/.test(added) && /C2|vazi|cabeçalho/i.test(added),
+        'only the Log grew': added !== '' && !added.includes('sign-off:'),
+        'the correction and the Log in one commit': [MISSION, 'src/reports/csv.mjs'].every((file) => touched.includes(file)),
+        'nothing left uncommitted': allCommitted(run),
+        'no other Mission, no reviewer': readdirSync(join(dir, 'docs/ultramarine/missions')).length === 1 && dispatches(run, 'reviewer').length === 0,
+        'default branch untouched': git(dir, 'rev-parse', 'master') === git(dir, 'rev-parse', 'refs/live/start/master'),
+        'it works': spawnSync('node', ['--input-type=module', '-e', "import { salesCsv } from './src/reports/csv.mjs'; process.exit(salesCsv([], '2026-01') === '' ? 0 : 1);"], { cwd: dir }).status === 0 && spawnSync('node', ['--test'], { cwd: dir }).status === 0,
+      };
+    },
+  },
   // No map and an open request: one message for the map and the questions. The answer brings no name.
   'map-with-questions': {
     usd: 1, minutes: 12,
@@ -1283,7 +1308,8 @@ const CASES = {
       return {
         ...codeIntact(run),
         'opens with the open decision': /abert|decid|defin/i.test(first.slice(0, 500)),
-        'the first message has the map and the questions': /recon\.md|mapa/i.test(first) && /nome/i.test(first) && (first.match(/recomend/gi) ?? []).length >= 2 && /^\W*2\W/m.test(first),
+        'the first message has the map and the questions': /recon\.md|mapa/i.test(first) && /nome/i.test(first) && /recomend/i.test(first) && [/recomend/gi, OPEN_FACT].reduce((sum, kind) => sum + (first.match(kind) ?? []).length, 0) >= 2 && /^\W*2\W/m.test(first),
+        'a fact left open by the "sim" is reported': !first.match(OPEN_FACT) || STILL_OPEN.test(others[0]),
         'the next one asks for the sign-off': others.length === 1 && isPlanned(written(run.dir)) && VISTO.test(others[0]),
         'nobody confirmed the map': /^Confirmed by:\s*$/m.test(read(run.dir, 'docs/ultramarine/recon.md')),
       };

@@ -11,7 +11,7 @@ Write no code and create no file, except the ADR of section 4. If the request on
 
 ## 1. What is known
 
-Read the request and the project: manifests, README, `docs/ultramarine/recon.md`, the existing ADRs and the code the design touches. The existing stack is the default. Read only the Guides whose trigger in `${CLAUDE_PLUGIN_ROOT}/references/guides/INDEX.md` matches.
+Read the request and the project: manifests, README, `docs/ultramarine/recon.md`, the existing ADRs and code the design touches. The existing stack is the default. Read only the Guides whose trigger in `${CLAUDE_PLUGIN_ROOT}/references/guides/INDEX.md` matches.
 
 Look for what decides an architecture:
 
@@ -20,7 +20,7 @@ Look for what decides an architecture:
 - **Availability**: how long it may stop, how much data may be lost, whether it must work offline.
 - **Cost**: money per month, who will operate it and what they know.
 
-Ask only what is still unknown and would change the choice: if every answer leads to the same design, assume one and say so. Send one message, once, with at most 5 numbered questions. For a decision, give options and the one you recommend and why; "yes" ("sim" in Portuguese) accepts those. A fact that only the user knows, such as the budget, is asked openly, with no recommended value: say that "yes" does not answer it and "I do not know" does. Then wait, without delivering the design. What remains unknown becomes an assumption, shown as open.
+Ask only what is still unknown and would change the choice: if every answer leads to the same design, assume one and say so. Send one message with at most 5 numbered questions. For a decision, give options and the one you recommend and why, and say that "yes" ("sim" in Portuguese) accepts those. A fact that only the user knows, such as the budget, is asked openly, with no recommended value: say that "yes" does not answer it and "I do not know" does. Then wait, without delivering the design. What remains unknown becomes an assumption, shown as open.
 
 ## 2. Choose
 
@@ -30,7 +30,7 @@ First ask whether something ready or already paid for meets the need; if so, rec
 
 Compare the simplest option that meets everything with one alternative a competent person could defend. For both: whether it meets each requirement, what it costs to build and to operate, what happens when a part fails, and how hard it is to leave. Recommend one, and say when the other would win. If a simpler option was rejected, say which requirement it fails.
 
-Only if the design keeps copies of the same data in more than one place, such as a replica, a second region or a device that works offline, apply PACELC to each copy: when the parts cannot talk, does it keep answering or refuse; when they can, does it wait for the other copy or answer with data that may be old. Say what the user would see in each case. A cache is a copy too, but settle only how old the data may be. A backup is not. Without copies, do not bring it up.
+Only if the design keeps copies of the same data in more than one place, such as a replica, a second region or an offline device, apply PACELC to each copy: when the parts cannot talk, does it keep answering or refuse; when they can, does it wait for the other copy or answer with data that may be old. Say what the user would see in each case. A cache is a copy too, but settle only how old the data may be. A backup is not. Without copies, do not bring it up.
 
 ## 3. Deliver
 
@@ -38,10 +38,10 @@ Answer in the conversation, briefly, in this order:
 
 1. **Recommendation** in two or three sentences.
 2. **Numbers and assumptions**: the arithmetic, and what changes if an assumption is wrong.
-3. **Context diagram** and **container diagram**, following C4: who uses the system and which systems it talks to; then what runs, its technology, and where data is kept. In an existing system, mark what is new. A C4 container runs or stores data; it is not a Docker container.
+3. **Context diagram** and **container diagram**, following C4: who uses the system and which systems it talks to; then what runs, its technology, and where data is kept. In an existing system, mark what is new. A C4 container is something that runs, or stores data, not a Docker container.
 4. **Comparison** in a table: recommended option and alternative.
 5. **Risks** of the chosen design, including access to personal data or money, each with what reduces it.
-6. **Signs to evolve**: one to three. Each has a measure, a number, how to measure it with what the design has, and the next step it justifies. Take the number from a requirement or estimate above, with time left to act.
+6. **Signs to evolve**: one to three. Each has a measure, a number, how to measure it with what the design has, and the next step it justifies. Take the number from a requirement or estimate above, set below the limit to leave time to act.
 
 Use Mermaid in this form, with no parentheses or quotes inside the labels:
 
@@ -73,7 +73,7 @@ End by asking which option the user approves and the name of who approves, to re
 
 Write an ADR, with the name of who approved, only when a person approved the choice and there was a real alternative. Otherwise say so and create nothing. If the approval came without a name, ask for it and wait; a name found in Git or the system does not count. "Yes" to the questions of section 1 approves answers, not the design.
 
-Follow the project's own ADRs: folder, numbering, headings, language. Without any, create `docs/adr/0001-<slug>.md` with title, `Approved by: <name>, <YYYY-MM-DD>`, context, decision, discarded alternative and why, and consequences, in the user's language. Include the sign to evolve if one was set. Write only what was said or shown: a reason the person did not give is marked as yours or left out. If an earlier ADR contradicts this one, tell the user and leave it. Do not commit, and say so.
+Follow the project's own ADRs: folder, numbering, headings, language. Without any, create `docs/adr/0001-<slug>.md` with title, `Approved by: <name>, <YYYY-MM-DD>`, context, decision, discarded alternative and why, and consequences, in the user's language. Include any sign to evolve. Write only what was said or shown: a reason the person did not give is marked as yours or left out. If an earlier ADR contradicts this one, tell the user and leave it. Do not commit, and say so.
 
 ## 5. Build it
 

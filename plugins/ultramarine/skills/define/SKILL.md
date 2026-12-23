@@ -11,12 +11,12 @@ Settle what must be solved, for whom, and how everyone will know it is solved. H
 
 Read `docs/ultramarine/recon.md` (invoke `ultramarine:recon` first if it is missing, or if `Confirmed by:` is empty and `ultramarine:recon` has not run in this conversation) and the code involved. What they answer is not a question for the user.
 
-Look for gaps in five places: actors, data, artifacts (screens, files, endpoints), non-functional requirements, and out of scope. When the change creates or alters something that others see or use from outside, there is a sixth: what was already promised, published, sent or agreed outside the repository and this change must respect. The code cannot show it, so ask. Ask only where a different answer would change the result. Do not ask whether to close a gap that this change itself opens, when the fix is in the code it touches or right beside it: write the criterion and say so.
+Look for gaps in five places: actors, data, artifacts (screens, files, endpoints), non-functional requirements, and out of scope. When the change creates or alters something that others see or use from outside, there is a sixth: what was already promised, published, sent or agreed outside the repository and this change must respect. The code cannot show it, so ask, unless no answer could change the result. Ask only where a different answer would change the result. Do not ask whether to close a gap that this change itself opens, when the fix is in the code it touches or right beside it: write the criterion and say so.
 
 Send at most 5 questions in one message and wait. If `ultramarine:recon` left a map to confirm, the same message carries it, even with no questions to send, in this order: a first line with the level and the decision still open (a gap that the plan closes is not one), before any account of what you did; the map with its request for a name; the questions, those about the terrain included in the 5. Number them, and separate two kinds:
 
 - **Decision**: give the options, and say which one you recommend and why. Tell the user that "yes" accepts every recommendation.
-- **Fact that only the user can know or find out**, such as a value, an address, a name, a rule of the business or something another team owns: ask it openly, with no stand-in recommended or offered as an option. Say that "yes" does not answer it, that it needs an answer of its own, and that "I do not know" is one.
+- **Fact that only the user can know or find out**, such as a value, an address, a name, an existing rule of the business or something another team owns: ask it openly, with no stand-in recommended or offered as an option. Say that "yes" does not answer it, that it needs an answer of its own, and that "I do not know" is one.
 
 For example:
 
@@ -28,7 +28,7 @@ For example:
 >
 > 2. Which number identifies the company in the accounting system? "I do not know" is also an answer.
 
-If a "yes" to everything leaves a fact without an answer, never take it as the answer: your next message to the user, even the request for the sign-off, says that the fact is still open and what will be assumed.
+If a "yes" to everything leaves a fact without an answer, never take it as the answer: your next message to the user, even the request for the sign-off, says that the fact is still open and what will be assumed. Under Assumptions it is listed as unanswered.
 
 A second round, also of at most 5, is only for what the answers opened. There is no third: what is still unknown becomes an assumption. If the user is not there to answer, stop at the questions; answering for them hides a decision they should make.
 

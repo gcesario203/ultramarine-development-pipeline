@@ -22,3 +22,9 @@ The text of this plugin is original. These external ideas shaped it:
 | Release branches cut from a trunk, with fixes made on the trunk first | `references/guides/git-flow.md` | [trunkbaseddevelopment.com](https://trunkbaseddevelopment.com/branch-for-release/), Paul Hammant and others | No license stated; idea only, no text used |
 | Separate models to write and to read (CQRS), possibly in one database, applied only to part of a system | `references/guides/expensive-reads.md` | [CQRS](https://martinfowler.com/bliki/CQRS.html), Martin Fowler | Copyright of the author; idea only, no text used |
 | License identifiers and expressions | `references/guides/dependencies.md` | [SPDX Specification 2.3.1](https://spdx.github.io/spdx-spec/v2.3.1/SPDX-license-expressions/), Linux Foundation | Names only, no text used |
+
+## Names
+
+Ultramarines, Roboute Guilliman, Space Marines and Codex Astartes come from Warhammer 40,000 and are trademarks of Games Workshop. They inspired the name of this plugin, the voice in `references/voice.md` and its nicknames. No text from the books or games was used. This plugin is not affiliated with Games Workshop, nor endorsed by it. Review these names, the name of the plugin included, before publishing it outside the team.
+
+The drawing in `hooks/banner.ts` was made from a file supplied by the user and shows a helmet of the Ultramarines. Review or replace it before publishing the plugin outside the team.

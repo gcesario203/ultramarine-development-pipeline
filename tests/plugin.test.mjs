@@ -84,6 +84,15 @@ const guidesDir = join(ROOT, 'references', 'guides');
 const guideFiles = existsSync(guidesDir) ? readdirSync(guidesDir).filter((file) => file !== 'INDEX.md') : [];
 const guideText = (file) => readFileSync(join(guidesDir, file), 'utf8').replace(/\r\n/g, '\n');
 
+test('the voice file is cited by the opening and the closing, and is turned off with the words of the hook', () => {
+  const voice = readFileSync(join(ROOT, 'references/voice.md'), 'utf8');
+  for (const name of ['start', 'finish'])
+    assert.ok(skills.find((skill) => skill.name === name).text.includes('${CLAUDE_PLUGIN_ROOT}/references/voice.md'), name);
+  const readme = readFileSync(join(ROOT, '../../README.md'), 'utf8');
+  for (const phrase of ['no roleplay', 'sem roleplay', 'with roleplay', 'com roleplay']) assert.ok(voice.includes(`"${phrase}"`), phrase);
+  for (const phrase of ['sem roleplay', 'com roleplay']) assert.ok(readme.includes(`"${phrase}"`), phrase);
+});
+
 test('the guide index has exactly one row, with a trigger, per guide', () => {
   assert.ok(guideFiles.length, 'no guides');
   const rows = guideText('INDEX.md').split('\n')

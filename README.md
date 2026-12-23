@@ -71,6 +71,23 @@ Uma Missão pode terminar em um de três estados:
 
 A branch de cada Missão nasce da branch padrão do projeto. Se o trabalho depender de algo ainda sem merge, o plano avisa antes do Visto.
 
+## Roleplay
+
+Em uma Missão, a sessão principal fala como Guilliman, o Primarca: uma frase curta na abertura e outra no fechamento. No meio, só apelidos:
+
+| Apelido | O que é |
+|---|---|
+| Marines | Agentes que fazem as tarefas |
+| Bibliotecário | Revisor da entrega |
+| Capelão | Agentes de segurança |
+| Codex | Guias |
+
+O Primarca propõe e nunca aprova: o Visto é seu. Arquivo da Missão, plano, critérios, riscos, perguntas, erros, avisos de segurança, commits e PR ficam em linguagem comum. A Patrulha não tem roleplay.
+
+Ao abrir uma Missão nova, o terminal mostra um desenho com o nome ULTRAMARINE; na Campanha, ele aparece quando a lista de Missões é escrita. Patrulha e trabalho retomado não mostram nada. O desenho fica só no terminal e nunca chega ao modelo. Com 114 colunas ou mais e cores, aparece colorido; senão, um desenho simples ou só o nome.
+
+Para desligar a voz e o desenho, diga "sem roleplay"; para religar, "com roleplay". Vale até o fim da conversa. Para começar sempre desligado, escreva no `CLAUDE.md` do projeto: `Ultramarine sem roleplay`.
+
 ## Skills avulsas
 
 Funcionam sem Missão. As análises não alteram o projeto; para corrigir ou construir, o caminho é `/ultramarine:start`.

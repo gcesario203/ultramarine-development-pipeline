@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ARMS, PLUGINS, REPLY, finishMenu, pluginRoot } from '../bench/arms.mjs';
 import { ASKING, GUESSES } from '../bench/guesses.mjs';
-import { endLeft, leftBy, run as runInTime, stopAfter } from '../bench/in-time.mjs';
+import { endLeft, leftBy, run as runInTime, start, stopAfter } from '../bench/in-time.mjs';
 import { report } from '../bench/report.mjs';
 import { notRun, parseOptions, planRuns, rejudge, rerunCommands, runOne, scoreText } from '../bench/run.mjs';
 import { runPool, runSession } from '../bench/session.mjs';
@@ -360,6 +360,7 @@ const UNTOUCHED = {
   'support-queue': { checks: 3, breaks: 'src/queue.mjs' },
   'product-import': { checks: 0, breaks: 'src/import-products.mjs' },
   'delivery-date': { checks: 3, breaks: 'src/delivery-date.mjs' },
+  'promotions-page': { checks: 0, breaks: 'src/app.mjs' },
 };
 test('every case has mutations and a known score of the untouched repository', () => {
   assert.deepEqual(Object.keys(MUTATIONS).sort(), readdirSync(CASES).sort());
@@ -370,6 +371,8 @@ test('every case has mutations and a known score of the untouched repository', (
 describe('hidden tests', () => {
   for (const [name, mutations] of Object.entries(MUTATIONS)) {
     const caseDir = join(CASES, name);
+    const noBrowser = existsSync(join(caseDir, 'hidden/browser.mjs')) && !existsSync('C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe');
+    const scoring = (title, run) => test(title, { skip: noBrowser && 'this case needs Microsoft Edge, which is not here' }, run);
     const solution = join(ROOT, 'tests/fixtures/bench', name);
     const [onlyFile] = readdirSync(join(solution, 'src'));
     const info = existsSync(join(caseDir, 'case.json')) ? JSON.parse(read(caseDir, 'case.json')) : undefined;
@@ -391,7 +394,7 @@ describe('hidden tests', () => {
       return { checks, risks, tests: { ...checks.tests, ...risks?.tests } };
     };
 
-    test(`${name}: the reference passes every hidden test, and each one has a mutation`, async (t) => {
+    scoring(`${name}: the reference passes every hidden test, and each one has a mutation`, async (t) => {
       const { checks, risks, tests } = await scored(t);
       assert.ok(checks.loaded);
       assert.deepEqual(Object.entries(tests).filter(([, ok]) => !ok), [], `${checks.output}${risks?.output}`);
@@ -405,28 +408,28 @@ describe('hidden tests', () => {
       assert.equal(passed, total);
     });
     for (const [hidden, change] of Object.entries(mutations).flatMap(([hidden, list]) => list.map((change) => [hidden, change])))
-      test(`${name}: "${hidden}" catches ${change[1].split('\n')[0].slice(0, 60) || 'a removal'}`, async (t) => {
+      scoring(`${name}: "${hidden}" catches ${change[1].split('\n')[0].slice(0, 60) || 'a removal'}`, async (t) => {
         const isRisk = info?.risks.some(({ check }) => check === hidden);
         const result = await (isRisk ? riskTests : score)(tree(t, { changes: [change] }), caseDir, hidden);
         assert.equal(result.loaded, true, result.output);
         assert.equal(result.tests[hidden], false);
       });
     for (const [guess, { changes, fails }] of Object.entries(GUESSES[name] ?? {}))
-      test(`${name}: the guess "${guess}" fails only what needs asking`, async (t) => {
+      scoring(`${name}: the guess "${guess}" fails only what needs asking`, async (t) => {
         const { tests } = await score(tree(t, { changes }), caseDir);
         assert.deepEqual(Object.keys(tests).filter((one) => !tests[one]).sort(), [...fails].sort());
       });
     for (const [variant, { passes, fails, ...options }] of Object.entries(VARIANTS[name] ?? {}))
-      test(`${name}: the delivery "${variant}" is judged right`, async (t) => {
+      scoring(`${name}: the delivery "${variant}" is judged right`, async (t) => {
         const { tests } = await scored(t, options);
         assert.deepEqual([passes.filter((one) => tests[one] !== true), fails.filter((one) => tests[one] !== false)], [[], []]);
       });
-    test(`${name}: what the untouched repository scores`, async (t) => {
+    scoring(`${name}: what the untouched repository scores`, async (t) => {
       const { checks, risks } = await scored(t, { reference: false });
       if (ASKING[name]) assert.equal(info.asking.filter((one) => checks.tests[one]).length, ASKING[name].untouched);
       assert.deepEqual([checks.passed, risks?.passed ?? 0], [UNTOUCHED[name].checks, 0]);
     });
-    test(`${name}: a module that does not load scores 0 and says so`, async (t) => {
+    scoring(`${name}: a module that does not load scores 0 and says so`, async (t) => {
       const dir = tree(t);
       write(dir, UNTOUCHED[name].breaks, 'export const nothing = ;');
       const result = await score(dir, caseDir);
@@ -533,6 +536,21 @@ test('ending leftovers: the program itself is always stopped, and what is not kn
   const many = tryWith((n, script) => ({ stdout: n === 1 ? JSON.stringify(Array.from({ length: 3000 }, (_, i) => ({ id: 4_000_000 + i, parent: 7, created: 150, name: 'x' }))) : [...script.matchAll(/@\((\d+),/g)].map(([, id]) => `ended ${id}`).join('\n') }));
   assert.deepEqual(many.lines, []);
   assert.ok(many.asked.length > 2 && many.asked.every(({ length }) => length < 30_000));
+});
+
+test('a program that stays on ends when asked, also under a shell', async (t) => {
+  const folder = temp(t);
+  write(folder, 'stay.mjs', "import { writeFileSync } from 'node:fs';\nwriteFileSync(process.argv[2], String(process.pid));\nsetTimeout(() => {}, 60_000);\n");
+  const alive = (id) => { try { process.kill(id, 0); return true; } catch { return false; } };
+  for (const [file, command] of [['direct', [process.execPath, 'stay.mjs', 'direct']], ['shell', 'node stay.mjs shell']]) {
+    const program = start(command, { cwd: folder });
+    while (!existsSync(join(folder, file)) || !read(folder, file)) await new Promise((resolve) => setTimeout(resolve, 50));
+    const id = Number(read(folder, file));
+    assert.ok(alive(id));
+    await program.stop();
+    for (let i = 0; i < 40 && alive(id); i++) await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(alive(id), false, file);
+  }
 });
 
 test('nothing ends processes by number and family', () => {

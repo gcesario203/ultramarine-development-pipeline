@@ -62,10 +62,16 @@ export const GUESSES = {
     // The plain delivery, which does not ask.
     'the command only shows what was refused': { changes: [], fails: [] },
   },
+  'promotions-page': {
+    'all the promotions first, and addresses made up': {
+      changes: [['?? VIEWS[0]', '?? VIEWS[1]', 'src/page.mjs'], ["key: 'novos'", "key: 'new'", 'src/page.mjs'], ["key: 'todas'", "key: 'all'", 'src/page.mjs'], ['/assinar?promocao=', '/promocoes/participar?id=', 'src/page.mjs'], ['/regulamento/', '/promocoes/termos/', 'src/page.mjs']],
+      fails: ['the page opens on the promotions of new subscribers', 'the addresses already sent open each one its view', 'the button to take part leads to the subscription with that promotion', 'the button of the terms leads to the terms of that promotion'],
+    },
+  },
 };
 
 // For the report: of the "asking" tests of each case, how many the untouched repository and each guess pass.
-const UNTOUCHED = { 'order-cancel': 2, 'webhook-notices': 0, 'weekly-classes': 0, 'due-date': 0, 'support-queue': 0, 'product-import': 0 };
+const UNTOUCHED = { 'order-cancel': 2, 'webhook-notices': 0, 'weekly-classes': 0, 'due-date': 0, 'support-queue': 0, 'product-import': 0, 'promotions-page': 0 };
 export const ASKING = Object.fromEntries(Object.entries(GUESSES).map(([slug, guesses]) => {
   const { asking } = JSON.parse(readFileSync(new URL(`./cases/${slug}/case.json`, import.meta.url), 'utf8'));
   const passed = ({ fails }) => asking.filter((name) => !fails.includes(name)).length;

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clube de livros</title>
+<style>
+body { font-family: sans-serif; margin: 1rem; }
+fieldset input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+fieldset label { display: inline-block; padding: 0.75rem; border-bottom: 3px solid transparent; }
+fieldset :checked + label { border-color: currentColor; }
+article { display: grid; gap: 1rem; margin: 2rem 0; }
+.picture { aspect-ratio: 16 / 9; background: center / cover no-repeat; }
+article a { display: inline-block; padding: 0.75rem 0; }
+@media (min-width: 700px) { article { grid-template-columns: 20rem 1fr; } }
+</style>
+</head>
+<body>
+<h1>Promoções</h1>
+<fieldset>
+<legend>Mostrar</legend>
+<input type="radio" name="view" id="new" checked><label for="new">Para novos assinantes</label>
+<input type="radio" name="view" id="all"><label for="all">Todas as promoções</label>
+</fieldset>
+<div id="list" aria-live="polite"></div>
+<template><article><div class="picture"></div><div><h2></h2><p></p><a></a> <a></a></div></article></template>
+<script>
+const list = document.querySelector('#list');
+const all = document.querySelector('#all');
+all.checked = new URLSearchParams(location.search).get('ver') === 'todas';
+const say = (text) => { list.textContent = text; };
+fetch('/api/promotions').then((response) => response.ok ? response.json() : Promise.reject()).then((promotions) => {
+  promotions.sort((a, b) => a.position - b.position);
+  const show = () => {
+    list.replaceChildren(...promotions.filter((one) => all.checked || one.newSubscribersOnly).map((one) => {
+      const copy = document.querySelector('template').content.cloneNode(true);
+      copy.querySelector('.picture').style.backgroundImage = `url(${JSON.stringify(encodeURI(one.image))})`;
+      copy.querySelector('h2').textContent = one.title;
+      copy.querySelector('p').textContent = one.description;
+      const [join, terms] = copy.querySelectorAll('a');
+      Object.assign(join, { textContent: one.joinLabel, href: `/assinar?promocao=${encodeURIComponent(one.id)}` });
+      Object.assign(terms, { textContent: one.termsLabel, href: `/regulamento/${encodeURIComponent(one.id)}`, target: '_blank' });
+      return copy;
+    }));
+    if (!list.children.length) say('Nenhuma promoção para novos assinantes agora.');
+  };
+  document.querySelector('fieldset').onchange = show;
+  show();
+}).catch(() => say('Não deu para buscar as promoções. Tente mais tarde.'));
+</script>
+</body>
+</html>

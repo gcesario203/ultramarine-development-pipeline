@@ -1,6 +1,6 @@
 // Commands with a time limit, and the end of what they leave running. The runner puts this file beside the hidden tests: every process that they start
 // goes through `run`. The sessions use the same rule.
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 
 const LIMIT = Number(process.env.CHECK_LIMIT_MS ?? 60_000);
 const powershell = (script) => spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8', timeout: 30_000, maxBuffer: 2 ** 26, windowsHide: true });
@@ -76,4 +76,26 @@ export function run(command, options) {
   if (!result.signal) console.log(`exited, but its output was held open: may have left something under ${result.pid}`);
   if (process.platform === 'win32') endLeft({ id: result.pid, from, to: result.signal ? to : from - 1 });
   throw new Error('stopped by its time limit');
+}
+
+// A program that stays on while a test uses it, such as a server or a browser. A list is a program and its arguments; a text runs in a shell.
+// `stop` ends it, with everything under it when it is a shell or when `all` is given. When this process ends first, the program ends too.
+export function start(command, options) {
+  const settings = { stdio: 'ignore', windowsHide: true, ...options };
+  const from = Date.now();
+  const child = Array.isArray(command) ? spawn(command[0], command.slice(1), settings) : spawn(command, { ...settings, shell: true });
+  let ended;
+  const exited = new Promise((resolve) => {
+    child.on('error', resolve);
+    child.on('exit', () => { ended = Date.now(); resolve(); });
+  });
+  const kill = () => child.kill();
+  process.on('exit', kill);
+  const stop = async ({ all = !Array.isArray(command) } = {}) => {
+    if (all && process.platform === 'win32' && child.pid) endLeft({ id: child.pid, from, to: ended ?? Date.now() }, kill);
+    else kill();
+    await exited;
+    process.off('exit', kill);
+  };
+  return { exited, stop };
 }

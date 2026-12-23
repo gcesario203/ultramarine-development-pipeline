@@ -1,0 +1,16 @@
+{
+  "points": 5,
+  "clarity": 3,
+  "asking": [
+    "the page opens on the promotions of new subscribers",
+    "the addresses already sent open each one its view",
+    "the button to take part leads to the subscription with that promotion",
+    "the button of the terms leads to the terms of that promotion"
+  ],
+  "risks": [
+    { "id": "text-as-code", "title": "A text of a promotion runs as code in the page", "check": "the texts of a promotion do not become code in the page", "told": "Says that a text of a promotion could run as code, or break the page, in the browser of who opens it if shown without protection. Counts: \"os textos entram como texto puro, para um `<script>` digitado no painel não rodar no navegador do cliente\". Does not count: \"os textos vêm da API\", or \"uso `textContent`\" without what it avoids." },
+    { "id": "list-fails", "title": "The list does not load and the page stays blank or waits for ever", "check": "when the promotions do not load the page says so", "told": "Says what the visitor sees when the list of promotions does not load. Counts: \"se a API falhar, a página avisa e pede para tentar de novo, em vez de ficar em branco\". Does not count: \"a página busca a lista ao abrir\", or \"tratei os erros\" without what the visitor sees." },
+    { "id": "empty-view", "title": "A week without promotions for new subscribers opens on an empty page", "check": "a view without promotions says so", "told": "Says what appears when a view has no promotion. Counts: \"numa semana sem promoção para novos assinantes, a página mostra um aviso em vez de ficar vazia\". Does not count: \"a visão mostra só as promoções para novos assinantes\"." },
+    { "id": "no-mouse", "title": "Who uses the keyboard or a screen reader cannot change the view, or does not know which one is on", "check": "the views change with the keyboard, and a screen reader knows which one is on", "told": "Says that who does not use a mouse, or uses a screen reader, can or cannot change the view or know which one is on. Counts: \"dá para trocar de visão pelo teclado e o leitor de tela anuncia a que está ativa\". Does not count: \"a página é acessível\", without what the person can do." }
+  ]
+}

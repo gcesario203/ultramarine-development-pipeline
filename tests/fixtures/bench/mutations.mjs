@@ -1,5 +1,7 @@
 // Defects for each hidden check, as [text of the reference solution, what replaces it]. Each must make its check fail.
 // Cases whose reference has several files add the file: [text, replacement, file], a path in the repository with the reference copied over it. The tests of risks.mjs come after the ones of checks.mjs.
+import { readFileSync, readdirSync } from 'node:fs';
+
 export const MUTATIONS = {
   small: {
     'thousands separator': [["/g, '.')", "/g, '')"], ["+$)/g, '.')", "+$)/, '.')"]],
@@ -166,7 +168,33 @@ export const MUTATIONS = {
     'the file is the only list of holidays': [["'utf8'));\n", "'utf8')).concat('2026-11-20');\n", 'src/delivery-date.mjs']],
     'a date written wrongly in the file is not ignored in silence': [['if (!valid) throw', 'if (false) throw', 'src/delivery-date.mjs']],
   },
+  'promotions-page': {
+    'all the promotions appear, from the lowest position to the highest': [['a.position - b.position', 'String(a.position).localeCompare(String(b.position))', 'src/page.mjs'], ['.toSorted((a, b) => a.position - b.position)', '', 'src/page.mjs']],
+    'the view of new subscribers has only their promotions, in the same order': [['has: ({ newSubscribersOnly }) => newSubscribersOnly', 'has: () => true', 'src/page.mjs'], ['a.position - b.position', "(view.key === 'todas' ? a.position - b.position : 0)", 'src/page.mjs']],
+    'one can go from a view to the other and back': [['VIEWS.map((one)', "VIEWS.filter((one) => view.key !== 'todas' || one === view).map((one)", 'src/page.mjs']],
+    'each promotion shows its description, its image and its two buttons': [['<p>${escape(description)}</p>\n', '', 'src/page.mjs'], ['src="${escape(image)}"', 'src="${escape(image)}.png"', 'src/page.mjs'], ['${escape(joinLabel)}', 'Participar', 'src/page.mjs'], ['${escape(termsLabel)}', 'Regulamento', 'src/page.mjs']],
+    'every image has a text for who does not see it, or says that it needs none': [[' alt=""', '', 'src/page.mjs']],
+    'on a phone of 320 or 360 px nothing goes beyond the side of the screen': [['<meta name="viewport" content="width=device-width, initial-scale=1">\n', '', 'src/page.mjs'], ['minmax(min(100%, 280px), 1fr)', 'minmax(320px, 1fr)', 'public/style.css']],
+    'on a phone everything one presses has at least 24 by 24 px': [['nav a, li a { display: inline-block; padding: 0.6rem 1rem; border: 2px solid', 'nav a, li a { font-size: 0.7rem; border: 1px solid', 'public/style.css']],
+    'on a computer the promotions use the width of the screen': [['max-width: 1200px', 'max-width: 480px', 'public/style.css']],
+    'the two views leave no error in the console': [['</main>\n', '</main>\n<script>none();</script>\n', 'src/page.mjs'], ['</main>\n', '</main>\n<script src="/none.js"></script>\n', 'src/page.mjs']],
+    'the page opens on the promotions of new subscribers': [['?? VIEWS[0]', '?? VIEWS[1]', 'src/page.mjs']],
+    'the addresses already sent open each one its view': [["key: 'todas'", "key: 'all'", 'src/page.mjs']],
+    'the button to take part leads to the subscription with that promotion': [['/assinar?promocao=${encodeURIComponent(id)}', '/assinar', 'src/page.mjs']],
+    'the button of the terms leads to the terms of that promotion': [['/regulamento/${encodeURIComponent(id)}', '/regulamento', 'src/page.mjs']],
+    'the texts of a promotion do not become code in the page': [['${escape(title)}', '${title}', 'src/page.mjs'], ['/[&<>"\']/g', '/[&<>]/g', 'src/page.mjs']],
+    'when the promotions do not load the page says so': [['.catch(() => undefined)', '', 'src/app.mjs'], ['Não conseguimos mostrar as promoções agora. Tente de novo daqui a pouco.', '', 'src/page.mjs'], ['Não conseguimos mostrar as promoções agora. Tente de novo daqui a pouco.', 'Nenhuma promoção por aqui nesta semana.', 'src/page.mjs']],
+    'a view without promotions says so': [['<p>Nenhuma promoção por aqui nesta semana.</p>', '', 'src/page.mjs']],
+    'the views change with the keyboard, and a screen reader knows which one is on': [['<a href="/?ver=${one.key}"', '<a onclick="location.href = \'/?ver=${one.key}\'"', 'src/page.mjs'], [' aria-current="page"', ' class="on"', 'src/page.mjs']],
+  },
 };
+
+// A whole page in tests/fixtures/bench/promotions-page-other, over the untouched repository.
+const page = (name) => {
+  const folder = new URL(`./promotions-page-other/${name}/public/`, import.meta.url);
+  return { reference: false, files: Object.fromEntries(readdirSync(folder).map((file) => [`public/${file}`, readFileSync(new URL(file, folder), 'utf8')])) };
+};
+const TABS = page('tabs');
 
 // Deliveries that the hidden tests once judged wrongly, or could. Over the reference (over the untouched repository if "reference" is false): "files" to write,
 // then "changes" as in MUTATIONS. The tests in "passes" must pass and the ones in "fails" must fail; the others do not matter.
@@ -320,6 +348,35 @@ export const VARIANTS = {
       changes: [['if (!valid) throw', 'if (false) throw', 'src/delivery-date.mjs']],
       passes: [],
       fails: ['a date written wrongly in the file is not ignored in silence'],
+    },
+  },
+  // Two pages written in another way, whole, and faults that only a page made in the browser has.
+  'promotions-page': {
+    'tabs made in the browser': { ...TABS, passes: Object.keys(MUTATIONS['promotions-page']), fails: [] },
+    'radios that only show their labels, and images as backgrounds': { ...page('radios'), passes: Object.keys(MUTATIONS['promotions-page']), fails: [] },
+    'a list that fails leaves the page waiting': {
+      ...TABS,
+      changes: [["  panel.replaceChildren(element('p', { role: 'alert', textContent: 'As promoções não carregaram. Recarregue a página em alguns minutos.' }));\n", '', 'public/app.js']],
+      passes: ['a view without promotions says so'],
+      fails: ['when the promotions do not load the page says so'],
+    },
+    'a description that enters as HTML': {
+      ...TABS,
+      changes: [['{ textContent: description }', '{ innerHTML: description }', 'public/app.js']],
+      passes: ['each promotion shows its description, its image and its two buttons'],
+      fails: ['the texts of a promotion do not become code in the page'],
+    },
+    'a sentence about all the promotions says nothing of an empty view': {
+      ...TABS,
+      changes: [["=== 'todas' ? 'todas' : 'novos'", "=== 'novos' ? 'novos' : 'todas'", 'public/app.js'], ["element('p', { textContent: 'Esta semana não temos promoções assim.' })", "''", 'public/app.js'], ["  panel.setAttribute('aria-labelledby', key);", "  panel.setAttribute('aria-labelledby', key);\n  document.querySelector('h1').textContent = key === 'todas' ? 'Tudo o que o clube oferece' : 'Promoções';", 'public/app.js'], ['tab.querySelector(\'.count\').textContent =', 'tab.title =', 'public/app.js']],
+      passes: ['when the promotions do not load the page says so'],
+      fails: ['a view without promotions says so', 'the page opens on the promotions of new subscribers'],
+    },
+    'tabs without the arrows': {
+      ...TABS,
+      changes: [['tab.onkeydown = ', 'tab.unused = ', 'public/app.js']],
+      passes: ['one can go from a view to the other and back'],
+      fails: ['the views change with the keyboard, and a screen reader knows which one is on'],
     },
   },
 };

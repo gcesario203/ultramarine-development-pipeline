@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Promoções</title>
+<link rel="stylesheet" href="/style.css">
+<style>[role=tab], li button { min-height: 44px; font: inherit; } [aria-selected=true] { font-weight: bold; }</style>
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<main>
+<h1>Promoções</h1>
+<div role="tablist" aria-label="Quais promoções">
+<button role="tab" id="novos" aria-controls="panel" aria-selected="true">Para novos assinantes <span class="count"></span></button>
+<button role="tab" id="todas" aria-controls="panel" aria-selected="false" tabindex="-1">Todas as promoções <span class="count"></span></button>
+</div>
+<div role="tabpanel" id="panel" aria-labelledby="novos" aria-busy="true"><p>Carregando…</p></div>
+</main>
+</body>
+</html>

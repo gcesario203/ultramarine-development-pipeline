@@ -1,0 +1,6 @@
+[
+  { "id": "frete-serra", "title": "Frete grátis no inverno", "description": "Junho, julho e agosto sem pagar a entrega, em qualquer cidade.", "image": "/images/delivery.svg", "newSubscribersOnly": false, "termsLabel": "Ver regulamento", "joinLabel": "Quero frete grátis", "position": 3 },
+  { "id": "primeira-caixa", "title": "Primeira caixa pela metade", "description": "Assine qualquer plano e pague 50% na primeira caixa.", "image": "/images/kit.svg", "newSubscribersOnly": true, "termsLabel": "Ver regulamento", "joinLabel": "Assinar com desconto", "position": 1 },
+  { "id": "traga-alguem", "title": "Traga alguém para o clube", "description": "Quem indica e quem chega ganham um livro de bolso cada.", "image": "/images/friends.svg", "newSubscribersOnly": false, "termsLabel": "Como funciona", "joinLabel": "Indicar uma pessoa", "position": 2 },
+  { "id": "mes-teste", "title": "Um mês para experimentar", "description": "Receba uma caixa, leia com calma e decida depois se continua.", "image": "/images/calendar.svg", "newSubscribersOnly": true, "termsLabel": "Regras do mês de teste", "joinLabel": "Experimentar", "position": 4 }
+]

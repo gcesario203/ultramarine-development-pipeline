@@ -47,6 +47,9 @@ O Ultramarine substitui esse fluxo por skills próprias, guiadas pela doutrina T
 - Q27 — 2026-12-22: casos novos do comparativo, dimensionados por planning poker com 3 juniores, 2 plenos e 1 sênior simulados, em vez de fácil, médio e difícil — proposto e aprovado pelo usuário (nome não informado)
 - Q28 — 2026-12-22: nos casos novos, um usuário simulado responde às perguntas a partir de fatos escritos antes, um avaliador confere os riscos avisados, e o resultado principal é a primeira entrega, antes das correções desse usuário. Os prompts dos dois ficam em português, como exceção ao RNF-2, porque simulam uma pessoa que fala português e traduzi-los mudaria a medição — decisão de quem coordenou o trabalho, registrada depois da revisão da branch, cuja correção o usuário autorizou (nome não informado)
 - Q29 — 2026-12-22: o caso ao vivo com o Fredo completo, braço D da Q20, foi dispensado; B continua a referência principal — aprovado pelo usuário (nome não informado)
+- Q30 — 2026-12-23, versão 1.1.0: Guias novos de dependências e de leitura cara (cache, réplica e CQRS); `code-design` ganha níveis de domínio e pastas por assunto, só no que for novo: projeto existente mantém a estrutura — proposto e aprovado pelo usuário (nome não informado)
+- Q31 — 2026-12-23, versão 1.1.0: personagens só na conversa: Guilliman é a voz da sessão principal, `reviewer` é o Bibliotecário, os agentes de segurança são o Capelão e os Guias são o Codex; o Visto continua só do usuário, documentos seguem em linguagem normal e "sem roleplay" desliga — aprovado pelo usuário (nome não informado)
+- Q32 — 2026-12-23, versão 1.1.0: Missão ou Campanha nova abre com o desenho do arquivo enviado pelo usuário e o nome ULTRAMARINE; Patrulha e retomada não mostram — aprovado pelo usuário (nome não informado)
 
 ## Requisitos funcionais (Histórias com Cenários)
 

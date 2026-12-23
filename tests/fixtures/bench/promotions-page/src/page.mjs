@@ -26,8 +26,8 @@ const card = ({ id, title, description, image, termsLabel, joinLabel }) => `<li>
 <img src="${escape(image)}" alt="" width="320" height="180" loading="lazy">
 <h2>${escape(title)}</h2>
 <p>${escape(description)}</p>
-<a class="join" href="/assinar?promocao=${encodeURIComponent(id)}">${escape(joinLabel)}</a>
-<a class="terms" href="/regulamento/${encodeURIComponent(id)}">${escape(termsLabel)}</a>
+<a class="join" href="/entrar?origem=${encodeURIComponent(id)}">${escape(joinLabel)}</a>
+<a class="terms" href="/documentos/${encodeURIComponent(id)}">${escape(termsLabel)}</a>
 </li>`;
 
 export function promotionsPage(promotions, key) {

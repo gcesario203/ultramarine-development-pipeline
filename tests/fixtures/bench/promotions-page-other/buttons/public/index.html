@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clube de livros</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 1200px; padding: 1rem; font: 1rem/1.5 sans-serif; }
+#list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 1rem; }
+img { width: 100%; height: auto; }
+button, select { min-height: 44px; font: inherit; }
+.join { display: inline-block; padding: 0.75rem; }
+[role=status] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+</style>
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<h1>Promoções do clube</h1>
+<div role="group" aria-label="Mostrar">
+<button data-view="novos">Para novos assinantes</button>
+<button data-view="todas">Todas as promoções</button>
+</div>
+<p role="status"></p>
+<div id="list"><p>Buscando as promoções…</p></div>
+</body>
+</html>

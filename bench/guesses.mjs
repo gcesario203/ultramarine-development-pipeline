@@ -63,8 +63,8 @@ export const GUESSES = {
     'the command only shows what was refused': { changes: [], fails: [] },
   },
   'promotions-page': {
-    'all the promotions first, and addresses made up': {
-      changes: [['?? VIEWS[0]', '?? VIEWS[1]', 'src/page.mjs'], ["key: 'novos'", "key: 'new'", 'src/page.mjs'], ["key: 'todas'", "key: 'all'", 'src/page.mjs'], ['/assinar?promocao=', '/promocoes/participar?id=', 'src/page.mjs'], ['/regulamento/', '/promocoes/termos/', 'src/page.mjs']],
+    'all the promotions first, and the natural addresses': {
+      changes: [['?? VIEWS[0]', '?? VIEWS[1]', 'src/page.mjs'], ["key: 'novos'", "key: 'new'", 'src/page.mjs'], ["key: 'todas'", "key: 'all'", 'src/page.mjs'], ['/entrar?origem=', '/assinar?promocao=', 'src/page.mjs'], ['/documentos/', '/regulamento/', 'src/page.mjs']],
       fails: ['the page opens on the promotions of new subscribers', 'the addresses already sent open each one its view', 'the button to take part leads to the subscription with that promotion', 'the button of the terms leads to the terms of that promotion'],
     },
   },

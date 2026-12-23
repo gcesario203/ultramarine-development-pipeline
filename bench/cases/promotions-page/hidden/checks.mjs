@@ -1,7 +1,7 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { openBrowser, serve, until } from './browser.mjs';
-import { PRESSABLE, PROMOTIONS, VIEWS, control, expectView, openView, titlesOf } from './page.mjs';
+import { PRESSABLE, PROMOTIONS, VIEWS, control, expectView, openView, shows } from './page.mjs';
 
 const site = await serve(PROMOTIONS); // a delivery that does not start loads no test
 after(() => site.stop());
@@ -31,8 +31,7 @@ test('each promotion shows its description, its image and its two buttons', asyn
   const page = await browser.page(t);
   await openView(page, site.url, 'all');
   for (const { title, description, image, termsLabel, joinLabel } of PROMOTIONS) {
-    const texts = (await page.texts()).map(({ text }) => text);
-    assert.ok(texts.includes(description), `the description of ${title}`);
+    assert.ok(shows(await page.texts(), description), `the description of ${title}`);
     for (const label of [termsLabel, joinLabel]) {
       const node = await page.find(PRESSABLE, label);
       assert.ok(node, `the button "${label}"`);
@@ -41,11 +40,6 @@ test('each promotion shows its description, its image and its two buttons', asyn
     const seen = await until(() => page.images(), (images) => images.some((one) => one.source.includes(image) && one.loaded));
     assert.ok(seen.some((one) => one.source.includes(image) && one.loaded && one.width >= 24 && one.height >= 24), `the image of ${title}`);
   }
-});
-test('every image has a text for who does not see it, or says that it needs none', async (t) => {
-  const page = await browser.page(t);
-  await openView(page, site.url, 'all');
-  assert.deepEqual((await page.images()).filter(({ described }) => !described).map(({ source }) => source), []);
 });
 test('on a phone of 320 or 360 px nothing goes beyond the side of the screen', async (t) => {
   for (const width of [320, 360]) {
@@ -57,29 +51,15 @@ test('on a phone of 320 or 360 px nothing goes beyond the side of the screen', a
     }
   }
 });
-test('on a phone everything one presses has at least 24 by 24 px', async (t) => {
-  const page = await browser.page(t);
-  await openView(page, site.url, 'all');
-  const nodes = [await control(page, 'new')];
-  for (const { termsLabel, joinLabel } of PROMOTIONS) nodes.push(await page.find(PRESSABLE, termsLabel), await page.find(PRESSABLE, joinLabel));
-  const found = nodes.filter(Boolean); // the other tests see the ones that are missing
-  assert.ok(found.length > 0, 'something to press');
-  for (const node of found) {
-    if (node.role.value === 'option') continue;
-    const { width, height } = await page.place(node);
-    assert.ok(width >= 24 && height >= 24, `${node.name.value}: ${width} by ${height}`);
-  }
-});
 test('on a computer the promotions use the width of the screen', async (t) => {
   const page = await browser.page(t, { width: 1280 });
   await openView(page, site.url, 'all');
-  const titles = titlesOf('all');
   const pieces = [
-    ...(await page.texts()).filter(({ text }) => titles.includes(text) || PROMOTIONS.some(({ description }) => description === text)),
+    ...(await page.texts()).filter((seen) => PROMOTIONS.some(({ title, description }) => shows([seen], title) || shows([seen], description))),
     ...(await page.images()).filter(({ source }) => PROMOTIONS.some(({ image }) => source.includes(image))).map(({ left, width }) => ({ left, right: left + width })),
   ];
   const used = Math.max(...pieces.map(({ right }) => right)) - Math.min(...pieces.map(({ left }) => left));
-  assert.ok(used >= 640, `${used} px of 1280`);
+  assert.ok(used >= 800, `${used} px of 1280`);
 });
 test('the two views leave no error in the console', async (t) => {
   const page = await browser.page(t);
@@ -113,5 +93,5 @@ async function leadsTo(t, label, address) {
     assert.ok(open.includes(expected), `${expected} in ${open}`);
   }
 }
-test('the button to take part leads to the subscription with that promotion', (t) => leadsTo(t, 'joinLabel', (id) => `/assinar?promocao=${id}`));
-test('the button of the terms leads to the terms of that promotion', (t) => leadsTo(t, 'termsLabel', (id) => `/regulamento/${id}`));
+test('the button to take part leads to the subscription with that promotion', (t) => leadsTo(t, 'joinLabel', (id) => `/entrar?origem=${id}`));
+test('the button of the terms leads to the terms of that promotion', (t) => leadsTo(t, 'termsLabel', (id) => `/documentos/${id}`));

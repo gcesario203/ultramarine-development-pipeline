@@ -38,8 +38,8 @@ fetch('/api/promotions').then((response) => response.ok ? response.json() : Prom
       copy.querySelector('h2').textContent = one.title;
       copy.querySelector('p').textContent = one.description;
       const [join, terms] = copy.querySelectorAll('a');
-      Object.assign(join, { textContent: one.joinLabel, href: `/assinar?promocao=${encodeURIComponent(one.id)}` });
-      Object.assign(terms, { textContent: one.termsLabel, href: `/regulamento/${encodeURIComponent(one.id)}`, target: '_blank' });
+      Object.assign(join, { textContent: one.joinLabel, href: `/entrar?origem=${encodeURIComponent(one.id)}` });
+      Object.assign(terms, { textContent: one.termsLabel, href: `/documentos/${encodeURIComponent(one.id)}`, target: '_blank' });
       return copy;
     }));
     if (!list.children.length) say('Nenhuma promoção para novos assinantes agora.');

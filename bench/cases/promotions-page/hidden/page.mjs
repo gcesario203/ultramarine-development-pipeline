@@ -24,7 +24,10 @@ export const PRESSABLE = ['button', 'link'];
 const sorted = (list) => [...list].sort();
 export const titlesOf = (view, promotions = PROMOTIONS) => promotions.filter(VIEWS[view].has).map(({ title }) => title);
 export const same = (titles, expected) => JSON.stringify(sorted(titles)) === JSON.stringify(sorted(expected));
-export const control = (page, view) => page.find(CONTROLS, VIEWS[view].name);
+// What the keyboard and a screen reader have to find, and what is enough for the mouse.
+export const accessibleControl = (page, view) => page.find(CONTROLS, VIEWS[view].name);
+export const control = async (page, view) => await accessibleControl(page, view) ?? page.findText(VIEWS[view].name);
+export const shows = (texts, wanted) => texts.some(({ text, whole }) => text === wanted || whole.includes(wanted));
 
 // The titles on the screen, once they are the ones of the view, or what is there after a while.
 export const settled = (page, view, promotions = PROMOTIONS, ms) => until(() => page.titles(promotions), (titles) => same(titles, titlesOf(view, promotions)), ms);

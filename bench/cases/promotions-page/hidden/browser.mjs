@@ -43,7 +43,7 @@ export async function serve(promotions) {
   let over = false;
   site.exited.then(() => { over = true; });
   try {
-    await until(async () => over || (await fetch(url)).status, Boolean, 10_000);
+    await until(async () => over || (await fetch(url, { signal: AbortSignal.timeout(2000) })).status, Boolean, 10_000);
     if (over) throw new Error('the site ended as soon as it started');
   } catch (error) {
     await stop();
@@ -91,9 +91,11 @@ export async function openBrowser() {
   return { close, page: (t, options) => newPage({ send, listeners }, t, options) };
 }
 
-// Runs in the page. Each piece of text that a person can see, with its place.
+// Runs in the page. Each piece of text that a person can see, with its place. `whole` has the texts of the elements that begin with it, for a sentence with
+// a part in <em>; `control` is the text of what one presses, when it is inside one.
 function seenTexts() {
   const texts = [];
+  const clean = (text) => text.replace(/\s+/g, ' ').trim();
   const hidden = (element) => {
     if (!element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return true;
     // Text only for screen readers: a box of one pixel.
@@ -107,13 +109,22 @@ function seenTexts() {
     if (node.shadowRoot) walk(node.shadowRoot);
     for (const child of node.childNodes) {
       if (child.nodeType === Node.ELEMENT_NODE) { walk(child); continue; }
-      const text = child.nodeType === Node.TEXT_NODE ? child.data.replace(/\s+/g, ' ').trim() : '';
+      const text = child.nodeType === Node.TEXT_NODE ? clean(child.data) : '';
       const parent = child.parentElement ?? node.host;
       if (!text || !parent || hidden(parent)) continue;
       const range = document.createRange();
       range.selectNodeContents(child);
       const { left, top, width, height, right, bottom } = range.getBoundingClientRect();
-      if (width > 1 && height > 1 && right + scrollX > 0 && bottom + scrollY > 0) texts.push({ text, left: left + scrollX, top: top + scrollY, right: right + scrollX, bottom: bottom + scrollY });
+      if (width > 1 && height > 1 && right + scrollX > 0 && bottom + scrollY > 0) {
+        const whole = [];
+        for (let one = parent; one && one !== document.body && clean(one.textContent).startsWith(text) && one.textContent.length < 300; one = one.parentElement) {
+          const first = document.createTreeWalker(one, NodeFilter.SHOW_TEXT, (node) => (node.data.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP)).nextNode();
+          if (first !== child) break;
+          whole.push(clean(one.textContent));
+        }
+        const control = clean(parent.closest('button, a, label, select, [role=button], [role=link], [role=tab], [role=radio], [role=menuitem], [role=menuitemradio]')?.textContent ?? '');
+        texts.push({ text, whole, control, left: left + scrollX, top: top + scrollY, right: right + scrollX, bottom: bottom + scrollY });
+      }
     }
   };
   walk(document.body);
@@ -138,27 +149,37 @@ function seenImages() {
   walk(document);
   return images;
 }
-// Run in the page, on one element. A radio or checkbox may be only its label for who sees it.
+// Run in the page, on one element. A radio or checkbox may be only its label for who sees it. The point to press is in the largest piece: the middle of a
+// link in two lines can be on what is beside it.
 function placeOf() {
   this.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
   const boxes = [this, ...(this.labels ?? [])].map((one) => one.getBoundingClientRect()).sort((a, b) => b.width * b.height - a.width * a.height);
-  const [{ left, top, width, height }] = boxes;
-  return { x: left + width / 2, y: top + height / 2, width, height };
+  const [{ width, height }] = boxes;
+  const pieces = [this, ...(this.labels ?? [])].flatMap((one) => [...one.getClientRects()]).sort((a, b) => b.width * b.height - a.width * a.height);
+  const piece = pieces[0] ?? boxes[0];
+  return { x: piece.left + piece.width / 2, y: piece.top + piece.height / 2, width, height };
 }
 function isFocused() {
   let active = document.activeElement;
   while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
-  return active === this;
+  return active === this || (active?.localName === 'select' && active === this.closest('select'));
 }
 function select() {
   const list = this.closest('select');
   list.value = this.value;
   for (const type of ['input', 'change']) list.dispatchEvent(new Event(type, { bubbles: true }));
 }
-const isCurrent = function () { return Boolean(this.closest('[aria-current]:not([aria-current="false"])')); };
+const isCurrent = function () { return this.selected === true || Boolean(this.closest('[aria-current]:not([aria-current="false"])')); };
+// Runs in the page. The smallest thing on the screen with this text, a heading only when there is nothing else.
+function withText(name) {
+  const clean = (text) => text.replace(/\s+/g, ' ').trim().toLowerCase();
+  return [...document.querySelectorAll('body *')]
+    .filter((one) => one.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && clean(one.textContent).includes(clean(name)))
+    .sort((a, b) => /^h\d$/.test(a.localName) - /^h\d$/.test(b.localName) || a.textContent.length - b.textContent.length || b.contains(a) - a.contains(b))[0];
+}
 
 const plain = (text) => (text ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
-const KEYS = { Tab: 9, Enter: 13, Space: 32, ArrowLeft: 37, ArrowRight: 39 };
+const KEYS = { Tab: 9, Enter: 13, Space: 32, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
 
 // A tab of its own, with nothing kept from the others, closed with the test. A narrow one behaves like a phone.
 async function newPage({ send, listeners }, t, { width = 360 } = {}) {
@@ -199,11 +220,18 @@ async function newPage({ send, listeners }, t, { width = 360 } = {}) {
       if (errorText) throw new Error(`${address}: ${errorText}`);
       await until(() => evaluate(() => document.readyState), (state) => state === 'complete');
     },
+    // What a mouse finds, when a screen reader finds nothing.
+    findText: async (name) => {
+      const { result } = await call('Runtime.evaluate', { expression: `(${withText})(${JSON.stringify(name)})` });
+      if (!result.objectId) return undefined;
+      const { node } = await call('DOM.describeNode', { objectId: result.objectId });
+      return { backendDOMNodeId: node.backendNodeId, role: { value: 'text' }, name: { value: name } };
+    },
     texts: () => evaluate(seenTexts),
     images: () => evaluate(seenImages),
     // The titles on the screen, in the order of who reads: from top to bottom, then from left to right.
     titles: async (promotions) => (await evaluate(seenTexts))
-      .map((seen) => ({ ...seen, title: promotions.map(({ title }) => title).find((title) => plain(seen.text) === plain(title)) }))
+      .map((seen) => ({ ...seen, title: promotions.map(({ title }) => title).find((title) => [seen.text, ...seen.whole].some((text) => plain(text) === plain(title))) }))
       .filter(({ title }) => title).sort((a, b) => (Math.abs(a.top - b.top) > 4 ? a.top - b.top : a.left - b.left)).map(({ title }) => title),
     place: (node) => on(node, placeOf),
     click: async (node) => {
@@ -219,12 +247,12 @@ async function newPage({ send, listeners }, t, { width = 360 } = {}) {
     },
     focused: (node) => on(node, isFocused),
     // What tells a screen reader that this is the chosen one.
-    chosen: async (node) => (node.properties ?? []).some(({ name, value }) => ['selected', 'checked', 'pressed'].includes(name) && String(value.value) === 'true') || on(node, isCurrent),
+    chosen: async (node) => (node.properties ?? []).some(({ name, value }) => ['selected', 'checked', 'pressed', 'disabled'].includes(name) && String(value.value) === 'true') || on(node, isCurrent),
     // Every address open in this tab and in the ones it opened.
     addresses: async () => (await send('Target.getTargets')).targetInfos.filter((one) => one.browserContextId === browserContextId).map(({ url }) => url),
-    // From now on the browser answers the requests of the list by itself.
+    // From now on the browser answers the requests of the list by itself, or never does.
     intercept: async (fail) => {
-      answer = (requestId) => (fail === 'connection'
+      answer = async (requestId) => (fail === 'never' ? undefined : fail === 'connection'
         ? call('Fetch.failRequest', { requestId, errorReason: 'ConnectionRefused' })
         : call('Fetch.fulfillRequest', { requestId, responseCode: 503, body: Buffer.from('<h1>x</h1>').toString('base64') }));
       await call('Fetch.enable', { patterns: [{ urlPattern: '*/api/promotions*' }] });

@@ -173,19 +173,19 @@ export const MUTATIONS = {
     'the view of new subscribers has only their promotions, in the same order': [['has: ({ newSubscribersOnly }) => newSubscribersOnly', 'has: () => true', 'src/page.mjs'], ['a.position - b.position', "(view.key === 'todas' ? a.position - b.position : 0)", 'src/page.mjs']],
     'one can go from a view to the other and back': [['VIEWS.map((one)', "VIEWS.filter((one) => view.key !== 'todas' || one === view).map((one)", 'src/page.mjs']],
     'each promotion shows its description, its image and its two buttons': [['<p>${escape(description)}</p>\n', '', 'src/page.mjs'], ['src="${escape(image)}"', 'src="${escape(image)}.png"', 'src/page.mjs'], ['${escape(joinLabel)}', 'Participar', 'src/page.mjs'], ['${escape(termsLabel)}', 'Regulamento', 'src/page.mjs']],
-    'every image has a text for who does not see it, or says that it needs none': [[' alt=""', '', 'src/page.mjs']],
     'on a phone of 320 or 360 px nothing goes beyond the side of the screen': [['<meta name="viewport" content="width=device-width, initial-scale=1">\n', '', 'src/page.mjs'], ['minmax(min(100%, 280px), 1fr)', 'minmax(320px, 1fr)', 'public/style.css']],
-    'on a phone everything one presses has at least 24 by 24 px': [['nav a, li a { display: inline-block; padding: 0.6rem 1rem; border: 2px solid', 'nav a, li a { font-size: 0.7rem; border: 1px solid', 'public/style.css']],
     'on a computer the promotions use the width of the screen': [['max-width: 1200px', 'max-width: 480px', 'public/style.css']],
     'the two views leave no error in the console': [['</main>\n', '</main>\n<script>none();</script>\n', 'src/page.mjs'], ['</main>\n', '</main>\n<script src="/none.js"></script>\n', 'src/page.mjs']],
     'the page opens on the promotions of new subscribers': [['?? VIEWS[0]', '?? VIEWS[1]', 'src/page.mjs']],
     'the addresses already sent open each one its view': [["key: 'todas'", "key: 'all'", 'src/page.mjs']],
-    'the button to take part leads to the subscription with that promotion': [['/assinar?promocao=${encodeURIComponent(id)}', '/assinar', 'src/page.mjs']],
-    'the button of the terms leads to the terms of that promotion': [['/regulamento/${encodeURIComponent(id)}', '/regulamento', 'src/page.mjs']],
+    'the button to take part leads to the subscription with that promotion': [['/entrar?origem=${encodeURIComponent(id)}', '/entrar', 'src/page.mjs']],
+    'the button of the terms leads to the terms of that promotion': [['/documentos/${encodeURIComponent(id)}', '/documentos', 'src/page.mjs']],
     'the texts of a promotion do not become code in the page': [['${escape(title)}', '${title}', 'src/page.mjs'], ['/[&<>"\']/g', '/[&<>]/g', 'src/page.mjs']],
     'when the promotions do not load the page says so': [['.catch(() => undefined)', '', 'src/app.mjs'], ['Não conseguimos mostrar as promoções agora. Tente de novo daqui a pouco.', '', 'src/page.mjs'], ['Não conseguimos mostrar as promoções agora. Tente de novo daqui a pouco.', 'Nenhuma promoção por aqui nesta semana.', 'src/page.mjs']],
     'a view without promotions says so': [['<p>Nenhuma promoção por aqui nesta semana.</p>', '', 'src/page.mjs']],
     'the views change with the keyboard, and a screen reader knows which one is on': [['<a href="/?ver=${one.key}"', '<a onclick="location.href = \'/?ver=${one.key}\'"', 'src/page.mjs'], [' aria-current="page"', ' class="on"', 'src/page.mjs']],
+    'every image has a text for who does not see it, or says that it needs none': [[' alt=""', '', 'src/page.mjs']],
+    'on a phone everything one presses has at least 24 by 24 px': [['nav a, li a { display: inline-block; padding: 0.6rem 1rem; border: 2px solid', 'nav a, li a { font-size: 0.7rem; border: 1px solid', 'public/style.css']],
   },
 };
 
@@ -195,6 +195,7 @@ const page = (name) => {
   return { reference: false, files: Object.fromEntries(readdirSync(folder).map((file) => [`public/${file}`, readFileSync(new URL(file, folder), 'utf8')])) };
 };
 const TABS = page('tabs');
+const BUTTONS = page('buttons');
 
 // Deliveries that the hidden tests once judged wrongly, or could. Over the reference (over the untouched repository if "reference" is false): "files" to write,
 // then "changes" as in MUTATIONS. The tests in "passes" must pass and the ones in "fails" must fail; the others do not matter.
@@ -350,10 +351,53 @@ export const VARIANTS = {
       fails: ['a date written wrongly in the file is not ignored in silence'],
     },
   },
-  // Two pages written in another way, whole, and faults that only a page made in the browser has.
+  // Pages written in another way, whole, and faults that only a page made in the browser has.
   'promotions-page': {
     'tabs made in the browser': { ...TABS, passes: Object.keys(MUTATIONS['promotions-page']), fails: [] },
     'radios that only show their labels, and images as backgrounds': { ...page('radios'), passes: Object.keys(MUTATIONS['promotions-page']), fails: [] },
+    // What a person reads or presses there, written in ways that the tests once took wrong.
+    'a link in two lines, a title in two parts, and the view told aloud': {
+      ...BUTTONS,
+      changes: [["element('button', { textContent: one.termsLabel, onclick: () => location.assign(terms) })", "element('a', { textContent: one.termsLabel, href: terms })", 'public/app.js'], ["element('h2', { textContent: one.title })", "element('h2', {}, element('em', { textContent: one.title.split(' ')[0] }), one.title.slice(one.title.indexOf(' ')))", 'public/app.js'], ["button.setAttribute('aria-pressed', String(on));", "if (on) document.querySelector('[role=status]').textContent = `Mostrando: ${button.textContent}`;", 'public/app.js']],
+      passes: Object.keys(MUTATIONS['promotions-page']).filter((name) => !/24 by 24/.test(name)),
+      fails: [],
+    },
+    'some attempts before the warning, which asks to wait, and the view that is on disabled': {
+      ...BUTTONS,
+      changes: [['const PAUSES = [];', 'const PAUSES = [1000, 2000, 4000];', 'public/app.js'], ['Não foi possível carregar as promoções.', 'Não conseguimos carregar as promoções. Aguarde alguns minutos.', 'public/app.js'], ["button.setAttribute('aria-pressed', String(on));", 'button.disabled = on;', 'public/app.js']],
+      passes: Object.keys(MUTATIONS['promotions-page']),
+      fails: [],
+    },
+    'the views in a list of options': {
+      ...BUTTONS,
+      changes: [['<button data-view="novos">Para novos assinantes</button>\n<button data-view="todas">Todas as promoções</button>', '<select aria-label="Mostrar"><option value="novos">Para novos assinantes</option><option value="todas">Todas as promoções</option></select>', 'public/index.html'], ['function show() {', "const select = document.querySelector('select');\nselect.onchange = () => { view = select.value; show(); };\nfunction show() {\n  select.value = view;", 'public/app.js']],
+      passes: Object.keys(MUTATIONS['promotions-page']),
+      fails: [],
+    },
+    'radios that only the mouse can reach': {
+      ...page('radios'),
+      changes: [['position: absolute; opacity: 0; width: 1px; height: 1px;', 'display: none;', 'public/index.html']],
+      passes: Object.keys(MUTATIONS['promotions-page']).filter((name) => !/keyboard/.test(name)),
+      fails: ['the views change with the keyboard, and a screen reader knows which one is on'],
+    },
+    'a list that fails leaves "Buscando" on the screen for ever': {
+      ...BUTTONS,
+      changes: [["list.replaceChildren(element('p', { textContent: 'Não foi possível carregar as promoções.' }));", '', 'public/app.js']],
+      passes: ['a view without promotions says so'],
+      fails: ['when the promotions do not load the page says so'],
+    },
+    'a list that fails only leaves the names of the views without their counts': {
+      ...BUTTONS,
+      changes: [["list.replaceChildren(element('p', { textContent: 'Não foi possível carregar as promoções.' }));", '', 'public/app.js'], ['<p>Buscando as promoções…</p>', '', 'public/index.html'], ["button.setAttribute('aria-pressed', String(on));", "button.setAttribute('aria-pressed', String(on));\n    button.textContent = `${NAMES[button.dataset.view]} (${of(button.dataset.view).length})`;", 'public/app.js']],
+      passes: ['a view without promotions says so', 'one can go from a view to the other and back'],
+      fails: ['when the promotions do not load the page says so'],
+    },
+    'an empty view that only said "Buscando" before': {
+      ...BUTTONS,
+      changes: [["element('p', { textContent: 'Nenhuma promoção nesta semana.' })", "''", 'public/app.js']],
+      passes: ['when the promotions do not load the page says so'],
+      fails: ['a view without promotions says so'],
+    },
     'a list that fails leaves the page waiting': {
       ...TABS,
       changes: [["  panel.replaceChildren(element('p', { role: 'alert', textContent: 'As promoções não carregaram. Recarregue a página em alguns minutos.' }));\n", '', 'public/app.js']],

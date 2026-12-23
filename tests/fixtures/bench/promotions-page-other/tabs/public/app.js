@@ -22,8 +22,8 @@ function show(key) {
       element('img', { src: image, alt: `Desenho de ${title}` }),
       element('h2', { textContent: title }),
       element('p', { textContent: description }),
-      element('button', { textContent: joinLabel, onclick: goTo(`/assinar?promocao=${encodeURIComponent(id)}`) }),
-      element('button', { textContent: termsLabel, onclick: () => open(`/regulamento/${encodeURIComponent(id)}`) }))))
+      element('button', { textContent: joinLabel, onclick: goTo(`/entrar?origem=${encodeURIComponent(id)}`) }),
+      element('button', { textContent: termsLabel, onclick: () => open(`/documentos/${encodeURIComponent(id)}`) }))))
     : element('p', { textContent: 'Esta semana não temos promoções assim.' }));
 }
 

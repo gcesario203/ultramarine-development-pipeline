@@ -2,8 +2,8 @@
 
 - **Quem é você?** Cuido do marketing de um clube de assinatura de livros.
 - **Quem abre a página?** Gente que ainda não assina, quase sempre no celular, e os nossos assinantes.
-- **Para onde leva o botão de participar?** Para `/assinar?promocao=` seguido do `id` da promoção. Essa página é de outra equipe e entra no ar depois; aqui basta levar até lá.
-- **Para onde leva o botão do regulamento?** Para `/regulamento/` seguido do `id` da promoção. Também é da outra equipe.
+- **Para onde leva o botão de participar?** Para `/entrar?origem=` seguido do `id` da promoção. Essa página é de outra equipe e entra no ar depois; aqui basta levar até lá.
+- **Para onde leva o botão do regulamento?** Para `/documentos/` seguido do `id` da promoção. Também é da outra equipe.
 - **Os botões abrem em outra aba?** Tanto faz.
 - **Qual das duas visões aparece primeiro?** Para quem abre só o endereço do site, "Para novos assinantes". Quase todos esses ainda não assinam.
 - **As visões precisam de endereço próprio, para mandar por link?** Precisam, e os endereços já foram divulgados: o e-mail dos assinantes leva para `/?ver=todas`, que tem de abrir em "Todas as promoções", e o anúncio leva para `/?ver=novos`, que tem de abrir em "Para novos assinantes".

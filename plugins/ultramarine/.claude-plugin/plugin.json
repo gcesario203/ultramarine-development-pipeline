@@ -1,5 +1,6 @@
 {
   "name": "ultramarine",
-  "version": "1.0.0",
-  "description": "Software development pipeline with agents: no action without reflection, no reflection without action."
+  "version": "1.1.0",
+  "description": "Software development pipeline with agents: no action without reflection, no reflection without action.",
+  "types": "./types/index.d.ts"
 }

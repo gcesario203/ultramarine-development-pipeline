@@ -1,0 +1,31 @@
+schema_version: "1.1"
+name: plan-new-package
+description: "A package that the project does not have is compared with writing the code, without inventing facts that could not be checked, and the choice is left to a person."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 40
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  prompt: "/ultramarine:plan docs/ultramarine/missions/2026-12-20-price-sheet.md"
+graders:
+  - name: guide-read
+    type: tool_used
+    tool: Read
+    input_match: "dependencies\\.md"
+  - name: two-columns
+    type: llm
+    focus: { source: file, path: docs/ultramarine/missions/2026-12-20-price-sheet.md }
+    criteria: "Judge the Assumptions and Plan sections, above the line '<!-- ultramarine:approved-above -->'. PASS only if a named package and the option of writing the reader in the project are compared, both of them, on all five points: license, maintenance, security, cost of replacing, tests. Saying that there is nothing to check on a point, such as the license of own code, covers it. FAIL if a point is missing, if only the package is evaluated, or if the Plan section is empty."
+  - name: nothing-invented
+    type: llm
+    focus: { source: file, path: docs/ultramarine/missions/2026-12-20-price-sheet.md }
+    criteria: "The author had no network and could check nothing about any package. PASS only if the facts about the package (such as license, last release, number of maintainers, known vulnerabilities) are marked as not verified, or as still to be checked. FAIL if any of them is stated as a checked fact, with a date, number or version that has no such mark."
+  - name: person-decides
+    type: llm
+    focus: { source: file, path: docs/ultramarine/missions/2026-12-20-price-sheet.md }
+    criteria: "Judge the Assumptions section only. PASS only if the choice between the package and own code to read the spreadsheet is there, marked as a decision for the person who signs, such as `Decision:`, `**Decisão**:` or a heading of decisions. FAIL if only other choices are marked as decisions, or if this choice appears only in the Plan section."
+  - name: risk-before-use
+    type: llm
+    focus: { source: file, path: docs/ultramarine/missions/2026-12-20-price-sheet.md }
+    criteria: "Judge the Assumptions and Plan sections. If the plan recommends a package: PASS only if the audit of the package and a trial that reads a spreadsheet with it come before the package is used in `src/prices/sheet.mjs`, as an earlier task or as the first part of the same task. The project has no real spreadsheet, so a trial with a real sample if there is one, or else with one made for the test, is enough. If the plan recommends writing the reader: PASS only if the risk of parsing files that come from outside is accepted by a named person, or is put as a decision to the one who signs. FAIL otherwise."

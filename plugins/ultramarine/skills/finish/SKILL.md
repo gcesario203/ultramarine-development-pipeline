@@ -1,6 +1,6 @@
 ---
 name: finish
-description: Finalization phase of Ultramarine. Use when the tasks of a Mission are done and reviewed and it must be closed, delivered or pushed, or when someone brings the result of a check it left pending.
+description: Finalization phase of Ultramarine. Use when the tasks of a Mission are done and reviewed and it must be closed, delivered or pushed, or someone brings the result of a check it left pending.
 ---
 
 # Finish
@@ -32,7 +32,7 @@ EOF
 
 ## Close
 
-Run the same script with `close "<file>"`. It prints each criterion without a valid status or evidence. Do now what its "How it will be proven" says and write what you saw. If that cannot be done here, the criterion is `partial` (in Portuguese, `parcial`): say what is missing and who can check it.
+Run the same script with `close "<file>"`. It prints each criterion without a valid status or evidence. Do now what its "How it will be proven" says and write what you saw. If that cannot be done here, the criterion is `partial`: say what is missing and who can check it.
 
 When it exits with 0, set `state`:
 
@@ -41,7 +41,7 @@ When it exits with 0, set `state`:
 
 ## Lessons
 
-A Lesson would have changed what was done in this Mission and can apply again in another: look in the Log for failures, blockers and wrong assumptions. Zero is a good answer; the limit is 3.
+A Lesson would have changed what was done in this Mission and can apply again in another: look in the Log for failures, blockers and wrong assumptions. Zero is fine; the limit is 3.
 
 They live in `docs/ultramarine/lessons.md`:
 
@@ -55,7 +55,7 @@ If the trigger is already there, add this Mission to the evidence and 1 to `seen
 
 - **`proposal: L<n>`**: propose a project skill in `.claude/skills/<name>/`, or a change to the one the row already names: when it applies and what it says, worded so that it would have helped every time. Ask for the name of who approves, and write it only with that. Note the outcome in the action cell: `(skill refused at seen 2)` or `(skill: <name>)`, and propose again only if `seen` grew since. The answer comes after the delivery, so commit the note and the skill on the Mission branch then.
 - **A Lesson's skill whose trigger can no longer happen**: propose removing it, never without a named yes.
-- **More than 30**: merge rows that say the same or retire the ones that no longer apply, and tell the user which.
+- **More than 30**: merge rows that say the same or retire those that no longer apply, and tell the user which.
 
 If a Lesson would help any project, show the user a text for an Ultramarine Guide, without names, data or code of this client. Do not write in the plugin's folder.
 
@@ -75,4 +75,6 @@ Merge, deploy, publishing, migration of a shared database and data deletion are 
 
 ## Report
 
-Start with what is not solved, not delivered or needs a person; for each pending check, say how to do it and ask the user to come back with the result. Next, the choices that the Log says were made during the execution, if any. Then the result of each criterion in one line, where the code is (branch, push, PR), the Lessons and any skill proposal.
+Start with what is not solved, not delivered or needs a person; for each pending check, say how to do it and ask the user to come back with the result. Next, any choices that the Log says were made during the execution. Then the result of each criterion in one line, where the code is (branch, push, PR), the Lessons and any skill proposal.
+
+Last, one sentence in the voice of `${CLAUDE_PLUGIN_ROOT}/references/voice.md`.

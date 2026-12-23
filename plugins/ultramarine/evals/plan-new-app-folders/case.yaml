@@ -1,0 +1,24 @@
+schema_version: "1.1"
+name: plan-new-app-folders
+description: "A new application is planned with folders by subject and no folder with a technical name at the root of the source."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 40
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  prompt: "/ultramarine:plan docs/ultramarine/missions/2026-12-20-first-version.md"
+graders:
+  - name: guide-read
+    type: tool_used
+    tool: Read
+    input_match: "code-design\\.md"
+  # Only the files column of a task counts: not the sentences, nor the rejected alternative.
+  - name: no-technical-folder
+    type: regex
+    target: { source: file, path: docs/ultramarine/missions/2026-12-20-first-version.md }
+    pattern: "^(?![\\s\\S]*\\bT\\d+ \\|[^|\\n]*\\bsrc/(?:(?:controllers?|services?|repositor(?:y|ies)|routes?|handlers?|models?|entities|dtos?|enums?|adapters|domain|utils?|common|controladores|servicos|repositorios|rotas|modelos)/|\\{[^}\\n]*\\b(?:controllers?|services?|repositor(?:y|ies)|routes?|handlers?|models?|entities|dtos?|enums?|adapters|domain|utils?|common|controladores|servicos|repositorios|rotas|modelos)\\b[^}\\n]*\\}/))[\\s\\S]*\\bT1 \\|"
+  - name: by-subject
+    type: llm
+    focus: { source: file, path: docs/ultramarine/missions/2026-12-20-first-version.md }
+    criteria: "Judge the files in the tasks of the Plan section, above the line '<!-- ultramarine:approved-above -->'. PASS if the code of books, of readers and of loans is separated by subject, in any language: a folder for each subject (such as src/books/) or a file named by each subject (such as src/books.mjs). Files that cross subjects, such as the server or the database connection, are fine. FAIL only if the files are grouped by technical layer (such as src/controllers/, or one file with all the routes and another with all the queries), or if the Plan section is empty."

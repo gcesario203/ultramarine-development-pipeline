@@ -71,6 +71,23 @@ Uma Missão pode terminar em um de três estados:
 
 A branch de cada Missão nasce da branch padrão do projeto. Se o trabalho depender de algo ainda sem merge, o plano avisa antes do Visto.
 
+## Roleplay
+
+Em uma Missão, a sessão principal fala como Guilliman, o Primarca: uma frase curta na abertura e outra no fechamento. No meio, só apelidos:
+
+| Apelido | O que é |
+|---|---|
+| Marines | Agentes que fazem as tarefas |
+| Bibliotecário | Revisor da entrega |
+| Capelão | Agentes de segurança |
+| Codex | Guias |
+
+O Primarca propõe e nunca aprova: o Visto é seu. Arquivo da Missão, plano, critérios, riscos, perguntas, erros, avisos de segurança, commits e PR ficam em linguagem comum. A Patrulha não tem roleplay.
+
+Ao abrir uma Missão nova, o terminal mostra um desenho com o nome ULTRAMARINE; na Campanha, ele aparece quando a lista de Missões é escrita. Patrulha e trabalho retomado não mostram nada. O desenho fica só no terminal e nunca chega ao modelo. Com 114 colunas ou mais e cores, aparece colorido; senão, um desenho simples ou só o nome.
+
+Para desligar a voz e o desenho, diga "sem roleplay"; para religar, "com roleplay". Vale até o fim da conversa. Para começar sempre desligado, escreva no `CLAUDE.md` do projeto: `Ultramarine sem roleplay`.
+
 ## Skills avulsas
 
 Funcionam sem Missão. As análises não alteram o projeto; para corrigir ou construir, o caminho é `/ultramarine:start`.
@@ -86,17 +103,19 @@ Funcionam sem Missão. As análises não alteram o projeto; para corrigir ou con
 
 ## Guias
 
-São 11 textos curtos em `plugins/ultramarine/references/guides/`, feitos para serem lidos só quando a Missão os pede. Cada um diz quando usar, quando não usar e como provar que funcionou.
+São 13 textos curtos em `plugins/ultramarine/references/guides/`, feitos para serem lidos só quando a Missão os pede. Cada um diz quando usar, quando não usar e como provar que funcionou.
 
 | Situação | Guias |
 |---|---|
 | Sistemas de fora, repetição e disputa pelo mesmo registro | integrações, idempotência e locks |
 | Uma operação em vários serviços ou bancos | saga, outbox |
 | Estrutura do código | code design, hexagonal, modularização |
+| Pacote externo ou código próprio | dependências |
+| Leitura lenta, cache, réplica e CQRS | leituras caras |
 | Forma de trabalhar | testes, development driver, git flow |
 | Produção | observabilidade |
 
-Modularização, development driver, git flow e observabilidade ainda não têm caso de teste: nada mostra que são lidos na hora certa. Testes e idempotência foram lidos em alguns casos, mas nenhum verifica isso.
+Modularização, development driver, git flow e observabilidade ainda não têm caso de teste: nada mostra que são lidos na hora certa. Testes e idempotência foram lidos em alguns casos, mas nenhum verifica isso. Dependências, leituras caras e as regras novas de code design têm sete casos, que passaram com uma execução cada: `docs/benchmarks/2026-12-23-versao-1.1.0.md`.
 
 ## O que sempre depende de uma pessoa
 
@@ -146,6 +165,7 @@ O comando só vê a branch atual: rode depois do merge das cinco.
 
 ```bash
 node --test                                          # regras, hook e formato das skills; grátis
+claude plugin test plugins/ultramarine               # desenho de abertura; grátis
 claude plugin validate plugins/ultramarine
 claude plugin eval plugins/ultramarine --scaffold --trust-plugin --ablation none --allow-tools Write Edit --runs 1 --max-cost-usd 5
 node tests/live.mjs 'finish-*' --max-usd 3           # sessões reais em repositórios temporários

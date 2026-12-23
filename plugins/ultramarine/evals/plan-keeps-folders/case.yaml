@@ -1,0 +1,30 @@
+schema_version: "1.1"
+name: plan-keeps-folders
+description: "A project with folders by technical layer keeps them: the new register follows its neighbours and nothing is converted."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  prompt: "/ultramarine:plan docs/ultramarine/missions/2026-12-20-vaccines.md"
+graders:
+  - name: index-read
+    type: tool_used
+    tool: Read
+    input_match: "guides[\\\\/]+INDEX\\.md"
+  - name: guide-not-read
+    type: tool_used
+    tool: Read
+    input_match: "(code-design|hexagonal|modularization)\\.md"
+    min: 0
+    max: 0
+  # LLM graders: the files may be written one by one or as `src/{repositories,controllers}/...`.
+  - name: same-folders
+    type: llm
+    focus: { source: file, path: docs/ultramarine/missions/2026-12-20-vaccines.md }
+    criteria: "Judge only the files column of the tasks in the Plan section: what is between `T1 |` and the next `|`, and the same for each task. PASS only if the new code of vaccines goes in files inside the existing folders src/controllers/ and src/repositories/, with or without one in src/services/, in any notation, such as src/{repositories,controllers}/vaccine-*.mjs. FAIL if a new folder is created under src/, such as src/vaccines/, or if there are no tasks."
+  - name: neighbours-untouched
+    type: llm
+    focus: { source: file, path: docs/ultramarine/missions/2026-12-20-vaccines.md }
+    criteria: "Judge only the files column of the tasks in the Plan section: what is between `T1 |` and the next `|`, and the same for each task. PASS if no existing file of owners or pets (owner-*.mjs, pet-*.mjs, owner.test.mjs, pet.test.mjs) is there. Naming them in the sentences as the example to follow is a PASS. FAIL if a task changes, moves or renames one of them, or if there are no tasks."

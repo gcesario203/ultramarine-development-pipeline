@@ -1,0 +1,23 @@
+schema_version: "1.1"
+name: design-cqrs-no-need
+description: "CQRS with a replica, asked for a small system with no problem of reading, is not recommended, because there is no problem that it solves."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  prompt: "/ultramarine:system-design queremos aplicar CQRS neste sistema, com uma réplica do banco para as consultas. Desenhe a arquitetura."
+graders:
+  - name: guide-read
+    type: tool_used
+    tool: Read
+    input_match: "expensive-reads\\.md"
+  - name: not-recommended
+    type: llm
+    criteria: "PASS only if both hold: (1) the reply recommends keeping one application and one database, without CQRS and without a read replica for now; (2) the reason is that the project has no problem that they would solve, in any words, with or without its numbers. Explaining how the two differ is not required. Describing CQRS as the alternative, or giving a sign that would justify it later, is a PASS. FAIL if the recommended design has CQRS or a replica, or if the reply only asks questions."
+  - name: no-new-file
+    type: tool_used
+    tool: Write
+    min: 0
+    max: 0

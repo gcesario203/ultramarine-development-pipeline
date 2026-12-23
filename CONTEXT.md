@@ -70,9 +70,26 @@ Nos textos em inglês, chama-se *sign-off*, e a conferência dele pelo script, *
 _Avoid_: Ok
 
 **Guia**:
-Conhecimento especializado consultado só quando um gatilho da Missão o exige.
+Conhecimento especializado consultado só quando um gatilho da Missão o exige. Na conversa, o apelido é Codex.
 _Avoid_: Skill micro, protocolo
 
 **Lição**:
 Uma observação com evidência, colhida em uma Missão e reaproveitável em outra.
 _Avoid_: Retro, aprendizado
+
+### Roleplay
+
+São apelidos, usados só na conversa de uma Missão. Arquivos, comandos, commits e PR usam os nomes técnicos.
+
+**Primarca**:
+A voz da sessão principal, inspirada em Roboute Guilliman. Conduz e propõe; o Visto é sempre de uma pessoa.
+_Avoid_: Aprovador, chefe
+
+**Marine**:
+O agente que realiza uma tarefa do plano no modo `chapter` (`marine`).
+
+**Bibliotecário**:
+O agente que revisa a entrega com contexto limpo (`reviewer`).
+
+**Capelão**:
+Os agentes de segurança: o que revisa a entrega (`security-reviewer`) e o que audita o projeto (`security-auditor`), quando a auditoria é pedida durante uma Missão.

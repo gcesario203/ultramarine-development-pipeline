@@ -84,6 +84,29 @@ const guidesDir = join(ROOT, 'references', 'guides');
 const guideFiles = existsSync(guidesDir) ? readdirSync(guidesDir).filter((file) => file !== 'INDEX.md') : [];
 const guideText = (file) => readFileSync(join(guidesDir, file), 'utf8').replace(/\r\n/g, '\n');
 
+test('the voice file is cited by the opening and the closing, and is turned off with the words of the hook', () => {
+  const voice = readFileSync(join(ROOT, 'references/voice.md'), 'utf8');
+  for (const name of ['start', 'finish'])
+    assert.ok(skills.find((skill) => skill.name === name).text.includes('${CLAUDE_PLUGIN_ROOT}/references/voice.md'), name);
+  const hook = readFileSync(join(ROOT, 'hooks/register.tsx'), 'utf8');
+  for (const words of ['(sem|no) roleplay', '(com|with) roleplay']) assert.ok(hook.includes(words), words);
+  const readme = readFileSync(join(ROOT, '../../README.md'), 'utf8');
+  for (const phrase of ['no roleplay', 'sem roleplay', 'with roleplay', 'com roleplay']) assert.ok(voice.includes(`"${phrase}"`), phrase);
+  for (const phrase of ['sem roleplay', 'com roleplay']) assert.ok(readme.includes(`"${phrase}"`), phrase);
+});
+
+// YAML cannot share a pattern, so a new nickname must reach every copy.
+test('every eval of the voice looks for the same names', () => {
+  const NAMES = 'Bibliotec[áa]ri|Capel[ãa]o|Codex|\\\\bMarines?\\\\b';
+  const evals = join(ROOT, 'evals');
+  const files = readdirSync(evals).map((name) => join(evals, name, 'case.yaml')).filter(existsSync);
+  const texts = files.map((file) => readFileSync(file, 'utf8')).filter((text) => text.includes('Bibliotec'));
+  assert.equal(texts.length, 5);
+  for (const text of [...texts, readFileSync(join(ROOT, '../../tests/live.mjs'), 'utf8')])
+    for (const line of text.split('\n').filter((one) => one.includes('Bibliotec') && one.includes('Codex')))
+      assert.ok(line.includes(NAMES), line);
+});
+
 test('the guide index has exactly one row, with a trigger, per guide', () => {
   assert.ok(guideFiles.length, 'no guides');
   const rows = guideText('INDEX.md').split('\n')
@@ -99,3 +122,8 @@ for (const file of guideFiles)
     assert.deepEqual([...text.matchAll(/^## (.+)$/gm)].map(([, title]) => title.trim()), GUIDE_SECTIONS);
     assert.ok(words(text).length <= MAX_GUIDE_WORDS, `${words(text).length} words: the limit is ${MAX_GUIDE_WORDS}`);
   });
+
+test('the README counts the guides that exist', () => {
+  const readme = readFileSync(join(ROOT, '..', '..', 'README.md'), 'utf8');
+  assert.equal(Number(readme.match(/São (\d+) textos curtos em `plugins\/ultramarine\/references\/guides\/`/)?.[1]), guideFiles.length);
+});

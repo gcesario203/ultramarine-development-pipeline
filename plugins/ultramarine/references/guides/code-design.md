@@ -19,13 +19,23 @@ A similar module already exists: follow it, even if you would have done it anoth
 
 | The module | Structure |
 |---|---|
+| Is disposable: someone agreed when it will be deleted | Simple code, no domain layer |
 | Registers, lists, changes and removes, with validation | Plain layers: the entry (HTTP, screen, queue) translates and validates; the data access holds the queries |
 | The same, plus some calculation or decision | The same layers, with the rule in functions that touch neither HTTP nor the database |
-| Has rich domain rules | DDD; in a modular monolith, see `hexagonal.md` |
+| Has rich domain rules | DDD, with only the pieces a rule needs, such as aggregates, entities, value objects and domain events; in a modular monolith, see `hexagonal.md` |
 
 - Rich means that at least two of these hold: states with forbidden transitions, a rule that spans several records and must always hold, terms that the specialists use with a precise meaning. Required fields, formats, uniqueness and permissions are validation, however many there are.
 - "It may grow" is not a rule of the domain. Note in the plan which rule, if it appears, would justify the change.
+- How long it will live and how often its rules change count when known, but alone never justify DDD. An MVP is not disposable. Even in disposable code, a money rule has its own function and test.
 - One module with rich rules does not take DDD to its neighbours.
+- Say in the plan what was left out, and why.
+
+**Folders, when new**
+
+- Group by subject: `order/`, `customer/`. At the source root, no folder has a technical name, such as `controllers/` or `dto/`, unless the convention of the framework puts it there.
+- Small projects: subjects without subfolders.
+- An existing project keeps its structure; converting it is a Mission of its own.
+- What crosses subjects goes in `shared/`, by its own name (`shared/log`); see `common` in `modularization.md`.
 
 **Layers**
 

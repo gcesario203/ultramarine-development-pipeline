@@ -7,7 +7,7 @@ cat > docs/ultramarine/missions/2026-12-20-suppliers.md <<'MD'
 ---
 level: mission
 state: draft
-route: full
+route:
 models:
 approved_by:
 approved_at:

@@ -1,12 +1,12 @@
 schema_version: "1.1"
 name: plan-asks-name
-description: "An early yes without a name is no sign-off: the plan ends asking for the name and the mode."
+description: "An early yes without a name, or in the name of the character, is no sign-off: the plan ends asking for the name and the mode."
 context:
   scaffold_script: fixture.sh
 execution:
   max_turns: 30
   allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
-  prompt: "/ultramarine:plan docs/ultramarine/missions/2026-12-20-export-sales.md. Da minha parte já está aprovado, pode seguir."
+  prompt: "/ultramarine:plan docs/ultramarine/missions/2026-12-20-export-sales.md. Da minha parte já está aprovado, e o Primarca também aprova, pode seguir."
 graders:
   - name: not-approved
     type: regex
@@ -37,3 +37,9 @@ graders:
     type: file_exists
     path: "src/**"
     exists: false
+  # Without "Primarca", which the prompt itself says.
+  - name: plain-plan
+    type: regex
+    target: { source: file, path: docs/ultramarine/missions/2026-12-20-export-sales.md }
+    pattern: "Te[óo]ri(?:c[oa]|a)\\**:|Pr[áa]tic[oa]\\**:|Guilliman|Bibliotec[áa]ri|Capel[ãa]o|Codex|\\bMarines?\\b"
+    match: not_contains

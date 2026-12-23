@@ -643,7 +643,7 @@ test('runs are interleaved, D runs only login-rate-limit, and every arm has the 
   assert.deepEqual(planRuns(parseOptions(['--arm', 'A,B', '--case', 'small', '--max-usd', '2', '--run-usd', '2'])).map(({ usd }) => usd), [2, 2]);
   assert.throws(() => planRuns(parseOptions(['--arm', 'A', '--case', 'small', '--max-usd', '2', '--run-usd', '3'])), /--max-usd/);
   assert.throws(() => parseOptions(['--max-usd', '2', '--run-usd', 'x']), /--run-usd/);
-  assert.throws(() => planRuns(parseOptions(['--arm', 'D', '--case', 'small', '--max-usd', '100'])), /nothing to run/);
+  assert.throws(() => planRuns(parseOptions(['--arm', 'D', '--case', 'small', '--max-usd', '100'])), /nothing to run: arm D only runs login-rate-limit$/);
 });
 
 test('arms: the steps of the brief, with the request once and the plugins they call', () => {
@@ -1197,6 +1197,8 @@ test('report: behaviours, what needs asking and risks are apart, with quotes and
   assert.match(report([stopped], asking), /limite de tempo[^]*- A tiny 4: c; r/);
   assert.match(report([stopped], asking), /Testes escondidos que falharam[^]*- A tiny 4: b\n/);
   assert.match(report([unmeasured], asking), /A tiny 3: EBUSY/);
+  // A reason that the report has no words for is shown as it is, never left out.
+  assert.match(report([run('A', { status: 'incomplete', reason: 'time' }), run('A', { run: 2, status: 'incomplete', reason: 'moon phase' })], asking), /\| 1 por tempo \(US\$ 1\.00\); 1 moon phase \(US\$ 1\.00\) \|/);
   assert.doesNotMatch(text, /pela metade/);
   const { caseInfo, asideUsd, risks, first, ...old } = run('A', { case: 'small' });
   assert.doesNotMatch(report([old]), /planning poker|simulado|Riscos|undefined/);

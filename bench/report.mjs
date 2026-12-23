@@ -36,18 +36,24 @@ const inWords = (score, caseInfo) => {
 };
 const unique = (values) => [...new Set(values)];
 
-const REASONS = { budget: 'por orçamento', time: 'por tempo', stalled: 'por parar perguntando', 'simulated user': 'por falha do usuário simulado', 'no change': 'por não mudar código', error: 'por erro', 'not started': 'sem começar' };
+// Why a run did not complete, as the results store it, and in words.
+export const REASON = { budget: 'budget', time: 'time', stalled: 'stalled', simulatedUser: 'simulated user', noChange: 'no change', error: 'error', notStarted: 'not started' };
+const REASON_WORDS = {
+  [REASON.budget]: 'por orçamento', [REASON.time]: 'por tempo', [REASON.stalled]: 'por parar perguntando', [REASON.simulatedUser]: 'por falha do usuário simulado',
+  [REASON.noChange]: 'por não mudar código', [REASON.error]: 'por erro', [REASON.notStarted]: 'sem começar',
+};
+export const reasonOf = ({ reason }) => reason ?? REASON.error;
 // Why the runs outside the median are outside, and what they cost.
-const left = (runs) => Object.entries(REASONS).flatMap(([reason, title]) => {
-  const group = runs.filter((one) => one.status !== 'complete' && (one.reason ?? 'error') === reason);
+const left = (runs) => unique([...Object.keys(REASON_WORDS), ...runs.map(reasonOf)]).flatMap((reason) => {
+  const group = runs.filter((one) => one.status !== 'complete' && reasonOf(one) === reason);
   if (!group.length) return [];
   const known = group.reduce((sum, { costUsd }) => sum + (costUsd ?? 0), 0);
   const cost = group.every(({ costUsd }) => costUsd === null) ? 'custo desconhecido' : `${group.some(({ costIsPartial }) => costIsPartial) ? 'pelo menos ' : ''}US$ ${known.toFixed(2)}`;
-  return `${group.length} ${title} (${cost})`;
+  return `${group.length} ${REASON_WORDS[reason] ?? reason} (${cost})`;
 }).join('; ') || 'nenhuma';
 
 // null in results from before the second try: a test stopped by its time limit measured nothing.
-const unscored = (result) => Object.entries(result?.tests ?? {}).filter(([, ok]) => ok === null).map(([name]) => name);
+export const unscored = (result) => Object.entries(result?.tests ?? {}).filter(([, ok]) => ok === null).map(([name]) => name);
 // Shows the runs that have a value, and says how many do not.
 const only = (runs, has, show, none = 'não avaliado', other = 'não avaliada') => {
   const known = runs.filter(has);

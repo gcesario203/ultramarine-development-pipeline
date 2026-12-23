@@ -11,7 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { ARMS, REPLY, pluginRoot } from './arms.mjs';
 import { stopAfter } from './in-time.mjs';
-import { behaviours } from './report.mjs';
+import { REASON, behaviours, reasonOf, unscored } from './report.mjs';
 import { JUDGE_USD, USER_USD, judgeRisks, simulatedUser, toolNames } from './people.mjs';
 import { CLAUDE, copyPlugin, runPool, runSession, sessionArgs } from './session.mjs';
 
@@ -77,7 +77,7 @@ export function summarize(events, { timedOut = false, error, reason, seconds = 0
   const skills = [...calls.values()].filter(({ name }) => name === 'Skill').map(nameOf);
   const agents = [...calls.values()].filter(({ name }) => ['Agent', 'Task'].includes(name)).map(nameOf);
   const reviewNames = [...skills, ...agents].filter(isReview);
-  const cut = timedOut ? 'time' : reason ?? (last?.subtype === 'error_max_budget_usd' ? 'budget' : 'error');
+  const cut = timedOut ? REASON.time : reason ?? (last?.subtype === 'error_max_budget_usd' ? REASON.budget : REASON.error);
   const denials = [...new Map(results.flatMap((event) => event.permission_denials ?? [])
     .map(({ tool_use_id: id, tool_name: tool, tool_input: input }) => [id, { tool, input: JSON.stringify(input ?? {}).slice(0, 300) }])).values()];
   return {
@@ -244,7 +244,6 @@ export function changedCode(copy, original) {
 const COMMAND_LIMIT = 60_000; // of one command inside a test, far above the second or two it takes
 export const score = (tree, caseDir, named, limit) => runChecks(tree, join(caseDir, 'hidden'), 'hidden-checks', ['checks.mjs'], named, limit);
 export const riskTests = (tree, caseDir, named, limit) => runChecks(tree, join(caseDir, 'hidden'), 'hidden-checks', ['risks.mjs'], named, limit);
-export const unscored = (result) => Object.entries(result?.tests ?? {}).filter(([, ok]) => ok === null).map(([name]) => name);
 export const visibleTests = (tree, caseDir) => runChecks(tree, join(caseDir, 'repo/test'), 'visible-checks');
 
 // Behaviours and risks, each in its own tree.
@@ -376,7 +375,7 @@ export function planRuns({ arms, cases, runs, maxUsd, runUsd }) {
 // A run that did not start spent nothing. One that broke may have spent up to its ceiling.
 export function notRun({ arm, name, n }, detail, usd, model) {
   const idle = usd === 0;
-  return { ...summarize([], { error: detail, reason: idle ? 'not started' : 'error' }), ...(idle ? { costUsd: 0, costIsPartial: false } : {}), arm, case: name, run: n, model, harness: commitOfCheckout(), usd };
+  return { ...summarize([], { error: detail, reason: idle ? REASON.notStarted : REASON.error }), ...(idle ? { costUsd: 0, costIsPartial: false } : {}), arm, case: name, run: n, model, harness: commitOfCheckout(), usd };
 }
 
 // Behaviours that the request states, the ones that only an answer of the user settles, and the risks: never one number.
@@ -390,11 +389,11 @@ export function scoreText({ score: scored, risks, caseInfo }) {
 
 // The commands that run only what gave no result of the arm, each with a total that lets all of its runs start.
 // An arm that stalled, spent its limit or changed nothing is a result: a second try would favour it.
-const NO_RESULT = ['not started', 'simulated user', 'error'];
+const NO_RESULT = [REASON.notStarted, REASON.simulatedUser, REASON.error];
 export function rerunCommands(results, { runUsd, atOnce, model }) {
   const groups = new Map(); // the same arms, missing the same number of runs
   for (const name of new Set(results.map((one) => one.case))) {
-    const missing = (arm) => results.filter((one) => one.case === name && one.arm === arm && one.status !== 'complete' && NO_RESULT.includes(one.reason ?? 'error')).length;
+    const missing = (arm) => results.filter((one) => one.case === name && one.arm === arm && one.status !== 'complete' && NO_RESULT.includes(reasonOf(one))).length;
     for (const runs of new Set(Object.keys(ARMS).map(missing).filter(Boolean))) {
       const key = JSON.stringify([Object.keys(ARMS).filter((arm) => missing(arm) === runs), runs]);
       groups.set(key, [...(groups.get(key) ?? []), name]);
@@ -522,7 +521,7 @@ export async function runOne({ arm, name, n, usd: total, aside = 0, minutes }, {
     talkedMs += Date.now() - from;
     spentAside.user += said.costUsd;
     message.user = { how, reply, error, ...said };
-    if (error) Object.assign(exit, { error: `simulated user: ${error}`, reason: 'simulated user' });
+    if (error) Object.assign(exit, { error: `simulated user: ${error}`, reason: REASON.simulatedUser });
     else if (reply) console.log(`  ${arm} ${name} ${n}: the user ${said.corrects ? 'corrects' : 'answers'}, ${said.facts.length} facts`);
     return reply;
   };
@@ -536,7 +535,7 @@ export async function runOne({ arm, name, n, usd: total, aside = 0, minutes }, {
     for (let prompt = step; prompt; ) {
       const spent = summarize(events).costUsd ?? 0;
       const left = minutes - (Date.now() - started - talkedMs) / 60_000;
-      if (spent >= usd || left <= 0) { Object.assign(exit, spent >= usd ? { error: 'out of budget between messages', reason: 'budget' } : { error: 'out of time between messages', reason: 'time' }); break; }
+      if (spent >= usd || left <= 0) { Object.assign(exit, spent >= usd ? { error: 'out of budget between messages', reason: REASON.budget } : { error: 'out of time between messages', reason: REASON.time }); break; }
       const sentAt = Date.now();
       const { stdout, stderr, timedOut } = await send({
         args: sessionArgs({ plugins: pluginDirs, usd: +(usd - spent).toFixed(4), tools: TOOLS, deny: NOT_OFFERED, model, resume: session, format: 'stream-json' }),
@@ -589,7 +588,7 @@ export async function runOne({ arm, name, n, usd: total, aside = 0, minutes }, {
     }
     if (summarize(events, exit).status === 'incomplete') break;
   }
-  if (summarize(events, exit).status === 'complete' && steplog.at(-1).stillAsking) Object.assign(exit, { error: `still asking after ${MAX_REPLIES} replies`, reason: 'stalled' });
+  if (summarize(events, exit).status === 'complete' && steplog.at(-1).stillAsking) Object.assign(exit, { error: `still asking after ${MAX_REPLIES} replies`, reason: REASON.stalled });
   const seconds = Math.round((Date.now() - started - talkedMs) / 1000);
 
   const copy = join(work, 'scored');
@@ -599,7 +598,7 @@ export async function runOne({ arm, name, n, usd: total, aside = 0, minutes }, {
     cpSync(join(caseDir, 'repo'), untouched, { recursive: true });
     left.tree = takeTree(dir, copy);
     left.changed = changedCode(copy, untouched);
-    if (!left.changed.length && summarize(events, exit).status === 'complete') Object.assign(exit, { error: 'ended without changing anything but documents', reason: 'no change' });
+    if (!left.changed.length && summarize(events, exit).status === 'complete') Object.assign(exit, { error: 'ended without changing anything but documents', reason: REASON.noChange });
     const { words, files } = artifacts(dir, base, copy, left.tree.candidates);
     Object.assign(left, { artifactWords: words, artifactFiles: files });
     Object.assign(left, await scoreTree(copy, caseDir, caseInfo), { visible: await visibleTests(copy, caseDir) });
@@ -657,7 +656,7 @@ async function main(args) {
   });
   console.log(`counted as spent: US$ ${results.reduce((sum, { usd }) => sum + usd, 0).toFixed(3)}\n${file}`);
   const missing = rerunCommands(results, options);
-  if (results.some(({ status }) => status !== 'complete')) console.log(`not complete: ${results.filter(({ status }) => status !== 'complete').map((one) => `${one.arm} ${one.case} (${one.reason ?? 'error'})`).join(', ')}`);
+  if (results.some(({ status }) => status !== 'complete')) console.log(`not complete: ${results.filter(({ status }) => status !== 'complete').map((one) => `${one.arm} ${one.case} (${reasonOf(one)})`).join(', ')}`);
   if (missing.length) console.log(`to repeat only the ones that gave no result of the arm:\n${missing.join('\n')}`);
   return results.every(({ status }) => status === 'complete') ? 0 : 1;
 }

@@ -913,12 +913,12 @@ test('simulated user: in a list of assumptions, only a fact that cannot be true 
   assert.doesNotMatch(said.reply, /contador|Cuido da loja/);
 });
 
-test('simulated user: a part that was not copied exactly becomes the whole fact, and a failure is tried twice', async () => {
+test('simulated user: a part that was not copied exactly becomes the whole fact, and a failure is tried three times', async () => {
   const wrong = scripted({ choose: () => ({ items: [{ kind: 'question', about: 'x', facts: [{ number: 2, part: 'inventado' }] }] }), compose: () => ({ reply: 'ok' }) });
   assert.deepEqual((await simulatedUser({ request: 'x', facts: FACTS, think: wrong.think }).answer(agent('Quem?'), 1)).facts, ['**Quem pode apagar?** Só o dono, e só de manhã.']);
   const broken = scripted({});
   const said = await simulatedUser({ request: 'x', facts: FACTS, think: broken.think }).answer(agent('Quem?'), 1);
-  assert.deepEqual([said.error, said.reply, broken.calls.length, said.costUsd], ['broke', undefined, 2, 0.02]);
+  assert.deepEqual([said.error, said.reply, broken.calls.length, said.costUsd], ['broke', undefined, 3, 0.03]);
   const once = scripted({ choose: (call, n) => (n === 1 ? undefined : { items: [{ kind: 'approval', about: 'x', facts: [] }] }), compose: () => ({ reply: 'Pode.' }) });
   assert.equal((await simulatedUser({ request: 'x', facts: FACTS, think: once.think }).answer(agent('Posso?'), 1)).reply, 'Pode.');
   const poor = scripted({});

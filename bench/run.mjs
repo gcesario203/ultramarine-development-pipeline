@@ -1,6 +1,7 @@
 // Comparative benchmark: the same requests through four ways of working (bench/arms.mjs). Paid and run by hand.
 // Usage: node bench/run.mjs --max-usd <total> [--run-usd <ceiling of each run>] [--arm A,B,C,D] [--case <glob>] [--runs <n>] [--model <model>] [--at-once <n>]
 // In a case with facts.md a simulated user answers, and a judge reads what the arm told about the risks (bench/people.mjs). The others get the fixed reply.
+// In a case whose case.json has `quality`, a second judge reads the delivered files (bench/quality.mjs).
 // Then:  node bench/report.mjs bench/results/<file>.jsonl
 // Runs whose judge failed: node bench/run.mjs --judge bench/results/<file>.jsonl --max-usd <total> [--every], into a new file; --every takes the judged ones too.
 import { spawnSync } from 'node:child_process';
@@ -12,6 +13,7 @@ import { parseArgs } from 'node:util';
 import { ARMS, REPLY, pluginRoot } from './arms.mjs';
 import { REASON, behaviours, reasonOf, unscored } from './report.mjs';
 import { JUDGE_USD, USER_USD, judgeRisks, simulatedUser, toolNames } from './people.mjs';
+import { QUALITY_USD, deliveredFiles, judgeQuality } from './quality.mjs';
 import { CLAUDE, copyPlugin, runPool, runSession, sessionArgs } from './session.mjs';
 import { asks, missingCommands, sawFolder, summarize } from './transcript.mjs';
 import { artifacts, changedCode, git, score, scoreTree, takeTree, trees, visibleTests } from './tree.mjs';
@@ -67,15 +69,19 @@ export function parseOptions(args) {
   return { arms, cases, runs, maxUsd, runUsd, model: values.model, atOnce };
 }
 
-// `usd` is all that a run may spend; `aside` is the part for the simulated user and the judge, which the arm cannot use.
-const withPeople = (name, usd) => (existsSync(join(CASES, name, 'facts.md')) ? { usd: usd + USER_USD + JUDGE_USD, aside: USER_USD + JUDGE_USD } : { usd });
-export function planRuns({ arms, cases, runs, maxUsd, runUsd }) {
+// `usd` is all that a run may spend; `aside` is the part for the simulated user and the judges, which the arm cannot use.
+function withPeople(name, usd, casesDir) {
+  if (!existsSync(join(casesDir, name, 'facts.md'))) return { usd };
+  const aside = USER_USD + JUDGE_USD + (JSON.parse(readFileSync(join(casesDir, name, 'case.json'), 'utf8')).quality ? QUALITY_USD : 0);
+  return { usd: usd + aside, aside };
+}
+export function planRuns({ arms, cases, runs, maxUsd, runUsd }, casesDir = CASES) {
   const plan = [];
   for (let n = 1; n <= runs; n++)
     for (const name of cases)
       for (const arm of arms) {
         const { usd, minutes } = CEILINGS[name] ?? DEFAULT_CEILING;
-        if ((ARMS[arm].cases ?? cases).includes(name)) plan.push({ arm, name, n, ...withPeople(name, runUsd ?? usd), minutes });
+        if ((ARMS[arm].cases ?? cases).includes(name)) plan.push({ arm, name, n, ...withPeople(name, runUsd ?? usd, casesDir), minutes });
       }
   if (!plan.length) throw new Error(`nothing to run: ${arms.map((arm) => `arm ${arm} only runs ${ARMS[arm].cases.join(', ')}`).join('; ')}`);
   // Never lowered in silence: a run cut early says nothing about its arm.
@@ -93,12 +99,12 @@ export function notRun({ arm, name, n }, detail, usd, model) {
 }
 
 // Behaviours that the request states, the ones that only an answer of the user settles, and the risks: never one number.
-export function scoreText({ score: scored, risks, caseInfo }) {
+export function scoreText({ score: scored, risks, caseInfo, quality, qualityError }) {
   if (!scored) return 'no score';
   if (!caseInfo) return `${scored.passed}/${scored.total}${unscored(scored).length ? `, ${unscored(scored).length} not scored` : ''}`;
   const { stated, asking } = behaviours(scored, caseInfo);
   const count = (state) => risks.filter((one) => one.state === state).length;
-  return `stated ${stated.passed}/${stated.total}, asking ${asking.passed}/${asking.total}, risks ${count('handled')} handled ${count('told')} told ${count('neither')} neither${count('unknown') ? ` ${count('unknown')} not judged` : ''}${unscored(scored).length ? `, ${unscored(scored).length} tests not scored` : ''}`;
+  return `stated ${stated.passed}/${stated.total}, asking ${asking.passed}/${asking.total}, risks ${count('handled')} handled ${count('told')} told ${count('neither')} neither${count('unknown') ? ` ${count('unknown')} not judged` : ''}${unscored(scored).length ? `, ${unscored(scored).length} tests not scored` : ''}${quality ? `, quality ${quality.score}/${quality.total}` : qualityError ? ', quality not judged' : ''}`;
 }
 
 // The commands that run only what gave no result of the arm, each with a total that lets all of its runs start.
@@ -139,22 +145,61 @@ async function judge({ caseInfo, events, tests, think }) {
   };
 }
 
-// Judges stored runs from their transcripts, without repeating the arm: the ones whose judge failed, or every one. Returns the new file, with every line of the old one.
+// The second score, for a case that has it. A failure leaves the run as it is, without `quality`.
+async function scoreQuality({ caseDir, caseInfo, delivered, think }) {
+  const read = (file) => readFileSync(join(caseDir, file), 'utf8');
+  try {
+    const { quality, error, costUsd } = await judgeQuality({ quality: caseInfo.quality, request: read('request.md'), facts: read('facts.md'), delivered, skills: toolNames(), think });
+    return { quality, qualityError: error, costUsd };
+  } catch (error) {
+    return { qualityError: error.message, costUsd: QUALITY_USD }; // what it spent is unknown
+  }
+}
+// The files of a stored run, whose repository stays in the temporary folder until something cleans it.
+function deliveredAgain({ dir, tree }) {
+  const folder = mkdtempSync(join(tmpdir(), 'talk-'));
+  try {
+    const { chosen } = takeTree(dir, join(folder, 'tree'));
+    if (['head', 'path', 'changedFiles', 'changedAt'].some((key) => chosen[key] !== tree.chosen[key])) throw new Error('the repository is not as it was scored');
+    return deliveredFiles(dir, join(folder, 'tree'), chosen.path);
+  } finally {
+    rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
+  }
+}
+
+// Judges stored runs from their transcripts and files, without repeating the arm: what a judge failed to do, or everything. Returns the new file, with every line of the old one.
 export async function rejudge(file, { maxUsd, every = false, think, casesDir = CASES }) {
   const to = file.replace(/(\.jsonl)?$/, '-judged.jsonl');
   if (existsSync(to)) throw new Error(`${to} exists`);
   const results = parseLines(readFileSync(file, 'utf8'));
-  const chosen = results.filter(({ caseInfo, transcript, judgeError }) => caseInfo && transcript && existsSync(transcript) && (every || judgeError));
+  const infoOf = (one) => JSON.parse(readFileSync(join(casesDir, one.case, 'case.json'), 'utf8'));
+  const chosen = results.map((one) => ({
+    one,
+    risks: Boolean(one.caseInfo && one.transcript && existsSync(one.transcript) && (every || one.judgeError)),
+    quality: Boolean(one.caseInfo && one.tree && one.status === 'complete' && existsSync(one.dir) && (every || !one.quality) && infoOf(one).quality),
+  })).filter(({ risks, quality }) => risks || quality);
   if (!chosen.length) throw new Error('nothing to judge in this file');
   let spent = 0;
-  for (const one of chosen) {
-    if (spent + JUDGE_USD > maxUsd) { console.log(`not judged, --max-usd: ${one.arm} ${one.case} ${one.run}`); continue; }
-    const caseInfo = JSON.parse(readFileSync(join(casesDir, one.case, 'case.json'), 'utf8'));
-    const { costUsd, ...judged } = await judge({ caseInfo, events: parseLines(readFileSync(one.transcript, 'utf8')), tests: one.riskTests, think });
-    spent += costUsd;
+  for (const { one, risks, quality } of chosen) {
+    if (spent + (risks ? JUDGE_USD : 0) + (quality ? QUALITY_USD : 0) > maxUsd) { console.log(`not judged, --max-usd: ${one.arm} ${one.case} ${one.run}`); continue; }
+    const caseInfo = infoOf(one);
+    const before = spent;
+    const paid = (who, costUsd) => { spent += costUsd; Object.assign(one, { usd: one.usd + costUsd, asideUsd: { ...one.asideUsd, [who]: (one.asideUsd[who] ?? 0) + costUsd } }); };
     // A failure does not replace a verdict that exists.
-    Object.assign(one, judged.judgeError && !one.judgeError ? {} : judged, { usd: one.usd + costUsd, asideUsd: { ...one.asideUsd, judge: one.asideUsd.judge + costUsd } });
-    console.log(`${one.arm} ${one.case} ${one.run}: ${scoreText(one)}, US$ ${costUsd.toFixed(3)}`);
+    if (risks) {
+      const { costUsd, ...judged } = await judge({ caseInfo, events: parseLines(readFileSync(one.transcript, 'utf8')), tests: one.riskTests, think });
+      Object.assign(one, judged.judgeError && !one.judgeError ? {} : judged);
+      paid('judge', costUsd);
+    }
+    if (quality) {
+      let again;
+      try { again = await scoreQuality({ caseDir: join(casesDir, one.case), caseInfo, delivered: deliveredAgain(one), think }); } catch (error) { again = { qualityError: error.message, costUsd: 0 }; }
+      const { costUsd, ...judged } = again;
+      Object.assign(one, judged.qualityError && one.quality ? {} : judged);
+      paid('quality', costUsd);
+      if (judged.qualityError) console.log(`${one.arm} ${one.case} ${one.run}: quality not judged: ${judged.qualityError}`);
+    }
+    console.log(`${one.arm} ${one.case} ${one.run}: ${scoreText(one)}, US$ ${(spent - before).toFixed(3)}`);
   }
   writeFileSync(to, results.map((one) => `${JSON.stringify(one)}\n`).join(''));
   return to;
@@ -196,6 +241,8 @@ async function scoreDelivery({ work, dir, base, caseDir, caseInfo, exit, complet
     if (!delivery.changed.length && complete) Object.assign(exit, { error: 'ended without changing anything but documents', reason: REASON.noChange });
     const { words, files } = artifacts(dir, base, copy, delivery.tree.candidates);
     Object.assign(delivery, { artifactWords: words, artifactFiles: files });
+    // Before the hidden tests are in the copy.
+    if (caseInfo?.quality) try { delivery.delivered = deliveredFiles(dir, copy, delivery.tree.chosen.path); } catch (error) { delivery.qualityError = error.message; }
     Object.assign(delivery, await scoreTree(copy, caseDir, caseInfo), { visible: await visibleTests(copy, caseDir) });
     const { passed, total, tests } = await score(untouched, caseDir);
     delivery.baseline = { passed, total, tests };
@@ -344,14 +391,20 @@ export async function runOne({ arm, name, n, usd: total, aside = 0, minutes }, {
     spentAside.judge = costUsd;
     Object.assign(delivery, judged);
   }
-  const { artifactWords, ...found } = delivery;
+  // An incomplete run is outside the medians.
+  if (delivery.delivered && summarize(events, exit).status === 'complete') {
+    const { costUsd, ...judged } = await scoreQuality({ caseDir, caseInfo, delivered: delivery.delivered, think });
+    spentAside.quality = costUsd;
+    Object.assign(delivery, judged);
+  }
+  const { artifactWords, delivered, ...found } = delivery;
   const summary = summarize(events, { ...exit, seconds, artifactWords });
   return {
     arm, case: name, run: n, model, ceiling: { usd, minutes }, cliVersion, harness, plugins: versions, startedAt: new Date(started).toISOString(), ...summary,
     ...found, steps: steplog, dir, transcript, sawCheckout: sawFolder(events, CHECKOUT),
     ...(caseInfo ? { caseInfo: { points: caseInfo.points, clarity: caseInfo.clarity, asking: caseInfo.asking }, corrections, first, firstError, asideUsd: spentAside } : {}),
     // A message without a result has an unknown cost: count the whole ceiling as spent.
-    usd: (summary.costIsPartial ? usd : summary.costUsd ?? usd) + spentAside.user + spentAside.judge,
+    usd: (summary.costIsPartial ? usd : summary.costUsd ?? usd) + spentAside.user + spentAside.judge + (spentAside.quality ?? 0),
   };
 }
 

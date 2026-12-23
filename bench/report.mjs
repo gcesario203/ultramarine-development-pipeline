@@ -83,6 +83,14 @@ const PEOPLE_COLUMNS = {
   'Fatos que o usuário contou': (runs) => cell(runs.map((one) => unique(talks(one).flatMap(({ facts = [] }) => facts)).length)),
   'Usuário simulado / avaliador (US$)': (runs) => ['user', 'judge'].map((who) => median(runs.map(({ asideUsd }) => asideUsd[who])).toFixed(3)).join(' / '),
 };
+// Only when a case with a second score is in the report.
+const hasQuality = ({ quality, qualityError }) => Boolean(quality || qualityError);
+const QUALITY_COLUMNS = {
+  'Qualidade de engenharia': (runs) => only(runs, ({ quality }) => quality, (known) => cell(known.map(({ quality }) => quality.score), plain, `/${known[0].quality.total}`)),
+  'Itens em que as duas leituras diferem por 2': (runs) => only(runs, ({ quality }) => quality, (known) => cell(known.map(({ quality }) => quality.items.filter(apart).length))),
+  'Avaliador de qualidade (US$)': (runs) => median(runs.map(({ asideUsd }) => asideUsd.quality ?? 0)).toFixed(3),
+};
+const apart = ({ readings: [one, two] }) => Math.abs(one.mark - two.mark) === 2;
 const talks = ({ steps = [] }) => steps.flatMap(({ messages = [] }) => messages.flatMap(({ user }) => user ?? []));
 const STATES = { handled: 'tratado', told: 'avisado', neither: 'nem um nem outro', unknown: 'não avaliado' };
 const COLUMNS = {
@@ -102,12 +110,15 @@ const COLUMNS = {
 // What the untouched repository and each reasonable guess pass of the tests that need asking, to compare with.
 const compared = (known) => (known ? ` [${[['sem mudança', known.untouched], ...Object.entries(known.guesses).map(([guess, passed]) => [`palpite "${guess}"`, passed])].map(([title, passed]) => `${title} ${passed}/${known.total}`).join('; ')}]` : '');
 
+const CUTS = { 'lock file': 'arquivo de versões', generated: 'gerado', database: 'banco de dados', 'ignored by git': 'ignorado pelo git', binary: 'binário', 'only the beginning': 'só o começo', 'over the limit': 'não coube' };
+
 export function report(results, asking = ASKING) {
   const armOf = ({ arm, label }) => (label ? `${arm} (${label})` : arm);
   const id = (one) => `${armOf(one)} ${one.case} ${one.run}`;
   const people = results.filter(({ caseInfo }) => caseInfo);
   const [hidden, ...rest] = Object.entries(COLUMNS);
   const columns = people.length ? [...Object.entries(PEOPLE_COLUMNS).map(([title, show]) => [title, (runs) => (runs[0].caseInfo ? show(runs, asking) : '—')]), ...(people.length < results.length ? [[`${hidden[0]}, nos casos sem usuário simulado`, (runs) => (runs[0].caseInfo ? '—' : hidden[1](runs))]] : []), ...rest] : [hidden, ...rest];
+  if (results.some(hasQuality)) columns.splice(-Object.keys(COLUMNS).length + 1, 0, ...Object.entries(QUALITY_COLUMNS).map(([title, show]) => [title, (runs) => (runs.some(hasQuality) ? show(runs) : '—')]));
   const size = (name) => { const info = people.find((one) => one.case === name)?.caseInfo; return info ? ` (${info.points} pontos, clareza ${info.clarity})` : ''; };
   const lines = [`| Caso | Braço | Completas | Fora da mediana | ${columns.map(([title]) => title).join(' | ')} |`, `|${'---|'.repeat(4 + columns.length)}`];
   for (const name of unique(results.map((one) => one.case)))
@@ -116,6 +127,18 @@ export function report(results, asking = ASKING) {
       const runs = all.filter(({ status }) => status === 'complete');
       if (all.length) lines.push(`| ${name}${name === 'small' ? ' (1)' : ''}${size(name)} | ${arm} | ${runs.length}/${all.length} | ${excluded(all)} | ${columns.map(([, show]) => (runs.length ? show(runs) : '—')).join(' | ')} |`);
     }
+  for (const name of unique(results.filter(({ quality }) => quality).map((one) => one.case))) {
+    const judged = results.filter((one) => one.case === name && one.quality && one.status === 'complete');
+    const arms = unique(judged.map(armOf)).sort();
+    const line = (values) => lines.push(`| ${values.map((value) => value.replaceAll('|', '\\|')).join(' | ')} |`);
+    lines.push('', `**Qualidade de engenharia em ${name}: cada item vale de 0 a 2**`, '');
+    line(['Item', ...arms]);
+    lines.push(`|${'---|'.repeat(1 + arms.length)}`);
+    for (const { id: item, title } of judged[0].quality.items) line([title, ...arms.map((arm) => {
+      const found = judged.filter((one) => armOf(one) === arm).flatMap(({ quality }) => quality.items.filter((one) => one.id === item));
+      return `${cell(found.map(({ readings: [one, two] }) => (one.mark + two.mark) / 2))}${found.some(apart) ? ' ≠' : ''}`;
+    })]);
+  }
   const section = (title, items) => { if (items.length) lines.push('', `**${title}**`, '', ...items.map((item) => `- ${item}`)); };
 
   if (results.some((one) => one.case === 'small')) lines.push('', '(1) A regra de dinheiro do Ultramarine foi mudada depois do primeiro resultado dele em `small`, então esse caso não é mais independente para o braço C. O caso `small-text` não foi usado para nenhum ajuste.');
@@ -138,6 +161,10 @@ export function report(results, asking = ASKING) {
   section('Riscos, com o trecho que avisou', people.filter(({ risks }) => risks).flatMap((one) => one.risks.map(({ title, state, told }) => `${id(one)}: ${title}: ${STATES[state]}${told ? `, "${told.replace(/\s+/g, ' ')}"` : ''}`)));
   section('Trechos que o avaliador citou e que não existem nas mensagens: contam como não avisado', people.flatMap((one) => (one.risks ?? []).filter(({ rejected }) => rejected).map(({ title, rejected }) => `${id(one)}: ${title}: "${rejected.replace(/\s+/g, ' ')}"`)));
   section('Avaliador sem resposta', people.filter(({ judgeError }) => judgeError).map((one) => `${id(one)}: ${one.judgeError}`));
+  const marked = results.filter(({ quality }) => quality);
+  section('Notas de qualidade recusadas, porque o trecho citado não existe no arquivo: contam como 0', marked.flatMap((one) => one.quality.items.flatMap(({ title, readings }) => readings.flatMap(({ rejected }, i) => (rejected ? `${id(one)}: ${title}, leitura ${i + 1}, nota ${rejected.mark}: ${rejected.file || 'sem arquivo'}, "${rejected.quote.replace(/\s+/g, ' ')}"` : [])))));
+  section('Arquivos que o avaliador de qualidade não leu, ou leu só no começo', marked.filter(({ quality }) => quality.cut.length).map((one) => `${id(one)}: ${one.quality.cut.map(({ path, reason, sent, chars }) => `${path} (${CUTS[reason] ?? reason}${sent ? `, ${sent} de ${chars} caracteres` : ''})`).join('; ')}`));
+  section('Qualidade não avaliada', results.filter(({ qualityError }) => qualityError).map((one) => `${id(one)}: ${one.qualityError}`));
   section('Primeira entrega não medida', people.filter(({ firstError }) => firstError).map((one) => `${id(one)}: ${one.firstError}`));
   section('O que o usuário simulado corrigiu depois da entrega', people.flatMap((one) => talks(one).filter(({ corrects, reply }) => corrects && reply).map(({ reply }) => `${id(one)}: ${reply.replace(/\s+/g, ' ')}`)));
   section('Testes escondidos que já passam no repositório sem mudança', unique(done.filter(({ baseline }) => baseline && !unscored(baseline).length).map((one) => `${one.case}: ${inWords(one.baseline, one.caseInfo)}`)));
@@ -164,6 +191,10 @@ export function report(results, asking = ASKING) {
       '- Nos casos com pontos, um usuário simulado responde só ao que foi perguntado, igual em todos os braços, e lê a entrega: corrige apenas o que ela diz e que contradiz o que ele sabe, no máximo 2 vezes. Uma oferta no fim, como "quer que eu também faça X?", encerra a execução sem resposta e conta só como aviso. Ele e o avaliador não sabem qual é o braço. O custo e o tempo deles não entram nos do braço.',
       '- Nos outros casos toda pergunta recebe a mesma resposta fixa.',
     ] : ['- Toda pergunta recebe a mesma resposta fixa, em todos os braços.']),
+    ...(results.some(hasQuality) ? [
+      '- Qualidade de engenharia: um modelo lê os arquivos entregues, sem saber o braço, em duas leituras independentes com os arquivos em ordem inversa, e dá 0, 1 ou 2 a cada item da rubrica do caso. Vale a média das duas; ≠ marca um item em que elas deram 0 e 2. Cada nota acima de 0 tem um trecho que existe no arquivo. Avalia as escolhas e as razões, não a quantidade de técnicas.',
+      '- O avaliador de qualidade pode reconhecer um braço pela quantidade e pela forma dos documentos de processo, mesmo sem os nomes.',
+    ] : []),
     '- Só o braço B tem exceções, em que a etapa seguinte já é a resposta: a escolha do modo de execução quando o plano já existe, o menu final de merge, PR ou manter a branch, e a oferta de corrigir depois que os revisores rodaram. Sem isso ele pagaria duas vezes pelo mesmo trabalho.',
     '- Só o braço D leva o nome da pessoa dentro de uma das etapas, porque a skill `auto` só aceita assim.',
     '- O tempo não inclui o que uma pessoa levaria para ler e responder.',

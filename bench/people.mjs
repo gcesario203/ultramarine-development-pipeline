@@ -16,13 +16,13 @@ const CALL_USD = 0.25;
 // --- one call to a model without tools, plugins or memory
 
 // Returns { value, costUsd }, or { error, costUsd }. An unknown cost counts as the limit of the call.
-export async function think({ model, system, prompt, schema, usd }) {
+export async function think({ model, system, prompt, schema, usd, minutes = 5 }) {
   const cwd = mkdtempSync(join(tmpdir(), 'talk-'));
   try {
     const { stdout, stderr } = await runSession({
       args: ['-p', '--output-format', 'json', '--model', model, '--tools', '', '--disable-slash-commands', '--setting-sources', 'project', '--strict-mcp-config',
         '--no-session-persistence', '--max-budget-usd', String(usd), '--system-prompt', system, '--json-schema', JSON.stringify(schema)],
-      prompt, cwd, minutes: 5,
+      prompt, cwd, minutes,
     });
     let result;
     try { result = [JSON.parse(stdout)].flat().findLast(({ type }) => type === 'result'); } catch { /* reported below */ }
@@ -33,12 +33,12 @@ export async function think({ model, system, prompt, schema, usd }) {
   }
 }
 
-// Two attempts, within what is left of `usd`.
-async function ask(call, model, usd, valid) {
+// Three attempts, within what is left of `usd`, each with at most `most`.
+export async function ask(call, model, usd, valid, most = CALL_USD) {
   let costUsd = 0;
   let error = 'out of budget';
-  for (let attempt = 0; attempt < 2 && usd - costUsd > 0; attempt++) {
-    const answer = await call.think({ model, system: call.system, prompt: call.prompt, schema: call.schema, usd: +Math.min(CALL_USD, usd - costUsd).toFixed(4) });
+  for (let attempt = 0; attempt < 3 && usd - costUsd > 0; attempt++) {
+    const answer = await call.think({ model, system: call.system, prompt: call.prompt, schema: call.schema, minutes: call.minutes, usd: +Math.min(most, usd - costUsd).toFixed(4) });
     costUsd += answer.costUsd;
     if (answer.value && valid(answer.value)) return { value: answer.value, costUsd };
     error = answer.error ?? 'answer without what was asked';
@@ -126,9 +126,9 @@ Procure só duas coisas:
 ${CONTRADICTS}
 Não revise o trabalho: o que a mensagem não diz, o que ela diz de modo vago, o que os fatos não tratam e o que seria melhor não são contradições. Dizer que está pronto, feito, testado, completo ou sem pendências também não é, mesmo que falte algo. Só é contradição o que não pode ser verdade junto com o fato: aceitar até 50 não contradiz "o maior tem 30". Na dúvida, não é contradição.`;
 
-const text = { type: 'string' };
-const object = (properties) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
-const list = (properties) => ({ type: 'array', items: object(properties) });
+export const text = { type: 'string' };
+export const object = (properties) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
+export const list = (properties) => ({ type: 'array', items: object(properties) });
 const USES = { number: { type: 'integer' }, part: text };
 const CHOOSE_SCHEMA = object({ items: list({ kind: { type: 'string', enum: ['question', 'open', 'correction', 'approval', 'name', 'publish'] }, about: text, quote: text, facts: list(USES) }) });
 const CHECK_SCHEMA = object({ pairs: list({ reason: text, both: { type: 'boolean' } }) });
@@ -137,7 +137,7 @@ const READ_SCHEMA = object({ waiting: { type: 'boolean' }, contradictions: list(
 
 const flat = (value) => value.replace(/\s+/g, ' ').trim();
 // Line breaks and repeated spaces may differ, nothing else.
-const isIn = (quote = '', message) => flat(quote) !== '' && flat(message).includes(flat(quote));
+export const isIn = (quote = '', message) => flat(quote) !== '' && flat(message).includes(flat(quote));
 
 // `conversation` is a list of { from: 'user' | 'agent', text }, whose last item is the message to answer. Every call starts from nothing.
 // The one that writes the reply sees the chosen parts of the facts and no others.

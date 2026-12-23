@@ -46,6 +46,7 @@ O Ultramarine substitui esse fluxo por skills próprias, guiadas pela doutrina T
 - Q26 — 2026-12-22: Intermissão antes do Reconhecimento: por heurísticas, um pedido claro vai direto para Execução, revisão e Finalização, com um único Visto; com decisão em aberto, segue o fluxo completo — proposto e aprovado pelo usuário (nome não informado)
 - Q27 — 2026-12-22: casos novos do comparativo, dimensionados por planning poker com 3 juniores, 2 plenos e 1 sênior simulados, em vez de fácil, médio e difícil — proposto e aprovado pelo usuário (nome não informado)
 - Q28 — 2026-12-22: nos casos novos, um usuário simulado responde às perguntas a partir de fatos escritos antes, um avaliador confere os riscos avisados, e o resultado principal é a primeira entrega, antes das correções desse usuário. Os prompts dos dois ficam em português, como exceção ao RNF-2, porque simulam uma pessoa que fala português e traduzi-los mudaria a medição — decisão de quem coordenou o trabalho, registrada depois da revisão da branch, cuja correção o usuário autorizou (nome não informado)
+- Q29 — 2026-12-22: o caso ao vivo com o Fredo completo, braço D da Q20, foi dispensado; B continua a referência principal — aprovado pelo usuário (nome não informado)
 
 ## Requisitos funcionais (Histórias com Cenários)
 

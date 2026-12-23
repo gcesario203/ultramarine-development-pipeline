@@ -65,9 +65,9 @@ If a Lesson would help any project, show the user a text for an Ultramarine Guid
 3. Push the Mission branch, and open the PR with the criteria and their results, only if `authorizes` includes each one. First look at what the push publishes: `git log <remote>/<base>..HEAD`, where the base is the `Base:` of the plan or the default branch (use the local one if the remote does not have it). If any commit is not of this Mission, push nothing: say which, and ask. Name the remote and the branch in the command. Never force. The title has no quotes, `$` or backticks, and the body goes on standard input, so that the shell runs nothing it quotes:
 
 ```bash
-gh pr create --base <base> --title "<title>" --body-file - <<'EOF'
+gh pr create --base <base> --title "<title>" --body-file - <<'PR_BODY_END'
 <criteria and results>
-EOF
+PR_BODY_END
 ```
 
 Merge, deploy, publishing, migration of a shared database and data deletion are never covered by the sign-off, even if `authorizes` mentions them. If the user wants one, ask a single question that names the action and the target, and wait.

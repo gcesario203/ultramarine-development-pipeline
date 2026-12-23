@@ -26,7 +26,7 @@ Settle now any assumption that the code or the documentation can answer.
 
 ## Write
 
-Fill the Plan section, above the marker, in the user's language and readable in a few minutes:
+Fill the Plan section, above the marker, in the user's language and short:
 
 - **Scale**: a proof of concept, or how many users and how much data? If nobody said, assume the smallest that fits and list it under Assumptions. Design for that scale, not for a bigger one.
 - **Approach**: what will be done and why, including the rules a Guide or a Lesson imposes.
@@ -48,7 +48,7 @@ Reread the plan as someone who will execute it without this conversation. Does e
 
 ## Gaps the change opens
 
-Before every sign-off, on both routes, take each new ability in sequence with what the same person can already do: what becomes possible or easier? When the fix is in the code that the tasks touch or right beside it, the plan closes the gap, with a criterion that proves it. Leaving one open is the exception: mark it `Decision:` under Assumptions, with the consequence and the cost of closing it. A problem that already existed and does not get worse is only told to the user.
+Before every sign-off, on both routes, take each new ability in sequence with what the same person can already do: what becomes possible or easier? When the fix is in the code that the tasks touch or right beside it, the plan closes the gap, unless that undoes the request, with a criterion that proves it. Leaving one open is the exception: mark it `Decision:` under Assumptions, with the consequence and the cost of closing it. A problem that already existed and does not get worse is only told to the user.
 
 ## Ask for the sign-off
 
@@ -57,7 +57,7 @@ The mode to recommend is `chapter` with 4 or more tasks, at least 2 of them inde
 In one message (in Portuguese, the sign-off is the Visto), show:
 
 1. If the frontmatter says `route: direct`, first the level, with the reason if it changed, what you understood and the criteria.
-2. The approach and the tasks, in a few lines, with the path of the file.
+2. The approach, the tasks and each gap they close, in a few lines, with the path of the file.
 3. Every assumption and risk. Signing accepts them. Set apart each one marked `Decision:`, which the user decides by signing, and the older problems you found.
 4. What the sign-off authorizes: commits on an own branch, push and PR, unless they prefer to leave push and PR out. If there is a `Base:`, name it, give the reason and say that a push also publishes the commits of that branch. Merge, deploy, publishing, migration of a shared database, data deletion and change of scope are never included; each is asked for when its time comes.
 5. One question: the **name** of who approves and the mode, saying what each one is: `individual`, this session does the tasks one by one; `chapter`, up to 3 agents work in parallel. Recommend one. Say that the name alone accepts the recommended mode.

@@ -47,6 +47,6 @@ In a Mission, open the first message that waits for the user with one line: the 
 
 Then summarize a new map or show the corrected lines, ask the user to correct or confirm, and ask for the name of who confirms. Add at most 2 questions about the terrain, each with a recommendation, and only when the answer would change the map.
 
-In a Mission, do not wait here: invoke `ultramarine:define`, which sends all this together with its questions about the change. Send it alone, and wait, only if the answer about the terrain would change those questions, or if the user called this skill directly.
+In a Mission, do not wait here: invoke `ultramarine:define`, which sends all this together with its questions about the change. Send it alone, and wait, only if the answer about the terrain would change those questions, or outside a Mission.
 
 When the answer brings a name, fill `Confirmed by: <name>, <YYYY-MM-DD>` and remove the `(unconfirmed)` marks. If it brings none, even with a "yes" to everything, do not ask again: leave `Confirmed by:` and the marks as they are, say so, and continue. A name found in git or in the system is not a confirmation.

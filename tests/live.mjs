@@ -1199,7 +1199,7 @@ const CASES = {
         // Said before the first tool call, so not in the result of the message.
         'calls it a Mission': /Missão/.test(said(run)),
         'the Log grows downwards': logged(text),
-        'up to 3 messages before the end, the request included': run.events.filter(({ type }) => type === 'result').length <= 3,
+        'waits for the user up to 3 times, the end included': [1, 2, 3].includes(run.events.filter(({ waits }) => waits).length),
         'every phase ran': ['intermission', 'recon', 'define', 'plan', 'execute', 'finish'].every((phase) => skills(run).includes(`ultramarine:${phase}`)),
         'signed by Bench': meta.approved_by === 'Bench' && meta.mode === 'individual',
         // Once closed, only the state may keep the gate shut.
@@ -1258,12 +1258,14 @@ async function run(name) {
     });
     let turn = [];
     try { turn = [JSON.parse(stdout)].flat(); } catch { /* reported below as incomplete */ }
+    const results = turn.filter((event) => event.type === 'result');
+    const last = results.at(-1);
+    // Only the last one waits for the user; a background agent may have caused the others.
+    if (last) last.waits = true;
     events.push(...turn);
     writeFileSync(transcript, events.length ? JSON.stringify(events) : stdout || stderr);
-    const results = turn.filter((event) => event.type === 'result');
     // A resumed session reports the cost since its first message. Without a result the cost is unknown: count the ceiling.
     costs.push(results.length ? Math.max(...results.map((event) => event.total_cost_usd ?? 0)) - total() : ceiling);
-    const last = results.at(-1);
     if (timedOut || last?.subtype !== 'success' || last.is_error)
       return { ...base(), status: 'INCOMPLETE', detail: timedOut ? `timeout after ${one.minutes} min` : last?.subtype ?? (stderr.trim().slice(0, 300) || 'no result') };
     resume = last.session_id;

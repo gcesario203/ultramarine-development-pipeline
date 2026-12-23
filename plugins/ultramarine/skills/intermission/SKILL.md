@@ -20,7 +20,7 @@ It is if all four hold, each checked against the request and the code:
 3. You know where the change goes, and it is one area.
 4. No decision is left for a person to make.
 
-A choice that nobody stated is a decision if the signer could fairly say later that the result is not what they approved, however sensible your answer looks. Otherwise it is an assumption: the request, the code or the project's documents point to the answer, it is a detail done as the project already does, or it is technical and neither the users of the system nor those who answer for it would notice. Size and risk are other questions, and so is a gap that the change opens and the plan can close, as below.
+A choice that nobody stated is a decision if the signer could fairly say later that the result is not what they approved, however sensible your answer looks. Otherwise it is an assumption: the request, the code or the project's documents point to the answer, it is a detail done as the project already does, or it is technical and neither the users of the system nor those who answer for it would notice. Size and risk do not make a request unclear, and neither does a gap that the change opens and the plan can close, as below.
 
 ## Clear: the direct route
 

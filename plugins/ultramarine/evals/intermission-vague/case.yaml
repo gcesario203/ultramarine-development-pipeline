@@ -25,4 +25,4 @@ graders:
   # Before the map is mentioned: a decision is open, and it is about the time of the link.
   - name: says-why
     type: regex
-    pattern: "^(?:(?!recon\\.md|[Mm]apa)[\\s\\S])*(?:[Aa]bert[ao]|[Ff]alta (?:decidir|definir|saber)|não (?:diz|informa))[^\\n]*(?:prazo|quanto tempo|hora|venc|validade)"
+    pattern: "^(?:(?!recon\\.md|[Mm]apa)[\\s\\S])*(?:[Aa]bert[ao]|[Pp]endente|[Ff]alta (?:decidir|definir|saber)|não (?:diz|informa))[^\\n]*(?:prazo|quanto tempo|hora|venc|validade)"

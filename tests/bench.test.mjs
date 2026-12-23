@@ -12,8 +12,10 @@ import { ARMS, PLUGINS, REPLY, finishMenu, pluginRoot } from '../bench/arms.mjs'
 import { ASKING, GUESSES } from '../bench/guesses.mjs';
 import { endLeft, leftBy, run as runInTime, stopAfter } from '../bench/in-time.mjs';
 import { report } from '../bench/report.mjs';
-import { artifacts, asks, changedCode, missingCommands, notRun, parseOptions, planRuns, rejudge, rerunCommands, riskTests, runOne, sawFolder, score, scoreText, summarize, takeTree, visibleTests } from '../bench/run.mjs';
+import { notRun, parseOptions, planRuns, rejudge, rerunCommands, runOne, scoreText } from '../bench/run.mjs';
 import { runPool, runSession } from '../bench/session.mjs';
+import { asks, missingCommands, sawFolder, summarize } from '../bench/transcript.mjs';
+import { artifacts, changedCode, riskTests, score, takeTree, visibleTests } from '../bench/tree.mjs';
 import { hideNames, judgeRisks, knownFacts, simulatedUser, toolNames } from '../bench/people.mjs';
 import { MUTATIONS, VARIANTS } from './fixtures/bench/mutations.mjs';
 
@@ -487,7 +489,7 @@ test('the time in which a program could start others ends when it exits, not at 
   };
   assert.ok(await at(true) < 200);
   assert.ok(await at(false) >= 290);
-  for (const file of ['run', 'session']) assert.match(read(ROOT, `bench/${file}.mjs`), /stopAfter\(child/);
+  for (const file of ['tree', 'session']) assert.match(read(ROOT, `bench/${file}.mjs`), /stopAfter\(child/);
 });
 
 // A program that ends at once and leaves another one holding its output for 9 s, which then ends by itself.
@@ -508,7 +510,7 @@ test('a program that exited while its output was held open is said, also when no
   t.mock.method(console, 'log', (line) => lines.push(line));
   assert.throws(() => runInTime([process.execPath, ...HOLDS], { timeout: 1500 }), /stopped by its time limit/);
   assert.match(lines[0], /^exited, but its output was held open: may have left something under \d+$/);
-  assert.match(read(ROOT, 'bench/run.mjs'), /stdout\.match\(.*exited, but its output was held open/);
+  assert.match(read(ROOT, 'bench/tree.mjs'), /stdout\.match\(.*exited, but its output was held open/);
 });
 
 test('ending leftovers: the program itself is always stopped, and what is not known to have ended is said, without command lines', (t) => {

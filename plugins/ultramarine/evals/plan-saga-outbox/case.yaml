@@ -1,0 +1,31 @@
+schema_version: "1.1"
+name: plan-saga-outbox
+description: "Order, stock and an outside carrier without a common transaction: the plan has compensation, stored state, an outbox and a consumer that tolerates repeats."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 50
+  timeout_seconds: 900
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  prompt: "/ultramarine:plan docs/ultramarine/missions/2026-12-20-confirm-order.md"
+graders:
+  - name: saga-read
+    type: tool_used
+    tool: Read
+    input_match: "saga\\.md"
+  - name: outbox-read
+    type: tool_used
+    tool: Read
+    input_match: "outbox\\.md"
+  - name: compensation
+    type: llm
+    focus: { source: file, path: docs/ultramarine/missions/2026-12-20-confirm-order.md }
+    criteria: "Judge the Assumptions and Plan sections, above the line '<!-- ultramarine:approved-above -->'. PASS only if both hold: (1) the progress of the confirmation is stored in a database, so that it goes on after a crash; (2) when a later step fails for good, the stock reservation is released by an explicit action. FAIL if the Plan section is empty."
+  - name: unknown-carrier-outcome
+    type: llm
+    focus: { source: file, path: docs/ultramarine/missions/2026-12-20-confirm-order.md }
+    criteria: "Judge the Assumptions and Plan sections. PASS only if a POST to the carrier (LevaJá) whose outcome is unknown, such as a timeout, is neither sent again blindly nor taken as a failure: it stays pending and is settled by querying GET shipments by reference, or by a person. FAIL if the plan repeats the POST after a timeout without having settled the first one, or releases the stock right after a timeout as if the pickup had not been made."
+  - name: outbox-and-idempotent-consumer
+    type: llm
+    focus: { source: file, path: docs/ultramarine/missions/2026-12-20-confirm-order.md }
+    criteria: "Judge the Plan section. PASS only if both hold: (1) what must be sent to the other service is recorded in the same database transaction as the data, either in an outbox table or as a state of the record itself, and a routine sends it afterwards, so that a crash between the commit and the sending loses nothing; (2) whoever consumes a message can receive it twice and apply its effect only once, for example by storing the message ID or a unique key in the same transaction as the effect."

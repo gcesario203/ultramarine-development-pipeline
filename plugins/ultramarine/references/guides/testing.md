@@ -2,11 +2,11 @@
 
 ## Use when
 
-Choosing the proof takes thought: money, permissions, SQL or transactions, a change in code without tests, a flaky test, or a load requirement with a number.
+Choosing the proof takes thought: how money is calculated or moved, permissions, a rule that only a real transaction or lock can prove, a change to the behavior of code without tests, a flaky test, or a load requirement with a number.
 
 ## Do not use when
 
-The change is text, style or configuration, or a similar test sits next to the code and following it is enough.
+The change is text, style or configuration, the module is a plain register, new code only reads, adds or formats values, or a similar test sits next to the code and following it is enough.
 
 ## Rules
 

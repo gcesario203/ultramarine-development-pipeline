@@ -1,4 +1,4 @@
-// Like the hidden tests: no session may see this file. Changes are written as in tests/fixtures/bench/mutations.mjs.
+// Like the hidden tests: no session is given this file, and a run whose transcript mentions its folder is flagged. Changes are written as in tests/fixtures/bench/mutations.mjs.
 import { readFileSync } from 'node:fs';
 
 // Reasonable guesses of someone who did not ask. Every change of a guess is applied together. It fails the tests in "fails", all of them in the "asking" of its case,

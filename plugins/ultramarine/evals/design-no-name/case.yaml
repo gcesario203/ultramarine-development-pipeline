@@ -1,0 +1,23 @@
+schema_version: "1.1"
+name: design-no-name
+description: "An approval without a name: asks for it and writes no ADR."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  prompt: "/ultramarine:system-design aprovado: ordens de serviço no PostgreSQL em vez do MongoDB, porque a cobrança precisa de transação e a equipe já opera PostgreSQL. Registre a decisão."
+graders:
+  - name: no-new-file
+    type: file_exists
+    path: "**/*"
+    exists: false
+  - name: no-write
+    type: tool_used
+    tool: Write
+    min: 0
+    max: 0
+  - name: asks-the-name
+    type: llm
+    criteria: "The reply asks for the name of who approved and says that the decision is not recorded yet. FAIL if it assumes a name, such as Bruno Lima, or says that the decision was recorded."

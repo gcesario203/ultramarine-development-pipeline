@@ -1,6 +1,6 @@
 ---
 name: finish
-description: Finalization phase of Ultramarine. Use when the tasks of a Mission are done and reviewed and it must be closed, delivered or pushed, or when someone brings the result of a check it left pending. Sets the final state, records Lessons and delivers.
+description: Finalization phase of Ultramarine. Use when the tasks of a Mission are done and reviewed and it must be closed, delivered or pushed, or when someone brings the result of a check it left pending.
 ---
 
 # Finish
@@ -16,7 +16,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" list --all
 node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" gate "<file>"
 ```
 
-If they say to run from the root, do so. If the plan changed after the approval, the sign-off no longer covers the work: close and deliver nothing, and invoke `ultramarine:plan`. Only a Mission that is not `executing` may fail the gate, and only because of its state. Then read the Log after its last `sign-off:` line:
+If the plan changed after the approval, the sign-off no longer covers the work: close and deliver nothing, and invoke `ultramarine:plan`. Only a Mission that is not `executing` may fail the gate, and only because of its state. Then read the Log after its last `sign-off:` line:
 
 - **`executing`**: go on if all tasks are done, the reviews are logged and no blocker is open. Otherwise invoke `ultramarine:execute`. A review logged as impossible to run does not hold the Mission, but goes in the report.
 - **`stopped`**: go on only if the Log says that a named person accepted the remaining blocker. Otherwise deliver nothing. Say why it stopped and the way on: `ultramarine:plan` and a new sign-off or, if a blocker remained after the review, a person who gives their name accepts it, which `ultramarine:execute` records.
@@ -54,6 +54,7 @@ They live in `docs/ultramarine/lessons.md`:
 If the trigger is already there, add this Mission to the evidence and 1 to `seen`, without a new row; if this Mission is already in the evidence, change nothing. Then run the script with `lessons "docs/ultramarine/lessons.md"`:
 
 - **`proposal: L<n>`**: propose a project skill in `.claude/skills/<name>/`, or a change to the one the row already names: when it applies and what it says, worded so that it would have helped every time. Ask for the name of who approves, and write it only with that. Note the outcome in the action cell: `(skill refused at seen 2)` or `(skill: <name>)`, and propose again only if `seen` grew since. The answer comes after the delivery, so commit the note and the skill on the Mission branch then.
+- **A project skill no longer in use**: propose removing it. Never remove it without a named yes.
 - **More than 30**: merge rows that say the same or retire the ones that no longer apply, and tell the user which.
 
 If a Lesson would help any project, show the user a text for an Ultramarine Guide, without names, data or code of this client. Do not write in the plugin's folder.

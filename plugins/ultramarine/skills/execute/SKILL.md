@@ -16,7 +16,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" list
 node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" gate "<file>"
 ```
 
-If they say to run from the root, do so. If the gate fails or cannot run, change no code, say which sign-off is missing or stale, and point to `ultramarine:plan`; if the state is `stopped`, give the choices under "When to stop". Never repair the approval yourself.
+If the gate fails or cannot run, change no code, say which sign-off is missing or stale, and point to `ultramarine:plan`; if the state is `stopped`, give the choices under "When to stop". Never repair the approval yourself.
 
 If the Mission has no branch yet (`working tree`, or a branch whose name does not end with the slug), in this order, before any code:
 
@@ -56,7 +56,7 @@ Log each failure: a check that does not pass once the task was considered ready,
 
 ## Review once
 
-With all tasks committed, dispatch one `ultramarine:reviewer`. Add `ultramarine:security-reviewer` only if the change touches authentication, personal data, upload, an exposed endpoint, or money charged, paid, refunded, held or owed; a report that only reads amounts does not count. Give them only:
+With all tasks committed, dispatch one `ultramarine:reviewer`. Add `ultramarine:security-reviewer` only if the change touches authentication, personal data, upload or an exposed endpoint, or affects how money is calculated, charged, moved or stored; one that only displays or reads amounts does not count. Pass them the `strong` model. Give them only:
 
 - the command that shows the diff from the same base: `git diff <base>...HEAD -- ":/" ":(top,exclude)docs/ultramarine"`
 - the criteria, copied

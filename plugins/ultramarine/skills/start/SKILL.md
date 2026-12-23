@@ -40,7 +40,7 @@ Before a new Mission or Campaign, or to resume one:
 node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" list --all
 ```
 
-Each line has state, branch or `working tree`, path and title. That copy is the current one; if its branch is not checked out, read it with `git show <branch>:<path>`. If it says to run from the root, do so. If it cannot run, read the frontmatter of `docs/ultramarine/missions/*.md`.
+Each line has state, branch or `working tree`, path and title. That copy is the current one; if its branch is not checked out, read it with `git show <branch>:<path>`. "Run from the root" is not "no Mission". If it cannot run, read the frontmatter of `docs/ultramarine/missions/*.md`.
 
 - **Result of a pending check** (`partial`): invoke `ultramarine:finish`.
 - **Unfinished delivery**: a closed Mission marked `uncommitted`, or marked `not pushed` when its `authorizes` includes push. Say so, invoke `ultramarine:finish` and then go on with the request.
@@ -78,7 +78,7 @@ A Campaign only divides the work; it writes no code.
 
 1. If the repository already has code, invoke `ultramarine:recon`.
 2. Show a first list of Missions along with the questions that could change it: up to 5 per round, up to 3 rounds, each with options and a recommendation. Then wait.
-3. Write `docs/ultramarine/campaigns/<YYYY-MM-DD>-<slug>.md`: the goal, what is out of scope, remaining assumptions, and a table `| Mission | Slug | Depends on |`. Each Mission must fit one cycle of the five phases.
+3. Write `docs/ultramarine/campaigns/<YYYY-MM-DD>-<slug>.md`: the goal, what is out of scope, remaining assumptions, and a table `| Mission | Slug | Depends on |`. Each Mission must fit one cycle of the six phases, four on the direct route.
 4. Ask for approval, for the name of who approves, and whether to commit this index on the default branch. A plain yes approves the list; do not ask for the name again. Write in the index the date and the name, or that the name was not given. Commit it alone, only with a yes to that, and stop there.
 
 From then on the index does not change. Each Mission runs by itself through section 4, with its own sign-off and a file named with the slug of its row. When the user returns to a Campaign, match its slugs with the list in section 3, show the state of each Mission and suggest the next one whose dependencies are done. If a dependency is `partial`, say what is pending in it and ask whether to go on.

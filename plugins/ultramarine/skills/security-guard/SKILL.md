@@ -48,8 +48,8 @@ Add no finding to fill the report. If you kept a Git status, compare it now and 
 Answer in the conversation and create no file, unless the user asks for one. In this order:
 
 1. **Verdict** in one or two sentences, then the scope: surfaces audited, not applicable, and what was not read.
-2. **Table** of findings, most severe first: number, severity, category, place (`file:line`), problem.
-3. **Each finding**, with every field that the auditor returned.
+2. **Table** of findings, most severe first: number, severity, category, place (`file:line`), problem, evidence, exploitation, impact and fix, each in a few words.
+3. **Details**, by finding number, only for what does not fit in the table, such as long evidence or the steps of an exploitation. Lose nothing that the auditor returned.
 4. **Suspicions**, apart and without severity: what raised each one and what would confirm it.
 5. **What to do**: what blocks publishing (every CRITICAL and HIGH), what is urgent (MEDIUM), what is hardening (LOW); then the steps in order, with dependencies, such as replacing a leaked key before removing it from the code; and the tests that would prove each fix, starting with the refusal that is missing today.
 

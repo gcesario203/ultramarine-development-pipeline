@@ -92,8 +92,8 @@ test('a view without promotions says so', async (t) => {
   if (await until(speaks, Boolean, 1500)) return;
   const node = await control(page, 'new');
   if (node) await page.click(node);
-  // Without the control nobody gets to the empty view.
-  assert.ok(await until(speaks) || (!node && (await page.titles(others)).length > 0), `${await lines(page)}`);
+  // Without the control nobody gets to the empty view. The same words in a sentence are no control.
+  assert.ok(await until(speaks) || (!(await accessibleControl(page, 'new')) && (await page.titles(others)).length > 0), `${await lines(page)}`);
 });
 
 test('the views change with the keyboard, and a screen reader knows which one is on', async (t) => {

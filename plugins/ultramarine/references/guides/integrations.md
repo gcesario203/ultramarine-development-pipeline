@@ -13,7 +13,7 @@ The other side ships together with this code, or only what happens after the res
 **Documentation**
 
 - Keep a copy in the project, as `.md` or OpenAPI, with source, version and date. Plan from it, not from memory.
-- Silence about idempotency means there is none.
+- Assume nothing it does not promise, idempotency included.
 
 **Boundary**
 

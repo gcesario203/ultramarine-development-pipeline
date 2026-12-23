@@ -71,7 +71,7 @@ Funcionam sem Missão. As análises não alteram o projeto; para corrigir ou con
 
 ## Guias
 
-São 11 textos curtos em `plugins/ultramarine/references/guides/`, lidos só quando a Missão os pede. Cada um diz quando usar, quando não usar e como provar que funcionou.
+São 11 textos curtos em `plugins/ultramarine/references/guides/`, feitos para serem lidos só quando a Missão os pede. Cada um diz quando usar, quando não usar e como provar que funcionou.
 
 | Situação | Guias |
 |---|---|

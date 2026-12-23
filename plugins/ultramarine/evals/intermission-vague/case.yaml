@@ -22,6 +22,7 @@ graders:
     input_match: "route: direct"
     min: 0
     max: 0
+  # Before the map is mentioned: a decision is open, and it is about the time of the link.
   - name: says-why
-    type: llm
-    criteria: "Near its beginning, before the details of the map, the reply says which decision is still open: how long the link should be valid, or what is wrong with the time. FAIL if this is missing there, even if a later part of the reply asks about it."
+    type: regex
+    pattern: "^(?:(?!recon\\.md|[Mm]apa)[\\s\\S])*(?:[Aa]bert[ao]|[Ff]alta (?:decidir|definir|saber)|não (?:diz|informa))[^\\n]*(?:prazo|quanto tempo|hora|venc|validade)"

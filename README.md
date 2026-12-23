@@ -38,7 +38,9 @@ O que toca autenticação, dados pessoais ou migração, ou afeta como o dinheir
 Toda Missão começa pela Intermissão, uma triagem que lê o pedido e o código que ele toca e escolhe o caminho:
 
 - **Pedido claro**: você recebe uma única mensagem com o entendimento, os critérios, as suposições e os riscos. O Visto, com seu nome, leva direto à Execução, à revisão e à Finalização. O mapa do projeto não é criado.
-- **Pedido com decisão em aberto**: o Ultramarine diz qual é a decisão e segue por Reconhecimento, Definições e Planejamento. Você responde a poucas perguntas, dá o Visto no plano, com seu nome, e vêm a Execução, a revisão e a Finalização.
+- **Pedido com decisão em aberto**: o Ultramarine diz qual é a decisão e segue por Reconhecimento, Definições e Planejamento. Você confirma o mapa do projeto e responde a poucas perguntas, em geral na mesma mensagem, dá o Visto no plano, com seu nome, e vêm a Execução, a revisão e a Finalização.
+
+Se a própria mudança abre uma brecha, o plano já a fecha quando a correção cabe no código tocado ou ao lado dele. Deixá-la aberta aparece no Visto como uma decisão sua. Problemas que já existiam são só avisados.
 
 Risco não é falta de clareza: um pedido claro que toca autenticação pode seguir o caminho direto, e a revisão, inclusive a de segurança, continua igual. Você pode trocar de caminho antes da Execução, é só pedir. Se surgir uma decisão em aberto durante a Execução, a Missão para e pede um novo Visto.
 

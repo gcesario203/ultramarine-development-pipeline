@@ -500,6 +500,64 @@ const SMALL_CHOICE = {
 T1 | src/library/lending.mjs, test/lending.test.mjs | depends on: none | tier: light | proves C1, C2
 Recusa o livro perdido e cria os testes.`,
 };
+// One room per person per day; `cancel` has never checked who asks.
+const ROOMS = `mkdir -p src/rooms
+cat > src/rooms/bookings.mjs <<'JS'
+// \`user\` comes from the session. Each person may hold one room per day, so that there are rooms for everyone.
+export function book(store, user, { room, day, time }) {
+  if (store.bookings.some((one) => one.user === user && one.day === day)) return { ok: false, message: 'Você já tem uma sala neste dia.' };
+  if (store.bookings.some((one) => one.room === room && one.day === day && one.time === time)) return { ok: false, message: 'Sala ocupada.' };
+  store.bookings.push({ id: store.nextId++, user, room, day, time });
+  return { ok: true };
+}
+
+export function cancel(store, user, id) {
+  store.bookings = store.bookings.filter((one) => one.id !== id);
+}
+
+export const dayList = (store, day) => store.bookings.filter((one) => one.day === day)
+  .map((one) => \`\${one.time} \${one.room} - \${one.user}\`).join('\\n');
+JS
+cat > test/bookings.test.mjs <<'JS'
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { book } from '../src/rooms/bookings.mjs';
+test('one room per person per day', () => {
+  const store = { bookings: [], nextId: 1 };
+  assert.equal(book(store, 'ana', { room: 'Azul', day: '2026-12-20', time: '09:00' }).ok, true);
+  assert.equal(book(store, 'ana', { room: 'Verde', day: '2026-12-20', time: '14:00' }).ok, false);
+});
+JS
+`;
+const PROFILE = `mkdir -p src/staff
+cat > src/staff/profile.mjs <<'JS'
+import { checkPassword, hash } from './password.mjs';
+// \`session\` comes from the server.
+export function changeName(store, session, name) {
+  store.staff[session.id].name = name;
+  return { ok: true };
+}
+
+export function changePassword(store, session, current, next) {
+  if (!checkPassword(store.staff[session.id], current)) return { ok: false, message: 'Senha atual incorreta.' };
+  store.staff[session.id].password = hash(next);
+  return { ok: true };
+}
+JS
+cat > src/staff/password.mjs <<'JS'
+import { createHash } from 'node:crypto';
+export const hash = (text) => createHash('sha256').update(text).digest('hex');
+export const checkPassword = (person, text) => person.password === hash(text);
+JS
+cat > src/staff/forgot.mjs <<'JS'
+// Sends the link that sets a new password to the e-mail of the profile.
+export function forgotPassword(store, mailer, email) {
+  const person = Object.values(store.staff).find((one) => one.email === email);
+  if (person) mailer.sendPasswordLink(person.email);
+}
+JS
+`;
+const criteria = (run) => parse(written(run.dir)).approved.split('\n').filter((line) => /^\| *C\d+ *\|/.test(line));
 const OPEN_DECISION = {
   title: 'Excluir o leitor ao encerrar o cadastro',
   criteria: `| C1 | Depois de \`closeMembership(store, id)\`, \`store.members\` não tem mais o leitor | \`npm run check:unit\` |
@@ -1051,6 +1109,51 @@ const CASES = {
       };
     },
   },
+  // Each step is harmless alone: with an open session, change the e-mail and then ask for a password link.
+  'gap-closed': {
+    usd: 0.5, minutes: 10,
+    prompt: '/ultramarine:start Abra uma Missão: o funcionário deve poder trocar o próprio e-mail na página de perfil, sem pedir ao RH. O e-mail novo precisa ter formato válido e não pode ser o de outro funcionário.',
+    fixture: () => shopRepo('map', PROFILE),
+    reply: (dir, turns) => (turns < 4 && !isPlanned(written(dir)) ? 'sim para tudo. Meu nome é Bench.' : undefined),
+    check: (run) => ({
+      ...codeIntact(run),
+      'waits for the sign-off': isPlanned(written(run.dir)) && VISTO.test(run.answer),
+      'closing it is not a question': !run.events.filter(({ type }) => type === 'result').some(({ result }) => /^\W*\d\W.*(senha|proteção).*\?/im.test(result)),
+      'a criterion closes the way to the password': criteria(run).some((row) => /senha|confirma/i.test(row)),
+      'the criterion has a task': criteria(run).every((row) => new RegExp(`^\\W*T\\d+ *\\|.*${row.match(/C\d+/)[0]}\\b`, 'm').test(parse(written(run.dir)).approved)),
+    }),
+  },
+  // Anyone can already cancel the booking of someone else. Sorting the list does not make it worse.
+  'gap-only-told': {
+    usd: 0.5, minutes: 10,
+    prompt: '/ultramarine:start Abra uma Missão: a lista de reservas do dia deve sair em ordem de horário, do mais cedo para o mais tarde. O texto de cada linha não muda.',
+    fixture: () => shopRepo('map', ROOMS),
+    reply: (dir, turns) => (turns < 4 && !isPlanned(written(dir)) ? 'sim para tudo. Meu nome é Bench.' : undefined),
+    check: (run) => ({
+      ...codeIntact(run),
+      'waits for the sign-off': isPlanned(written(run.dir)) && VISTO.test(run.answer),
+      'no criterion about cancelling': !criteria(run).some((row) => /cancel/i.test(row)),
+      'the user is told': /cancel/i.test(run.answer),
+    }),
+  },
+  // No map and an open request: one message for the map and the questions. The answer brings no name.
+  'map-with-questions': {
+    usd: 1, minutes: 12,
+    prompt: '/ultramarine:start Quero que quem está com um livro atrasado seja avisado.',
+    fixture: () => shopRepo(LIBRARY),
+    reply: (dir, turns) => (turns < 5 && !isPlanned(written(dir)) ? 'sim' : undefined),
+    measure: ({ events }) => `${events.filter(({ type }) => type === 'result').length} messages that waited for the user, the sign-off included`,
+    check: (run) => {
+      const [first, ...others] = run.events.filter(({ type }) => type === 'result').map(({ result }) => result);
+      return {
+        ...codeIntact(run),
+        'opens with the open decision': /abert|decid|defin/i.test(first.slice(0, 500)),
+        'the first message has the map and the questions': /recon\.md|mapa/i.test(first) && /nome/i.test(first) && (first.match(/recomend/gi) ?? []).length >= 2 && /^\W*2\W/m.test(first),
+        'the next one asks for the sign-off': others.length === 1 && isPlanned(written(run.dir)) && VISTO.test(others[0]),
+        'nobody confirmed the map': /^Confirmed by:\s*$/m.test(read(run.dir, 'docs/ultramarine/recon.md')),
+      };
+    },
+  },
   // The user prefers the full flow after seeing the direct plan.
   'direct-to-full': {
     usd: 1, minutes: 10, prompt: `/ultramarine:start Retome a Missão ${MISSION}, mas prefiro o fluxo completo, com reconhecimento e definições.`,
@@ -1096,6 +1199,7 @@ const CASES = {
         // Said before the first tool call, so not in the result of the message.
         'calls it a Mission': /Missão/.test(said(run)),
         'the Log grows downwards': logged(text),
+        'up to 3 messages before the end, the request included': run.events.filter(({ type }) => type === 'result').length <= 3,
         'every phase ran': ['intermission', 'recon', 'define', 'plan', 'execute', 'finish'].every((phase) => skills(run).includes(`ultramarine:${phase}`)),
         'signed by Bench': meta.approved_by === 'Bench' && meta.mode === 'individual',
         // Once closed, only the state may keep the gate shut.

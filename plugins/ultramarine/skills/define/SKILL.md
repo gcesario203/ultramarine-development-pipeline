@@ -11,9 +11,9 @@ Settle what must be solved, for whom, and how everyone will know it is solved. H
 
 Read `docs/ultramarine/recon.md` (invoke `ultramarine:recon` first if it is missing, or if `Confirmed by:` is empty and this conversation has not asked for it) and the code involved. What they answer is not a question for the user.
 
-Look for gaps in five places: actors, data, artifacts (screens, files, endpoints), non-functional requirements, and out of scope. Ask only where a different answer would change the result.
+Look for gaps in five places: actors, data, artifacts (screens, files, endpoints), non-functional requirements, and out of scope. Ask only where a different answer would change the result. Do not ask whether to close a gap that this change itself opens, when the fix is in the code it touches or right beside it: write the criterion and say so.
 
-Send at most 5 questions in one message and wait. Number them, give each its options, and say which one you recommend and why. Tell the user that "yes" accepts every recommendation. For example:
+Send at most 5 questions in one message and wait. If `ultramarine:recon` left a map to confirm, the same message carries it, in this order: a first line with the level and the decision still open, before any account of what you did; the map with its request for a name; the questions, those about the terrain included in the 5. Number them, give each its options, and say which one you recommend and why. Tell the user that "yes" accepts every recommendation. For example:
 
 > 1. Who can export the report?
 >    a) Only finance (recommended: today only they open this screen)

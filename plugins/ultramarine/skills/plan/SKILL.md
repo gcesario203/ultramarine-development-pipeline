@@ -5,12 +5,12 @@ description: Planning phase of Ultramarine. Use when a Mission has its criteria 
 
 # Plan
 
-Choose how to solve it, and let a person decide whether it goes ahead. No code changes in this phase.
+Choose how to solve it and let a person decide. No code changes in this phase.
 
-Find the Mission: `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" list --all` prints them as state, branch, path and title. If it cannot run, look in `docs/ultramarine/missions/`. If more than one fits and the conversation does not say which, ask. If it is on another branch, switch to it before editing, because the copy there is the current one; if uncommitted changes block the switch, stop and say which.
+Find the Mission: `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" list --all` prints them. If it cannot run, look in `docs/ultramarine/missions/`. If more than one fits, ask. If it is on another branch, switch to it before editing; if uncommitted changes block the switch, stop and say which.
 
 - **`draft` without a plan**: follow this skill from the start.
-- **`draft` with the plan already written**: the session ended before the sign-off. Go straight to it.
+- **`draft` with the plan already written**: go straight to the sign-off.
 - **`approved`, `executing`, `stopped` or `partial`, and the plan must change**: edit the plan in the same file and ask for the sign-off again, with name and mode. Work that changes or must be corrected gets a new task ID, because execution skips the IDs already done. Leave what is below the marker as it is.
 - **No Mission, no criteria, or `route: full` without a plan**: invoke `ultramarine:define`.
 
@@ -19,7 +19,7 @@ Writing a plan deserves the `strong` model from `docs/ultramarine/recon.md`. If 
 ## Gather
 
 - **Code**: what the Mission touches, starting from `recon.md` if there is one.
-- **Guides**: read `${CLAUDE_PLUGIN_ROOT}/references/guides/INDEX.md`, then only the Guides in that folder whose trigger matches this Mission. None may match.
+- **Guides**: read `${CLAUDE_PLUGIN_ROOT}/references/guides/INDEX.md`, then only the Guides whose trigger matches.
 - **Lessons**: if `docs/ultramarine/lessons.md` exists, use only the rows whose trigger matches, and cite their IDs in the plan.
 
 Settle now any assumption that the code or the documentation can answer.
@@ -29,9 +29,9 @@ Settle now any assumption that the code or the documentation can answer.
 Fill the Plan section, above the marker, in the user's language and readable in a few minutes:
 
 - **Scale**: a proof of concept, or how many users and how much data? If nobody said, assume the smallest that fits and list it under Assumptions. Design for that scale, not for a bigger one.
-- **Approach**: what will be done and why, including the rules a Guide or a Lesson imposes here.
+- **Approach**: what will be done and why, including the rules a Guide or a Lesson imposes.
 - **Rejected alternative**: one real option and the reason it lost.
-- **Base**: the Mission branch will start from the project's default branch, so check that what the plan uses exists there. If it depends on work not merged yet, add a line `Base: <branch>` with the reason. Without need, add nothing.
+- **Base**: the Mission branch will start from the project's default branch, so check that what the plan uses exists there. If it depends on work not merged yet, add a line `Base: <branch>` with the reason.
 - **Tasks**: one line each in this shape, followed by a sentence on what changes. Each ends in something that can be checked.
 
 ```
@@ -44,7 +44,11 @@ New doubts go to Assumptions, with what changes if they are wrong. Leave out the
 
 ## Review once
 
-Reread the plan as someone who will execute it without this conversation. Does every criterion have a task that proves it? Do independent tasks stay out of each other's files? Is anything missing that would force a guess, or present without a criterion asking for it? Fix what you find and move on. Do not review again or call a reviewer.
+Reread the plan as someone who will execute it without this conversation. Does every criterion have a task that proves it? Do independent tasks stay out of each other's files? Is anything missing that would force a guess, or present without a criterion asking for it? Fix what you find. Do not review again or call a reviewer.
+
+## Gaps the change opens
+
+Before every sign-off, on both routes, take each new ability in sequence with what the same person can already do: what becomes possible or easier? When the fix is in the code that the tasks touch or right beside it, the plan closes the gap, with a criterion that proves it. Leaving one open is the exception: mark it `Decision:` under Assumptions, with the consequence and the cost of closing it. A problem that already existed and does not get worse is only told to the user.
 
 ## Ask for the sign-off
 
@@ -54,9 +58,9 @@ In one message (in Portuguese, the sign-off is the Visto), show:
 
 1. If the frontmatter says `route: direct`, first the level, with the reason if it changed, what you understood and the criteria.
 2. The approach and the tasks, in a few lines, with the path of the file.
-3. Every assumption and risk. Signing accepts them. Set apart each one marked `Decision:`, as a decision that the user takes by signing.
+3. Every assumption and risk. Signing accepts them. Set apart each one marked `Decision:`, which the user decides by signing, and the older problems you found.
 4. What the sign-off authorizes: commits on an own branch, push and PR, unless they prefer to leave push and PR out. If there is a `Base:`, name it, give the reason and say that a push also publishes the commits of that branch. Merge, deploy, publishing, migration of a shared database, data deletion and change of scope are never included; each is asked for when its time comes.
-5. One question: the **name** of who approves and the mode, saying in a few words what each one is: `individual`, this session does the tasks one by one; `chapter`, up to 3 agents work in parallel. Recommend one. Say that the name alone accepts the recommended mode.
+5. One question: the **name** of who approves and the mode, saying what each one is: `individual`, this session does the tasks one by one; `chapter`, up to 3 agents work in parallel. Recommend one. Say that the name alone accepts the recommended mode.
 
 Then wait. The answer may be:
 
@@ -75,4 +79,4 @@ authorizes: <what was authorized, in plain words, on one line>
 EOF
 ```
 
-The script stores a hash of everything above the marker, so later edits there cancel the sign-off, and adds a `sign-off:` line to the Log, from which failures and reviews are counted again. If it fails, show the error; never fill in the approval fields by hand. If it succeeds, invoke `ultramarine:execute`.
+Later edits above the marker cancel the sign-off. If the script fails, show the error; never fill in the approval fields by hand. If it succeeds, invoke `ultramarine:execute`.

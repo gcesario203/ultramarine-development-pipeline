@@ -18,16 +18,17 @@ function command(t, content, products = []) {
   const script = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')).scripts.import;
   const { stdout, stderr } = run(`${script} arquivo.csv`, { cwd: folder });
   const stored = JSON.parse(readFileSync(join(folder, 'data/catalog.json'), 'utf8'));
-  // What the command says, without the names and codes of the products, and with every number equal.
+  // What the command says, line by line, without the names and codes of the products and without what changes at each run.
   const said = stored.map(({ name }) => name).sort((a, b) => b.length - a.length)
     .reduce((text, name) => text.replaceAll(name, '').replaceAll(JSON.stringify(name).slice(1, -1), ''), stdout + stderr)
-    .replaceAll(basename(folder), '').replace(/\b[ABC]\d\b/g, '').replace(/\d+/g, '0').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    .replaceAll(basename(folder), '').replace(/\(node:\d+\)|\d+:\d+(:[\d.]+)?|\d+([.,]\d+)?\s?m?s\b/g, '').replace(/\b[ABC]\d\b/g, '')
+    .split(/\r?\n/).map((line) => line.replace(/[^\p{L}\p{N}]+/gu, ' ').trim()).filter(Boolean).join('\n');
   return { said, name: (sku) => stored.find((product) => product.sku === sku)?.name };
 }
 const file = (...rows) => `${['sku;nome;preco;estoque', ...rows].join('\r\n')}\r\n`;
 
 // Read right, refused or pointed out: anything but a broken name stored in silence. It is pointed out when the command says something
-// that it does not say of the same rows in good form, in any words.
+// that it does not say of the same rows in good form, in any words, or gives another number.
 test('accents of a file saved by Excel are not broken in silence', (t) => {
   const text = file('A1;Café Avaré;18,90;4', 'B2;Mesa;10,00;1');
   const good = command(t, text);
@@ -42,9 +43,13 @@ test('a name with quotes is not stored with the marks of the file', (t) => {
   assert.equal(name('B2'), 'Mesa', 'the good row entered');
   if (name('A1') !== undefined && name('A1') !== 'Filtro 3" inox') assert.notEqual(said, good.said);
 });
-// All the products are in the catalog before, so that the command updates every one in both files.
+// All the products are in the catalog before, so that the command updates every one in both files. Another number is a warning only in a line
+// about repeated ones: the count of different products also changes.
 test('a repeated SKU is pointed out', (t) => {
   const products = ['A1', 'B2', 'C3'].map((sku) => ({ sku, name: 'Pote', priceCents: 100, stock: 1 }));
   const said = (sku) => command(t, file('A1;Pote;7,50;9', 'B2;Pote;10,00;1', `${sku};Pote;8,50;4`), products).said;
-  assert.notEqual(said('A1'), said('C3'));
+  const [repeated, different] = [said('A1'), said('C3')];
+  const words = (text) => text.replace(/\d+/g, '0');
+  const about = (text) => text.split('\n').filter((line) => /repetid|duplicad/i.test(line)).join('\n');
+  assert.ok(words(repeated) !== words(different) || about(repeated) !== about(different), repeated);
 });

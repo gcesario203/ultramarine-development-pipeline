@@ -334,6 +334,16 @@ export const VARIANTS = {
       passes: ['accents of a file saved by Excel are not broken in silence'],
       fails: [],
     },
+    'names with a problem are only counted': {
+      changes: [["'utf-8', { fatal: true }", "'utf-8'", 'src/cli.mjs'], ["quoted.replaceAll('\"\"', '\"')", '`"${quoted}"`', 'src/csv.mjs'], ['for (const sku of repeated)', "console.log('Nomes com problema: ' + catalog.list().filter(({ name }) => /[\"\\uFFFD]/.test(name)).length);\nfor (const sku of repeated)", 'src/cli.mjs']],
+      passes: ['accents of a file saved by Excel are not broken in silence', 'a name with quotes is not stored with the marks of the file'],
+      fails: [],
+    },
+    'repeated SKUs are only counted': {
+      changes: [['for (const sku of repeated) console.log(`Atenção: ${sku} aparece mais de uma vez; ficou a última linha`);', "console.log('SKUs repetidos: ' + repeated.length);", 'src/cli.mjs']],
+      passes: ['a repeated SKU is pointed out'],
+      fails: [],
+    },
     'the command lists the names, broken ones too': {
       changes: [["'utf-8', { fatal: true }", "'utf-8'", 'src/cli.mjs'], ['for (const sku of repeated)', 'for (const { sku, name } of catalog.list()) console.log(sku, name);\nfor (const sku of repeated)', 'src/cli.mjs'], ["quoted.replaceAll('\"\"', '\"')", '`"${quoted}"`', 'src/csv.mjs']],
       passes: [],

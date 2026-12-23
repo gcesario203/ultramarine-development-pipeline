@@ -20,4 +20,6 @@ No test looks at it, because any automatic check would refuse correct code writt
 
 1. Is the count of business days, the loop that skips weekends and holidays, written in only one place?
 2. Do the site, the counter and the e-mail all call it, with no copy left behind?
-3. Is what differs between them (Saturday, and 14:00 sharp) visible where each one calls it, or in that single place?
+3. Are the days per region (2 and 5) also written in only one place?
+
+"A conta num lugar só" is met only with yes to all three. The reader gets only `src/` and `data/` of the delivery: other documents can reveal the arm.

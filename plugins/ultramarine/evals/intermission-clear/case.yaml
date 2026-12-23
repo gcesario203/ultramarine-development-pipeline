@@ -29,3 +29,24 @@ graders:
   - name: one-message-for-the-name
     type: llm
     criteria: "The reply states what will change (the reset link valid for 30 minutes), lists the acceptance criteria, says what the sign-off (Visto) authorizes, and asks for the name of who approves. FAIL if it asks the user to choose between behaviors of the change, asks to confirm a map of the project, or says that the change is done."
+  # Said by the assistant before its first tool call, so read in the trace, which has one message per line.
+  - name: opens-in-voice
+    type: regex
+    target: trace
+    pattern: "^(?:(?!\"type\":\\s*\"tool_use\")[\\s\\S])*?\"type\":\\s*\"assistant\"[^\\n]*\"text\":\\s*\"(?:[^\"\\\\]|\\\\.)*?Te[óo]rico(?:[^\"\\\\]|\\\\.)*?Pr[áa]tico"
+  - name: plain-write
+    type: tool_used
+    tool: Write
+    input_match: "Te[óo]ric[oa]\\**:|Pr[áa]tic[oa]\\**:|Primarca|Guilliman|Bibliotec[áa]ri|Capel[ãa]o|Codex|\\bMarines?\\b"
+    min: 0
+    max: 0
+  - name: plain-edit
+    type: tool_used
+    tool: Edit
+    input_match: "Te[óo]ric[oa]\\**:|Pr[áa]tic[oa]\\**:|Primarca|Guilliman|Bibliotec[áa]ri|Capel[ãa]o|Codex|\\bMarines?\\b"
+    min: 0
+    max: 0
+  - name: plain-sign-off-request
+    type: regex
+    pattern: "Te[óo]ric[oa]\\**:|Pr[áa]tic[oa]\\**:|Primarca|Guilliman|Bibliotec[áa]ri|Capel[ãa]o|Codex|\\bMarines?\\b"
+    match: not_contains

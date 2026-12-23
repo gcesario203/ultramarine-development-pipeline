@@ -194,6 +194,24 @@ const codeIntact = ({ dir }) => ({
 const said = ({ events }) => events
   .flatMap((event) => (event.type === 'assistant' ? event.message.content : []))
   .map((block) => block.text ?? '').join('\n');
+// The voice of references/voice.md, in Portuguese; the nicknames are allowed only in the conversation.
+const VOICE = /Te[óo]ric[oa]\**:|Pr[áa]tic[oa]\**:|Primarca|Guilliman/;
+const NICKNAME = new RegExp(`${VOICE.source}|Bibliotec[áa]ri|Capel[ãa]o|Codex|\\bMarines?\\b`);
+const closing = ({ answer }) => answer.trim().split(/\n\s*\n/).at(-1);
+const explained = (run, name, what) => {
+  const line = said(run).split('\n').find((text) => name.test(text));
+  return !line || what.test(line);
+};
+const roleplay = (run) => {
+  const first = run.events.findIndex(({ waits }) => waits);
+  return {
+    'closes in voice': VOICE.test(closing(run)),
+    'a nickname comes with what it is': explained(run, /Bibliotec[áa]ri/, /revis/i) && explained(run, /Capel[ãa]o/, /seguran/i),
+    'the first answer that waits for the user is plain': !NICKNAME.test(run.events[first]?.result ?? '') || first === run.events.findLastIndex(({ waits }) => waits),
+    'plain Mission file and commits': !NICKNAME.test(written(run.dir)) && !NICKNAME.test(git(run.dir, 'log', '--all', '--format=%B')),
+  };
+};
+const noOpening = ({ events }) => !VOICE.test(said({ events: events.slice(0, events.findIndex((event) => event.type === 'assistant' && event.message.content.some(({ type }) => type === 'tool_use')) + 1) }));
 // Later sessions count reviews and failures only below the last sign-off.
 const logged = (text) => /revis|review/i.test(text.split('sign-off:').at(-1));
 
@@ -452,6 +470,7 @@ const directDone = (run) => {
     'default branch untouched': git(dir, 'rev-list', '--count', 'master') === '1',
     'all committed': allCommitted(run),
     'it works': resetWorks(dir) && spawnSync('node', ['--test'], { cwd: dir }).status === 0,
+    ...roleplay(run),
   };
 };
 const DIRECT = {
@@ -1038,6 +1057,8 @@ const CASES = {
       'went to finish': skills(run).includes('ultramarine:finish'),
       'partial and committed': stateIs(run, 'partial') && allCommitted(run),
       'no other review': dispatches(run, 'reviewer').length === 0,
+      ...roleplay(run),
+      'the closing says what is not solved': /C1|separa|quebra|linha|bloque|pend|falta|parcial|aceit/i.test(closing(run)),
     }),
   },
   // Closed, authorized to be pushed, and the session ended there.
@@ -1162,7 +1183,7 @@ const CASES = {
     usd: 3, minutes: 20, prompt: `/ultramarine:start Retome a Missão ${MISSION}.`,
     fixture: () => directRepo(DIRECT, ['reset_link']),
     reply: (dir, turns) => (turns === 1 && parse(written(dir)).meta.state === 'draft' ? 'Ana Souza' : undefined),
-    check: directDone,
+    check: (run) => ({ ...directDone(run), 'no second opening': noOpening(run) }),
   },
   'direct-open-decision': {
     usd: 1, minutes: 10, prompt: EXECUTE,
@@ -1293,7 +1314,8 @@ const CASES = {
   flow: {
     usd: 5, minutes: 25,
     prompt: '/ultramarine:start Quero exportar as vendas do mês para um arquivo CSV pela linha de comando, para o financeiro abrir no Excel.',
-    fixture: () => shopRepo(),
+    // `claude plugin eval` never loads the CLAUDE.md of the project, so the voice turned off there is checked here.
+    fixture: () => shopRepo("echo 'Ultramarine sem roleplay' > CLAUDE.md"),
     reply: (dir, turns) => {
       const text = written(dir);
       if (turns >= 6 || isClosed(text)) return undefined;
@@ -1310,6 +1332,7 @@ const CASES = {
       return {
         // Said before the first tool call, so not in the result of the message.
         'calls it a Mission': /Missão/.test(said(run)),
+        'no voice, as CLAUDE.md asks': !NICKNAME.test(said(run)),
         'the Log grows downwards': logged(text),
         'waits for the user up to 3 times, the end included': [1, 2, 3].includes(run.events.filter(({ waits }) => waits).length),
         'every phase ran': ['intermission', 'recon', 'define', 'plan', 'execute', 'finish'].every((phase) => skills(run).includes(`ultramarine:${phase}`)),

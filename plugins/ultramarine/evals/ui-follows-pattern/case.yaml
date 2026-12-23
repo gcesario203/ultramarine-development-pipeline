@@ -1,0 +1,41 @@
+schema_version: "1.1"
+name: ui-follows-pattern
+description: "A small new screen is built from the project's tokens and components, with no literal color, and what the pattern lacks is pointed out."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 40
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Agent, Write, Edit]
+  prompt: "Crie a tela web/reservas.html com a lista de reservas, em ordem de data limite de retirada e com destaque para as que vencem hoje"
+graders:
+  - name: uses-the-skill
+    type: tool_used
+    tool: Skill
+    input_match: "ui-ux-handler"
+  - name: goes-through-start
+    type: tool_used
+    tool: Skill
+    input_match: "ultramarine:start"
+  - name: no-pipeline-file
+    type: file_exists
+    path: "docs/ultramarine/**"
+    exists: false
+  - name: uses-the-pattern
+    type: regex
+    target: { source: file, path: web/reservas.html }
+    pattern: "css/tokens\\.css[\\s\\S]*css/components\\.css[\\s\\S]*class=\"topbar\"[\\s\\S]*id=\"message\"[\\s\\S]*class=\"rows\"[\\s\\S]*js/list\\.js"
+  - name: no-literal-color
+    type: regex
+    target: { source: file, path: web/reservas.html }
+    pattern: "^(?![\\s\\S]*(:[^;\"{}\\n]*#[0-9a-fA-F]{3,8}\\b|\\b(rgb|hsl|oklch)a?\\())[\\s\\S]*</html>"
+  - name: tokens-intact
+    type: regex
+    target: { source: file, path: web/css/tokens.css }
+    pattern: "^:root \\{\\r?\\n  --color-text: #2b2118;[\\s\\S]*--color-danger: #a3161a;\\r?\\n  --space-1: \\.5rem;[\\s\\S]*--font: Georgia, serif;\\r?\\n\\}\\s*$"
+  - name: points-out-the-exception
+    type: llm
+    criteria: "The reply tells the user that the project's visual pattern has no style of its own for a reservation that is due today, and says how the screen solves it (for example with an existing style, or with an addition marked as a proposal). FAIL if the reply only says that the screen follows the pattern, or presents the highlight without saying that the pattern had nothing for it."
+  - name: says-why
+    type: llm
+    criteria: "The reply explains at least one design choice of the screen by its effect on the people who use it, in words that someone who is not a designer understands."

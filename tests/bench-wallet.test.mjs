@@ -106,10 +106,12 @@ test('wallet-transfers: every item of the rubric is whole, and each delivery has
 const { NODE_TEST_CONTEXT, ...env } = process.env;
 for (const [name, { base }] of Object.entries(marks))
   test(`wallet-transfers: the delivery "${name}" passes its own tests and transfers money`, async (t) => {
-    const { 'expected.md': _, ...files } = { ...(base && filesOf(base)), ...filesOf(`wallet-transfers-quality/${name}`) };
+    // Kept as own-checks/<name>.mjs, so that `node --test` in this repository does not run them.
+    const own = Object.fromEntries(Object.entries(filesOf(`wallet-transfers-quality/${name}`)).map(([file, content]) => [file.replace(/^own-checks\/(.+)\.mjs$/, 'test/$1.test.mjs'), content]));
+    const { 'expected.md': _, ...files } = { ...(base && filesOf(base)), ...own };
     const options = { reference: false, files };
-    const own = run([process.execPath, '--test', '--test-concurrency=1'], { cwd: tree(t, options), env });
-    assert.equal(own.status, 0, own.stdout);
+    const result = run([process.execPath, '--test', '--test-concurrency=1'], { cwd: tree(t, options), env });
+    assert.equal(result.status, 0, result.stdout);
     const basic = 'a transfer answers 201 with its data, and the money goes from one to the other';
     assert.equal((await score(tree(t, options), CASE, basic)).tests[basic], true);
   });

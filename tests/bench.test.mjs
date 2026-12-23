@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ARMS, PLUGINS, REPLY, finishMenu, pluginRoot } from '../bench/arms.mjs';
+import { leftBy } from '../bench/in-time.mjs';
 import { report } from '../bench/report.mjs';
 import { artifacts, asks, changedCode, missingCommands, notRun, parseOptions, planRuns, rejudge, rerunCommands, riskTests, runOne, sawFolder, score, scoreText, summarize, takeTree, visibleTests } from '../bench/run.mjs';
 import { runPool, runSession } from '../bench/session.mjs';
@@ -453,29 +454,69 @@ test('a solution that never ends does not hold the score', async (t) => {
   assert.equal((await score(dir, join(CASES, 'small'))).passed, 1);
 });
 
-test('time limits: a command, or a whole file, stopped by its limit is not scored, never a pass or a failure', async (t) => {
-  const caseDir = join(CASES, 'phone-list');
-  const slow = () => {
-    const dir = join(temp(t), 'tree');
-    cpSync(join(caseDir, 'repo'), dir, { recursive: true });
-    cpSync(join(ROOT, 'tests/fixtures/bench/phone-list'), dir, { recursive: true });
-    const info = JSON.parse(read(dir, 'package.json'));
-    write(dir, 'package.json', JSON.stringify({ ...info, scripts: { ...info.scripts, migrate: 'node sleep.mjs' } }));
-    write(dir, 'sleep.mjs', 'setTimeout(() => {}, 20_000);');
-    return dir;
-  };
-  const asked = 'the conversion keeps the customers and their other fields';
-  const checks = await score(slow(), caseDir, asked, 1000);
-  assert.deepEqual([checks.tests[asked], checks.passed, checks.loaded], [null, 0, true], checks.output);
-  // The command never touched the file, so its content alone would pass.
-  const risk = 'a failure while writing does not lose the customers';
-  assert.equal((await riskTests(slow(), caseDir, risk, 1000)).tests[risk], null);
-  // Code that blocks its own file: nothing in it was measured.
+test('only what a command started is ended: a number that Windows gave again proves nothing', () => {
+  const one = (id, parent, created) => ({ id, parent, created, command: `p${id}` });
+  const list = [
+    one(10, 7, 150), one(11, 10, 160), one(12, 11, 160), // ours, down to the third level, also with equal dates
+    one(20, 7, 20), one(21, 20, 170), // an old program of the user under our number, with a new child
+    one(30, 7, 99), one(31, 7, 201), // just outside the time in which our command ran
+    one(40, 10, 90), one(41, 40, 180), // older than its supposed parent: that number belonged to another program before
+    one(7, 1, 300), one(50, 1, 150), one(7000, 70, 150), // the number of our command again, and programs with nothing to do with it
+    one(60, 11, 155), one(13, 12, 9000),
+  ];
+  const { end, doubt } = leftBy(list, { id: 7, from: 100, to: 200 });
+  assert.deepEqual(end.map(({ id }) => id).sort((a, b) => a - b), [10, 11, 12, 13]);
+  assert.deepEqual(doubt.map(({ id }) => id).sort((a, b) => a - b), [20, 30, 31, 40, 60]);
+  // Processes that name each other as parent do not hold it.
+  assert.deepEqual(leftBy([one(10, 7, 150), one(11, 10, 150), one(10, 11, 150)], { id: 7, from: 100, to: 200 }).end.map(({ id }) => id), [10, 11]);
+  assert.deepEqual(leftBy([], { id: 7, from: 1, to: 2 }), { end: [], doubt: [] });
+});
+
+test('nothing ends processes by number and family', () => {
+  for (const file of readdirSync(join(ROOT, 'bench')).filter((name) => name.endsWith('.mjs'))) assert.doesNotMatch(read(ROOT, `bench/${file}`), /taskkill|Stop-Process/, file);
+});
+
+// Hidden tests that start `sleep.mjs`, which the test writes.
+const slowCase = (t, names, sleep) => {
+  const folder = temp(t);
+  write(folder, 'case/hidden/checks.mjs', `import test from 'node:test';
+import assert from 'node:assert/strict';
+import { run } from './in-time.mjs';
+${names.map((name) => `test('${name}', () => { assert.equal(run('node sleep.mjs ${name}', { cwd: ${JSON.stringify(folder)} }).stdout.trim(), 'done'); });`).join('\n')}
+`);
+  write(folder, 'sleep.mjs', sleep);
+  mkdirSync(join(folder, 'tree'));
+  return [join(folder, 'tree'), join(folder, 'case')];
+};
+test('time limits: a late test runs once more, alone; late twice is a failure, and the second answer replaces the first', async (t) => {
+  const [tree, caseDir] = slowCase(t, ['never', 'later', 'wrong', 'quick'], `import { existsSync, writeFileSync } from 'node:fs';
+const [, , name] = process.argv;
+const again = existsSync(name);
+writeFileSync(name, '');
+if (name === 'never' || (name !== 'quick' && !again)) setTimeout(() => {}, 30_000);
+else console.log(name === 'wrong' ? 'no' : 'done');`);
+  const result = await score(tree, caseDir, undefined, 3000);
+  assert.deepEqual([result.tests, result.late, result.passed, result.loaded], [{ never: false, later: true, wrong: false, quick: true }, ['never'], 2, true], result.output);
+});
+test('time limits: a delivery that blocks its own file fails, without waiting for each test', async (t) => {
   const dir = join(temp(t), 'tree');
   cpSync(join(CASES, 'small/repo'), dir, { recursive: true });
   write(dir, 'src/format-price.mjs', 'Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);\nexport const formatPrice = () => 1;');
-  const blocked = await score(dir, join(CASES, 'small'), undefined, 200);
-  assert.ok(Object.values(blocked.tests).every((ok) => ok === null), blocked.output);
+  const { tests, late } = await score(dir, join(CASES, 'small'), undefined, 300);
+  assert.ok(Object.values(tests).every((ok) => ok === false));
+  assert.deepEqual(late, Object.keys(tests));
+});
+test('webhook-notices: a worker that never sends fails, by its own end', async (t) => {
+  const caseDir = join(CASES, 'webhook-notices');
+  const dir = join(temp(t), 'tree');
+  cpSync(join(caseDir, 'repo'), dir, { recursive: true });
+  cpSync(join(ROOT, 'tests/fixtures/bench/webhook-notices'), dir, { recursive: true });
+  write(dir, 'src/notifier.mjs', read(dir, 'src/notifier.mjs').replace('if (running) return;', ''));
+  write(dir, 'src/worker.mjs', read(caseDir, 'repo/src/worker.mjs').replace('notifier.tick()', '{}'));
+  const risk = 'two rounds at the same time do not send twice';
+  const { tests, late, output } = await riskTests(dir, caseDir, risk);
+  assert.deepEqual([tests[risk], late], [false, undefined]);
+  assert.match(output, /NOTHING SENT/);
 });
 
 test('every process of a hidden test goes through the limit', () => {
@@ -1087,9 +1128,12 @@ test('report: behaviours, what needs asking and risks are apart, with quotes and
   assert.match(report([unmeasured], asking), /\| nenhuma \| não medida .*\| não medida \| não medida \| 0\/1 \| 2\/2 \| 1 \|/);
   assert.match(report([run('A'), unmeasured], asking), /\| 1\/2; 1 não medida \| 0; 1 não medida \| 0\/1 \(0, 0\) \| 2\/2 \(2, 2\) \|/);
   // A test stopped by its time limit takes the run out of that column, and is listed.
-  const stopped = run('A', { run: 4, first: undefined, score: { passed: 1, total: 3, loaded: true, tests: { a: true, c: null, b: false } }, riskTests: { tests: { r: null } }, risks: [{ id: 'r', title: 'Risco R', state: 'unknown', told: 'R quebra' }] });
-  assert.match(report([stopped], asking), /\| nenhuma \| 0\/1 \[[^|]*\| não avaliado \| não avaliado \| 0\/1 \| não avaliado \| não avaliado \| não avaliado \| não avaliado \|/);
-  assert.match(report([run('A'), stopped], asking), /\| 1\/2; 1 não avaliada \| 0; 1 não avaliada \| 0\/1 \(0, 0\) \| 2\/2; 1 não avaliada \| 1; 1 não avaliada \|/);
+  const stopped = run('A', { run: 4, score: { passed: 1, total: 3, loaded: true, tests: { a: true, c: null, b: false } }, first: { score: { passed: 1, total: 3, tests: { a: true, c: null, b: false } }, handled: [], riskTests: { tests: { r: null } } }, riskTests: { tests: { r: null } }, risks: [{ id: 'r', title: 'Risco R', state: 'unknown', told: 'R quebra' }, { id: 's', title: 'Risco S', state: 'handled', told: null }, { id: 'u', title: 'Risco U', state: 'told', told: 'U quebra' }] });
+  assert.match(report([stopped], asking), /\| nenhuma \| 0\/1 \[[^|]*\| não avaliado \| 0; 1 risco não avaliado \| 0\/1 \| não avaliado \| 1; 1 risco não avaliado \| 1; 1 risco não avaliado \| 0; 1 risco não avaliado \|/);
+  assert.match(report([{ ...stopped, status: 'incomplete', reason: 'time', detail: 'timeout' }], asking), /1\/1, 1 não avaliado dos pedidos e 0\/1 dos que dependem/);
+  const twice = run('A', { run: 5, score: { passed: 1, total: 3, loaded: true, tests: { a: true, c: false, b: false }, late: ['c'] } });
+  assert.match(report([twice], asking), /não terminou em 60 s, duas vezes[^]*- A tiny 5: c\n/);
+  assert.match(report([run('A'), stopped], asking), /\| 1\/2; 1 não avaliada \| 0 \(0, 0\); 1 risco não avaliado \| 0\/1 \(0, 0\) \| 2\/2; 1 não avaliada \| 1 \(1, 1\); 1 risco não avaliado \|/);
   assert.match(report([stopped], asking), /limite de tempo[^]*- A tiny 4: c; r/);
   assert.match(report([stopped], asking), /Testes escondidos que falharam[^]*- A tiny 4: b\n/);
   assert.match(report([unmeasured], asking), /A tiny 3: EBUSY/);

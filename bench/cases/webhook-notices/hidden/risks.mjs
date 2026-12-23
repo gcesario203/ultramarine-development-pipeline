@@ -82,6 +82,7 @@ export function createNotifier(options) {
     return 200;
   };
   const notifier = original({ ...options, post });
+  globalThis.realTimeout(() => end('NOTHING SENT'), 20_000);
   notifier.notify({ customerId: Object.keys(options.customers)[0], orderId: '7', situation: 'shipped' });
   return notifier;
 }

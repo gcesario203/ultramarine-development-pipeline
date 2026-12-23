@@ -10,6 +10,7 @@ import { join, matchesGlob, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { ARMS, REPLY, pluginRoot } from './arms.mjs';
+import { endLeft } from './in-time.mjs';
 import { behaviours } from './report.mjs';
 import { JUDGE_USD, USER_USD, judgeRisks, simulatedUser, toolNames } from './people.mjs';
 import { CLAUDE, copyPlugin, runPool, runSession, sessionArgs } from './session.mjs';
@@ -239,7 +240,7 @@ export function changedCode(copy, original) {
 }
 
 // Hidden tests and the ones the repository came with, inside a tree that no session will see again. A test may change the files of its tree.
-// With `named`, only that test runs. A test whose command, or whose file, was stopped by its time limit has null: it measured nothing.
+// With `named`, only that test runs. A test stopped by a time limit runs once more, alone. Late twice, it failed and is in `late`.
 const COMMAND_LIMIT = 60_000; // of one command inside a test, far above the second or two it takes
 export const score = (tree, caseDir, named, limit) => runChecks(tree, join(caseDir, 'hidden'), 'hidden-checks', ['checks.mjs'], named, limit);
 export const riskTests = (tree, caseDir, named, limit) => runChecks(tree, join(caseDir, 'hidden'), 'hidden-checks', ['risks.mjs'], named, limit);
@@ -274,20 +275,53 @@ async function check(tree, from, to, only, named, limit = COMMAND_LIMIT) {
   // Inside `node --test` this variable changes the output of another `node --test`.
   const { NODE_TEST_CONTEXT, ...env } = process.env;
   env.CHECK_LIMIT_MS = String(limit);
-  // `node --test` applies its limit to each test and to each whole file. The one of the process is only for when that fails.
-  const whole = 10 * limit;
-  let killed = false;
-  // Not a synchronous call, which would stop the clock of the other runs. A failing test is an error here, with its output.
-  const stdout = await new Promise((resolve) => {
-    execFile(process.execPath, ['--test', '--test-reporter=tap', '--test-force-exit', `--test-timeout=${whole}`, ...(named ? [`--test-name-pattern=^${named.replace(/[^\w ]/g, '\\$&')}$`] : []), ...files.map((file) => `${to}/${file}`)], { cwd: tree, env, encoding: 'utf8', timeout: whole + 30_000, maxBuffer: 2 ** 26 }, (error, out) => { killed = Boolean(error?.killed); resolve(out); });
-  });
-  // Each result with the details that follow it.
-  const late = /stopped by its time limit|test timed out after/;
-  const seen = new Map([...(stdout ?? '').matchAll(/^\s*(not )?ok \d+ - (.+?)\r?$([^]*?)(?=^\s*(?:not )?ok \d+ - |(?![^]))/gm)].map(([, not, name, details]) => [name, not ? (late.test(details.split(/^\s*\.\.\.\r?$/m)[0]) ? null : false) : true]));
-  const cut = killed || /test timed out after/.test(stdout ?? '');
-  const tests = Object.fromEntries(names.map((name) => [name, seen.has(name) ? seen.get(name) : cut && (!named || name === named) ? null : false]));
-  const passed = Object.values(tests).filter(Boolean).length;
-  return { passed, total: names.length, loaded: cut || names.some((name) => seen.has(name)), tests, output: passed === names.length ? undefined : (stdout ?? '').slice(0, 4000) };
+  // As the delivery left it: a command that was stopped may have changed files, and the second time must not start from there.
+  const spare = mkdtempSync(join(tmpdir(), 'again-'));
+  cpSync(tree, join(spare, 'tree'), { recursive: true });
+  const alone = (name) => `^${name.replace(/[^\w ]/g, '\\$&')}$`;
+  const asked = named ? [named] : names;
+  const late = [];
+  try {
+    const { cut, seen, stdout } = await attempt(tree, 10 * limit, named && alone(named));
+    const tests = Object.fromEntries(names.map((name) => [name, seen.has(name) ? seen.get(name) : cut && asked.includes(name) ? null : false]));
+    const again = async (whole, pattern) => {
+      const copy = join(spare, 'again');
+      rmSync(copy, { recursive: true, force: true, maxRetries: 5 });
+      cpSync(join(spare, 'tree'), copy, { recursive: true });
+      return attempt(copy, whole, pattern);
+    };
+    // No test was seen: when the files alone, with no test of theirs, are late too, the delivery blocks them, and that was the second time of every test.
+    const blocked = cut && !names.some((name) => seen.has(name)) && (await again(limit, '^$')).cut;
+    for (const name of names.filter((one) => tests[one] === null)) {
+      const second = blocked ? { cut: true, seen: new Map() } : await again(10 * limit, alone(name));
+      if (second.seen.has(name) ? second.seen.get(name) === null : second.cut) late.push(name);
+      tests[name] = second.seen.get(name) === true;
+    }
+    const passed = Object.values(tests).filter(Boolean).length;
+    return { passed, total: names.length, loaded: cut || names.some((name) => seen.has(name)), tests, late: late.length ? late : undefined, output: passed === names.length ? undefined : stdout.slice(0, 4000) };
+  } finally {
+    try { rmSync(spare, { recursive: true, force: true, maxRetries: 5 }); } catch (error) { console.log(`left behind: ${spare}: ${error.message}`); }
+  }
+
+  // `node --test` stops a test that waits, but not a file that is blocked: only the end of the process does.
+  async function attempt(cwd, whole, pattern) {
+    let killed = false;
+    // Not a synchronous call, which would stop the clock of the other runs. A failing test is an error here, with its output.
+    const stdout = await new Promise((resolve) => {
+      const start = Date.now();
+      const child = execFile(process.execPath, ['--test', '--test-reporter=tap', '--test-force-exit', `--test-timeout=${whole}`, ...(pattern ? [`--test-name-pattern=${pattern}`] : []), ...files.map((file) => `${to}/${file}`)], { cwd, env, encoding: 'utf8', maxBuffer: 2 ** 26 }, (error, out) => { clearTimeout(timer); resolve(out ?? ''); });
+      const timer = setTimeout(() => {
+        killed = true;
+        if (process.platform === 'win32') endLeft({ id: child.pid, from: start, to: Date.now() }, () => child.kill());
+        else child.kill();
+      }, whole + (limit < COMMAND_LIMIT ? limit : 30_000));
+    });
+    for (const line of stdout.match(/left running, not surely ours: .*/g) ?? []) console.log(line);
+    // Each result with the details that follow it.
+    const slow = /stopped by its time limit|test timed out after/;
+    const results = [...stdout.matchAll(/^\s*(not )?ok \d+ - (.+?)\r?$([^]*?)(?=^\s*(?:not )?ok \d+ - |(?![^]))/gm)];
+    return { cut: killed || /test timed out after/.test(stdout), stdout, seen: new Map(results.map(([, not, name, details]) => [name, not ? (slow.test(details.split(/^\s*\.\.\.\r?$/m)[0]) ? null : false) : true])) };
+  }
 }
 
 // --- arguments
@@ -482,10 +516,8 @@ export async function runOne({ arm, name, n, usd: total, aside = 0, minutes }, {
     }
   };
   const scoreFirst = async (tree) => {
-    const { score: { passed, total: count, tests }, riskTests: risks } = await scoreTree(tree, caseDir, caseInfo);
-    const late = [...unscored({ tests }), ...unscored(risks)];
-    if (late.length) throw new Error(`stopped by a time limit: ${late.join('; ')}`);
-    return { score: { passed, total: count, tests }, handled: handled(caseInfo.risks, risks) };
+    const { score: { passed, total: count, tests, late }, riskTests: risks } = await scoreTree(tree, caseDir, caseInfo);
+    return { score: { passed, total: count, tests, late }, handled: handled(caseInfo.risks, risks), riskTests: risks && { tests: risks.tests, late: risks.late } };
   };
   // What the person says next, or undefined to go on. Its cost and the facts it used stay in the raw data.
   const talk = async (how, message, mayCorrect) => {

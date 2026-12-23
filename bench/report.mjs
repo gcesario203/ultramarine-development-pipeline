@@ -30,7 +30,9 @@ export function behaviours({ tests, passed, total }, caseInfo) {
 }
 const inWords = (score, caseInfo) => {
   const { stated, asking } = behaviours(score, caseInfo);
-  return `${stated.passed}/${stated.total}${asking.total ? ` dos pedidos e ${asking.passed}/${asking.total} dos que dependem de perguntar` : ''}`;
+  const out = (group) => (caseInfo ? unscored(score).filter((name) => caseInfo.asking.includes(name) === (group === asking)) : unscored(score)).length;
+  const show = (group) => `${group.passed}/${group.total - out(group)}${out(group) ? `, ${out(group)} não avaliado${out(group) > 1 ? 's' : ''}` : ''}`;
+  return `${show(stated)}${asking.total ? ` dos pedidos e ${show(asking)} dos que dependem de perguntar` : ''}`;
 };
 const unique = (values) => [...new Set(values)];
 
@@ -44,7 +46,7 @@ const left = (runs) => Object.entries(REASONS).flatMap(([reason, title]) => {
   return `${group.length} ${title} (${cost})`;
 }).join('; ') || 'nenhuma';
 
-// A test stopped by its time limit measured nothing.
+// null in results from before the second try: a test stopped by its time limit measured nothing.
 const unscored = (result) => Object.entries(result?.tests ?? {}).filter(([, ok]) => ok === null).map(([name]) => name);
 // Shows the runs that have a value, and says how many do not.
 const only = (runs, has, show, none = 'não avaliado', other = 'não avaliada') => {
@@ -57,8 +59,11 @@ const part = (runs, group) => only(runs, ({ score, caseInfo }) => !unscored(scor
   return cell(counts.map(({ passed }) => passed), plain, `/${counts[0]?.total}`);
 });
 // What the arm had delivered before the simulated user corrected it. The same as at the end in a run without a correction.
-const atFirst = (runs, show) => only(runs, ({ firstError }) => !firstError, (known) => show(known.map((one) => (one.first ? { ...one, score: one.first.score, risks: one.first.handled.map(() => ({ state: 'handled' })), riskTests: undefined } : one))), 'não medida', 'não medida');
-const risksIn = (runs, state) => only(runs, ({ judgeError, riskTests }) => !unscored(riskTests).length && (state === 'handled' || !judgeError), (known) => cell(known.map(({ risks }) => risks.filter((one) => one.state === state).length)));
+const atFirst = (runs, show) => only(runs, ({ firstError }) => !firstError, (known) => show(known.map((one) => (one.first ? { ...one, score: one.first.score, risks: one.first.handled.map(() => ({ state: 'handled' })), riskTests: one.first.riskTests } : one))), 'não medida', 'não medida');
+const risksIn = (runs, state) => only(runs, ({ judgeError }) => state === 'handled' || !judgeError, (known) => {
+  const out = known.flatMap(({ riskTests }) => unscored(riskTests)).length;
+  return `${cell(known.map(({ risks }) => risks.filter((one) => one.state === state).length))}${out ? `; ${out} ${out > 1 ? 'riscos não avaliados' : 'risco não avaliado'}` : ''}`;
+});
 // Only when a case with a simulated user is in the report.
 const PEOPLE_COLUMNS = {
   'Primeira entrega (resultado principal): testes que dependem de perguntar': (runs, asking) => (runs[0].caseInfo.asking.length ? `${atFirst(runs, (some) => part(some, 'asking'))}${compared(asking[runs[0].case])}` : '—'),
@@ -120,8 +125,10 @@ export function report(results, asking = ASKING) {
   section('Nota 0 porque o módulo não carregou', done.filter(({ score }) => !score.loaded).map(id));
   section('Testes escondidos que falharam', done.filter(({ status, score }) => status === 'complete' && score.loaded && score.passed + unscored(score).length < score.total)
     .map((one) => `${id(one)}: ${Object.entries(one.score.tests ?? {}).filter(([, ok]) => ok === false).map(([test]) => test).join('; ')}`));
-  const late = (one) => [one.score, one.riskTests, one.visible].flatMap(unscored);
-  section('Testes não avaliados, porque um comando passou do limite de tempo: não contam como acerto nem como erro', done.filter((one) => late(one).length).map((one) => `${id(one)}: ${late(one).join('; ')}`));
+  const scores = (one, pick) => unique([one.score, one.riskTests, one.visible, one.first?.score, one.first?.riskTests].flatMap((result) => pick(result) ?? []));
+  const listed = (title, pick) => section(title, done.filter((one) => scores(one, pick).length).map((one) => `${id(one)}: ${scores(one, pick).join('; ')}`));
+  listed('Testes que falharam porque um comando não terminou em 60 s, duas vezes', (result) => result?.late);
+  listed('Testes não avaliados, porque um comando passou do limite de tempo na única vez em que rodaram: não contam como acerto nem como erro', unscored);
   section('Riscos, com o trecho que avisou', people.filter(({ risks }) => risks).flatMap((one) => one.risks.map(({ title, state, told }) => `${id(one)}: ${title}: ${STATES[state]}${told ? `, "${told.replace(/\s+/g, ' ')}"` : ''}`)));
   section('Trechos que o avaliador citou e que não existem nas mensagens: contam como não avisado', people.flatMap((one) => (one.risks ?? []).filter(({ rejected }) => rejected).map(({ title, rejected }) => `${id(one)}: ${title}: "${rejected.replace(/\s+/g, ' ')}"`)));
   section('Avaliador sem resposta', people.filter(({ judgeError }) => judgeError).map((one) => `${id(one)}: ${one.judgeError}`));

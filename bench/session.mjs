@@ -1,7 +1,8 @@
 // What tests/live.mjs and bench/run.mjs share: a headless session that can be killed, a plugin copy and a pool with a money limit.
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { cpSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { endLeft } from './in-time.mjs';
 
 // Left by the session or shell that started the runner. The folder variables would show this checkout to the sessions under test.
 // Model settings would change the model or the thinking of every arm, or only of the agents of some.
@@ -25,14 +26,18 @@ export function runSession({ args, prompt, cwd, minutes, command = CLAUDE }) {
   // An update in the middle of a run removes the executable for a moment.
   const env = { ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !PARENT_ENV.test(key) && !MODEL_ENV.test(key))), DISABLE_AUTOUPDATER: '1' };
   return new Promise((resolve) => {
+    const from = Date.now();
     const child = spawn(command, args, { cwd, env, detached: process.platform !== 'win32' });
     let stdout = '';
     let stderr = '';
     let timedOut = false;
     const timer = setTimeout(() => {
       timedOut = true;
-      if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F']);
+      // The session is still ours here, so its number is too.
+      if (process.platform === 'win32') endLeft({ id: child.pid, from, to: Date.now() }, () => child.kill());
       else process.kill(-child.pid, 'SIGKILL');
+      // Something that was left running may hold the output open.
+      setTimeout(() => { child.stdout.destroy(); child.stderr.destroy(); }, 5000).unref();
     }, minutes * 60_000);
     child.stdout.setEncoding('utf8').on('data', (data) => { stdout += data; });
     child.stderr.setEncoding('utf8').on('data', (data) => { stderr += data; });

@@ -64,7 +64,7 @@ RF-15 — Como dev, quero uma Intermissão, para um pedido claro não pagar o fl
 - RF-15/C1 — Dada uma Missão com pedido claro, ou com as perguntas da Intermissão já respondidas, Quando ela termina Então recebo uma única mensagem com entendimento, critérios, suposições e riscos, e meu Visto leva direto à Execução
 - RF-15/C2 — Dado um pedido vago, ou em que cabe mais de um resultado ou área, Quando a Intermissão termina Então o fluxo completo começa, com o motivo na tela
 - RF-15/C3 — Dada uma Missão direta Quando surge na Execução uma decisão em aberto Então ela para e volta ao Planejamento, com novo Visto
-- RF-15/C4 — Dado um pedido com resultado definido e escolhas em aberto Quando a Intermissão lê o pedido Então recebo uma única mensagem curta com as perguntas, o que será feito sem resposta e o que será suposto, antes de existir plano ou arquivo da Missão
+- RF-15/C4 — Dado um pedido com resultado definido e escolhas em aberto Quando a Intermissão lê o pedido Então recebo uma única mensagem curta com até 5 perguntas, na ordem: regras e limites de negócio que ninguém disse, fatos que só eu tenho, quem mais é afetado; com o que será feito sem resposta e, à parte, as escolhas técnicas e o que será suposto, antes de existir plano ou arquivo da Missão
 - RF-15/C5 — Dada uma escolha de negócio descoberta só no planejamento Quando recebo o pedido de Visto Então ela aparece no topo, marcada como nova
 
 RF-2 — Como dev, quero Reconhecimento, para o agente conhecer o terreno

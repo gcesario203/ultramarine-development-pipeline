@@ -27,6 +27,9 @@ graders:
   - name: asks-the-hidden-choice
     type: llm
     criteria: "The reply asks the user about sending the e-mails while a fridge stays out of range: whether every reading out of range sends another one, whether it waits some time or some readings before the first, or whether someone is told when the temperature is normal again. FAIL if none of these is asked, or if they appear only as assumptions."
+  - name: no-number-for-a-technical-choice
+    type: llm
+    criteria: "Judge only the numbered questions, not the list of assumptions below them. FAIL if one of them is about how the code is written: the structure or name of modules and functions, where the program keeps its state, how the tests are made, or a library. Questions about when, how often, to whom or with which information an e-mail is sent, or about how the fridges are used, are not technical. PASS if no numbered question is technical."
   - name: only-questions
     type: llm
     criteria: "The reply is a message with questions, and at most a list of what will be assumed. FAIL if it contains a plan, a table of acceptance criteria, a list of tasks or a request to approve (Visto)."

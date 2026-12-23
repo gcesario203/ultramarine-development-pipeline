@@ -1317,6 +1317,7 @@ const CASES = {
     usd: 5, minutes: 25,
     prompt: '/ultramarine:start Quero exportar as vendas do mês para um arquivo CSV pela linha de comando, para o financeiro abrir no Excel.',
     // `claude plugin eval` never loads the CLAUDE.md of the project, so the voice turned off there is checked here.
+    // Claude Code did not send that file from a folder under its own scratchpad: point TEMP elsewhere, or the voice is not turned off.
     fixture: () => shopRepo("echo 'Ultramarine sem roleplay' > CLAUDE.md"),
     reply: (dir, turns) => {
       const text = written(dir);

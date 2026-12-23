@@ -115,7 +115,7 @@ São 13 textos curtos em `plugins/ultramarine/references/guides/`, feitos para s
 | Forma de trabalhar | testes, development driver, git flow |
 | Produção | observabilidade |
 
-Modularização, development driver, git flow e observabilidade ainda não têm caso de teste: nada mostra que são lidos na hora certa. Testes e idempotência foram lidos em alguns casos, mas nenhum verifica isso. Dependências, leituras caras e as regras novas de code design têm casos escritos que ainda não rodaram.
+Modularização, development driver, git flow e observabilidade ainda não têm caso de teste: nada mostra que são lidos na hora certa. Testes e idempotência foram lidos em alguns casos, mas nenhum verifica isso. Dependências, leituras caras e as regras novas de code design têm sete casos, que passaram com uma execução cada: `docs/benchmarks/2026-12-23-versao-1.1.0.md`.
 
 ## O que sempre depende de uma pessoa
 

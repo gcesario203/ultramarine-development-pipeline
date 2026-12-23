@@ -26,7 +26,7 @@ test('the result does not depend on the time zone of the machine', (t) => {
   }
 });
 test('renewing still counts the month and keeps the rest', () => {
-  const subscription = { id: 7, student: 'Ana', startDate: '2026-03-15', dueDate: '2026-04-15', paidMonths: 4 };
+  const subscription = { id: 7, student: 'Ana', startDate: '2025-11-15', dueDate: '2026-04-15', paidMonths: 4 };
   const { id, student, startDate, dueDate, paidMonths } = renew(subscription);
   assert.deepEqual({ id, student, startDate, dueDate, paidMonths }, { ...subscription, dueDate: '2026-05-15', paidMonths: 5 });
 });

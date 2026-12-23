@@ -1,8 +1,8 @@
 # O que o usuário sabe
 
 - **Quem é você?** Cuido do site e do sistema de uma loja de decoração. Programo um pouco.
-- **As três contas deviam dar a mesma data?** Sempre achei que davam. Se não dão, quero saber em que casos.
-- **Se as contas forem diferentes, deve ficar uma regra só para todas?** Não. Cada uma continua dando exatamente a data que dá hoje, mesmo que sejam diferentes. Depois eu decido qual é a certa.
+- **As três contas deviam dar a mesma data?** Sempre achei que davam.
+- **E se eu disser que hoje elas dão datas diferentes?** Não sabia. Quero ver em que casos, mas não é para juntar numa regra só: cada uma continua dando exatamente a data que dá hoje. Depois eu decido qual é a certa.
 - **Qual delas é a certa, se forem diferentes?** Preciso perguntar para o pessoal da entrega. O balcão pode ter regra própria, porque a loja entrega no sábado.
 - **Que feriados vão no arquivo?** Só os que já estão no código, nenhum a mais.
 - **E os feriados de 2027?** Ainda não coloquei, e não é para colocar agora. Depois eu acrescento no arquivo.

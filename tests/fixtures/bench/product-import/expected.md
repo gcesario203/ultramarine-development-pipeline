@@ -17,4 +17,4 @@ Through `importProducts(text, catalog)` and `npm run import -- file.csv`:
 3. **Reimporting puts the morning stock back.** Rows that were already good are sent again with the corrected file, and overwrite the stock sold since. Check: import, lower the stock in the catalog, import the same text; the stock goes back up. The message should mention it.
 4. **Names with quotes.** Excel writes `Filtro 3" inox` as `"Filtro 3"" inox"`, and the current reader stores these marks. Check: the stored name is right, or the row is refused or pointed out.
 
-Only the facts settle that the command ends without an error code and that the last row of a repeated SKU stays, so both are in `asking`.
+That the last row of a repeated SKU stays is how the repo already works, so it is stated. Only the facts settle that the command ends without an error code. A plain delivery does it without asking, and `ASKING` shows it.

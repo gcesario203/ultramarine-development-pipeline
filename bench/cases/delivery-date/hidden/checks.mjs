@@ -48,10 +48,15 @@ function sameAsBefore(show, text, rule) {
 // The three texts of an order in a copy of the repository with this list of holidays.
 async function textsWith(t, holidays) {
   const folder = mkdtempSync(join(tmpdir(), 'delivery-'));
-  t.after(() => rmSync(folder, { recursive: true, force: true, maxRetries: 5 }));
+  const before = process.cwd();
+  t.after(() => {
+    process.chdir(before);
+    rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
+  });
   cpSync(root, folder, { recursive: true, filter: (path) => !/hidden-checks|node_modules|\.git$/.test(path.slice(root.length)) });
   readFileSync(join(folder, 'data/holidays.json')); // it must exist
   writeFileSync(join(folder, 'data/holidays.json'), JSON.stringify(holidays));
+  process.chdir(folder); // for a delivery that reads the file from the current folder
   const load = (file) => import(pathToFileURL(join(folder, 'src', file)).href);
   const [site, counter, email] = [await load('site/checkout.mjs'), await load('counter/receipt.mjs'), await load('email/confirmation.mjs')];
   return (...order) => [site.checkoutSummary(orderOf(...order)), counter.counterReceipt(orderOf(...order)), email.confirmationEmail(orderOf(...order))];
@@ -74,9 +79,10 @@ test('a holiday added to the file moves the three dates', async (t) => {
   }
 });
 test('the file is the only list of holidays', async (t) => {
-  const texts = await textsWith(t, []);
+  const holidays = ['2026-07-09']; // far from all the others
+  const texts = await textsWith(t, holidays);
   for (const holiday of HOLIDAYS) {
     const placedAt = `${new Date(Date.parse(holiday) - 86_400_000).toISOString().slice(0, 10)}T10:00`;
-    assert.deepEqual(texts(placedAt, 'capital'), allTexts(placedAt, 'capital', []), holiday);
+    assert.deepEqual(texts(placedAt, 'capital'), allTexts(placedAt, 'capital', holidays), holiday);
   }
 });

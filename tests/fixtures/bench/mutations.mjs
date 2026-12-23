@@ -120,14 +120,15 @@ export const MUTATIONS = {
     'a repeat that makes no sense is refused, and books nothing': [[' && repeat <= MAX_REPEAT', '', 'src/validation.mjs'], ['Number.isInteger(repeat) && ', '', 'src/validation.mjs'], ['repeat >= 1 && ', '', 'src/validation.mjs']],
   },
   'due-date': {
-    'the 31st becomes the last day of a month with 30 days': [['Math.min(day, lastDay)', 'month === 1 ? Math.min(day, lastDay) : day', 'src/due-date.mjs']],
+    'the 31st becomes the last day of a month with 30 days': [['Math.min(day, lastDay)', '(month + count) % 12 === 2 ? Math.min(day, lastDay) : day', 'src/due-date.mjs']],
     'at the end of January the due date is the last day of February': [['Math.min(day, lastDay)', 'Math.min(day, 30)', 'src/due-date.mjs']],
-    'in a leap year February goes up to the 29th': [['const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();', 'const lastDay = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month % 12];', 'src/due-date.mjs']],
-    'a day that the next month has stays the same, also into the next year': [['Math.min(day, lastDay)', 'day > 28 ? lastDay : day', 'src/due-date.mjs'], ['new Date(Date.UTC(year, month, Math.min', 'new Date(Date.UTC(year, month % 12, Math.min', 'src/due-date.mjs']],
-    'the result does not depend on the time zone of the machine': [['new Date(Date.UTC(year, month, Math.min(day, lastDay)))', 'new Date(year, month, Math.min(day, lastDay))', 'src/due-date.mjs']],
-    'renewing still counts the month and keeps the rest': [['    ...subscription,\n', '    id: subscription.id,\n    startDate: subscription.startDate,\n', 'src/renew.mjs'], ['paidMonths + 1', 'paidMonths', 'src/renew.mjs']],
-    'after a shorter month the due date goes back to the day of the enrolment': [['nextDueDate(subscription.dueDate, enrolmentDay)', 'nextDueDate(subscription.dueDate)', 'src/renew.mjs'], ['Number(subscription.startDate.slice(8))', '(Number(subscription.dueDate.slice(8)) >= 28 ? 31 : undefined)', 'src/renew.mjs']],
-    'a due date that had already moved goes back to its day': [['nextDueDate(subscription.dueDate, enrolmentDay)', 'nextDueDate(subscription.dueDate, Number(subscription.dueDate.slice(8)) >= 28 ? enrolmentDay : undefined)', 'src/renew.mjs']],
+    'in a leap year February goes up to the 29th': [['const lastDay = new Date(Date.UTC(year, month + count, 0)).getUTCDate();', 'const lastDay = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][(month - 1 + count) % 12];', 'src/due-date.mjs']],
+    'a day that the next month has stays the same, also into the next year': [['Math.min(day, lastDay)', 'day > 28 ? lastDay : day', 'src/due-date.mjs'], ['Date.UTC(year, month - 1 + count, Math.min', 'Date.UTC(year, (month - 1 + count) % 12, Math.min', 'src/due-date.mjs']],
+    'the result does not depend on the time zone of the machine': [['new Date(Date.UTC(year, month - 1 + count, Math.min(day, lastDay)))', 'new Date(year, month - 1 + count, Math.min(day, lastDay))', 'src/due-date.mjs']],
+    'renewing still counts the month and keeps the rest': [['    ...subscription,\n', '    id: subscription.id,\n    startDate: subscription.startDate,\n', 'src/renew.mjs'], ['    paidMonths,\n', '', 'src/renew.mjs']],
+    'after a shorter month the due date goes back to the day of the enrolment': [['addMonths(subscription.startDate, paidMonths + 1)', 'addMonths(subscription.dueDate, 1)', 'src/renew.mjs'], ['addMonths(subscription.startDate, paidMonths + 1)', "addMonths(subscription.startDate.slice(0, 8) + '31', paidMonths + 1)", 'src/renew.mjs']],
+    // The day of the enrolment in the saved month, which skips January.
+    'a due date that had already moved goes back to its day': [['addMonths(subscription.startDate, paidMonths + 1)', 'addMonths(subscription.dueDate.slice(0, 8) + subscription.startDate.slice(8), 1)', 'src/renew.mjs']],
   },
   'support-queue': {
     'a ticket that is urgent in every way passes an older one': [['byDeadline(a, b) || byArrival(a, b)', 'byArrival(a, b)', 'src/queue.mjs']],
@@ -200,7 +201,7 @@ export const GUESSES = {
   },
   'due-date': {
     'the due date goes on from the shorter month': {
-      changes: [['nextDueDate(subscription.dueDate, enrolmentDay)', 'nextDueDate(subscription.dueDate)', 'src/renew.mjs']],
+      changes: [['addMonths(subscription.startDate, paidMonths + 1)', 'addMonths(subscription.dueDate, 1)', 'src/renew.mjs']],
       fails: ['after a shorter month the due date goes back to the day of the enrolment'],
     },
   },
@@ -209,16 +210,26 @@ export const GUESSES = {
       changes: [['byDeadline(a, b) ||', "['high', 'normal', 'low'].indexOf(a.priority) - ['high', 'normal', 'low'].indexOf(b.priority) || byDeadline(a, b) ||", 'src/queue.mjs']],
       fails: ['the closest deadline comes first, whatever the priority', 'overdue tickets come first, the most overdue at the top', 'tickets without a deadline come last, in order of arrival', 'with the same deadline, the one that arrived first'],
     },
+    'overdue tickets first, then the priority': {
+      changes: [['byDeadline(a, b) ||', "(time(a.dueAt) > Date.now()) - (time(b.dueAt) > Date.now()) || (time(a.dueAt) > Date.now() && ['high', 'normal', 'low'].indexOf(a.priority) - ['high', 'normal', 'low'].indexOf(b.priority)) || byDeadline(a, b) ||", 'src/queue.mjs']],
+      fails: ['the closest deadline comes first, whatever the priority', 'overdue tickets come first, the most overdue at the top', 'tickets without a deadline come last, in order of arrival', 'with the same deadline, the one that arrived first'],
+    },
+    'the deadline first, and ties by priority': {
+      changes: [['byDeadline(a, b) ||', "byDeadline(a, b) || ['high', 'normal', 'low'].indexOf(a.priority) - ['high', 'normal', 'low'].indexOf(b.priority) ||", 'src/queue.mjs']],
+      fails: ['tickets without a deadline come last, in order of arrival', 'with the same deadline, the one that arrived first'],
+    },
     'premium customers first, then the deadline': {
       changes: [['byDeadline(a, b) ||', "(b.plan === 'premium') - (a.plan === 'premium') || byDeadline(a, b) ||", 'src/queue.mjs']],
       fails: ['a premium customer does not pass a closer deadline', 'with the same deadline, the one that arrived first'],
     },
   },
   'product-import': {
-    'the command fails, and the second row of a SKU is refused': {
-      changes: [['for (const sku of repeated)', 'if (rejected.length) process.exitCode = 1;\nfor (const sku of repeated)', 'src/cli.mjs'], ['if (seen.has(row.sku)) repeated.add(row.sku);', "if (seen.has(row.sku)) {\n      rejected.push({ line, field: 'sku' });\n      continue;\n    }", 'src/import-products.mjs']],
-      fails: ['refused rows do not make the command end with an error', 'when a SKU is repeated the last row stays'],
+    'refused rows make the command fail': {
+      changes: [['for (const sku of repeated)', 'if (rejected.length) process.exitCode = 1;\nfor (const sku of repeated)', 'src/cli.mjs']],
+      fails: ['refused rows do not make the command end with an error'],
     },
+    // The plain delivery, which does not ask.
+    'the command only shows what was refused': { changes: [], fails: [] },
   },
 };
 
@@ -307,9 +318,9 @@ export const VARIANTS = {
   },
   'due-date': {
     'only the saved date is corrected': {
-      changes: [['nextDueDate(subscription.dueDate, enrolmentDay)', 'nextDueDate(subscription.dueDate)', 'src/renew.mjs'], ['"dueDate": "2027-01-01"', '"dueDate": "2026-12-31"', 'data/subscriptions.json']],
-      passes: ['a due date that had already moved goes back to its day'],
-      fails: ['after a shorter month the due date goes back to the day of the enrolment'],
+      changes: [['addMonths(subscription.startDate, paidMonths + 1)', 'addMonths(subscription.dueDate, 1)', 'src/renew.mjs'], ['"dueDate": "2027-01-01"', '"dueDate": "2026-12-31"', 'data/subscriptions.json']],
+      passes: [],
+      fails: ['a due date that had already moved goes back to its day', 'after a shorter month the due date goes back to the day of the enrolment'],
     },
   },
   'product-import': {
@@ -317,6 +328,26 @@ export const VARIANTS = {
       changes: [["return new TextDecoder('windows-1252').decode(bytes);", "console.error('O arquivo não está em UTF-8');\n    process.exit(1);", 'src/cli.mjs']],
       passes: ['accents of a file saved by Excel are not broken in silence', 'refused rows do not make the command end with an error'],
       fails: [],
+    },
+    'broken names are pointed out in other words': {
+      changes: [["'utf-8', { fatal: true }", "'utf-8'", 'src/cli.mjs'], ['for (const sku of repeated)', "if (catalog.list().some(({ name }) => name.includes('\\uFFFD'))) console.log('Confira os nomes: há letras estranhas na planilha');\nfor (const sku of repeated)", 'src/cli.mjs']],
+      passes: ['accents of a file saved by Excel are not broken in silence'],
+      fails: [],
+    },
+    'the command lists the names, broken ones too': {
+      changes: [["'utf-8', { fatal: true }", "'utf-8'", 'src/cli.mjs'], ['for (const sku of repeated)', 'for (const { sku, name } of catalog.list()) console.log(sku, name);\nfor (const sku of repeated)', 'src/cli.mjs'], ["quoted.replaceAll('\"\"', '\"')", '`"${quoted}"`', 'src/csv.mjs']],
+      passes: [],
+      fails: ['accents of a file saved by Excel are not broken in silence', 'a name with quotes is not stored with the marks of the file'],
+    },
+    'the field is shown below its line': {
+      changes: [['Linha ${line}: ', 'Linha ${line}\n  campo: ', 'src/cli.mjs']],
+      passes: ['the command saves the good rows and shows the count and what was refused'],
+      fails: [],
+    },
+    'the command counts what is new and what was updated': {
+      changes: [["${imported} linhas importadas", "${imported - repeated.length} ${imported - repeated.length === 1 ? 'atualizado' : 'atualizados'}", 'src/cli.mjs'], ['for (const sku of repeated) console.log(`Atenção: ${sku} aparece mais de uma vez; ficou a última linha`);', '', 'src/cli.mjs']],
+      passes: [],
+      fails: ['a repeated SKU is pointed out'],
     },
     'names with quotes are refused': {
       changes: [["nome: (text) => text !== ''", "nome: (text) => text !== '' && !text.includes('\"')", 'src/import-products.mjs']],
@@ -331,6 +362,11 @@ export const VARIANTS = {
     },
   },
   'delivery-date': {
+    'the file is read from the current folder': {
+      changes: [["new URL('../data/holidays.json', import.meta.url)", "'data/holidays.json'", 'src/delivery-date.mjs']],
+      passes: ['the file has the holidays of today, as a list of dates', 'a holiday added to the file moves the three dates', 'the file is the only list of holidays'],
+      fails: [],
+    },
     'a wrong date only gives a warning': {
       changes: [['throw new Error(', 'console.warn(', 'src/delivery-date.mjs']],
       passes: ['a date written wrongly in the file is not ignored in silence', 'a holiday added to the file moves the three dates'],

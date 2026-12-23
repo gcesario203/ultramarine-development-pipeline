@@ -32,7 +32,11 @@ function command(t, text) {
   const { status, stdout, stderr } = run(`${script} arquivo.csv`, { cwd: folder });
   return { status, output: stdout + stderr, products: JSON.parse(readFileSync(join(folder, 'data/catalog.json'), 'utf8')) };
 }
-const MIXED = [HEADER, 'A1;Copo;7,50;9', 'B2;;10,00;1', 'C3;Mesa;1.250,00;2', 'D4;Vaso;abc;2', 'E5;Prato;5,00;x', ''].join('\n');
+// 8 good rows, a number that is nowhere else, and refused ones in lines 4, 7 and 10.
+const MIXED = [
+  HEADER, 'A;Copo;7,50;1', 'B;Mesa;1.250,00;2', 'C;;10,00;1', 'D;Vaso;9,50;2', 'E;Prato;5,00;1', 'F;Jarra;abc;2',
+  'G;Bule;6,00;1', 'H;Pires;2,50;2', 'I;Garfo;3,00;x', 'J;Faca;3,50;1', 'K;Pote;4,00;2', '',
+].join('\n');
 
 test('the good rows enter, and imported counts them', async () => {
   const { catalog, imported } = await load(['A1;Copo;7,50;9', 'B2;;10,00;1', 'C3;Mesa;1.250,00;2']);
@@ -72,11 +76,13 @@ test('an existing product is updated only by a good row', async () => {
 });
 test('the command saves the good rows and shows the count and what was refused', (t) => {
   const { output, products } = command(t, MIXED);
-  assert.deepEqual(products.map(({ sku }) => sku), ['A1', 'C3']);
-  const lines = output.split(/\r?\n/);
-  assert.ok(lines.some((line) => /\b2\b/.test(line)), output);
-  for (const [line, field] of [[3, 'nome'], [5, 'pre[cç]o'], [6, 'estoque']]) {
-    assert.ok(lines.some((text) => new RegExp(`\\b${line}\\b`).test(text) && new RegExp(field, 'i').test(text)), `line ${line} in: ${output}`);
+  assert.deepEqual(products.map(({ sku }) => sku), ['A', 'B', 'D', 'E', 'G', 'H', 'J', 'K']);
+  assert.match(output, /\b8\b/);
+  // The field in the same line of text as its number, or between that number and the next one.
+  for (const [line, field, next] of [[4, 'nome', 7], [7, 'pre[cç]o', 10], [10, 'estoque', '$^']]) {
+    const beside = output.split(/\r?\n/).some((text) => new RegExp(`\\b${line}\\b`).test(text) && new RegExp(field, 'i').test(text));
+    const below = new RegExp(`\\b${line}\\b(?:(?!\\b${next}\\b)[^])*?${field}`, 'i').test(output);
+    assert.ok(beside || below, `line ${line} in: ${output}`);
   }
 });
 test('refused rows do not make the command end with an error', (t) => {

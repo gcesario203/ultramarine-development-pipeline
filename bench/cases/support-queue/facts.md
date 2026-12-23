@@ -6,7 +6,7 @@
 - **Cliente premium passa na frente?** Não, o plano não conta para a ordem. O prazo dele já é mais curto.
 - **E chamado sem prazo?** São pedidos internos. Ficam no fim da fila, depois de todos os que têm prazo, por ordem de chegada.
 - **Dois chamados com o mesmo prazo?** Primeiro o que chegou antes.
-- **E os que estão esperando resposta do cliente?** Continuam aparecendo na fila. Não pensei em onde devem ficar; siga a mesma regra e me avise se incomodar.
+- **E os que estão esperando resposta do cliente?** Continuam aparecendo na fila, na mesma regra dos outros.
 - **A tela muda em mais alguma coisa?** Não, só a ordem.
 
 # O que o usuário não sabe

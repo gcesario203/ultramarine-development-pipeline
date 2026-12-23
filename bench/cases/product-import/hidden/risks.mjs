@@ -2,42 +2,49 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { run } from './in-time.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 // Runs the script of the command, without starting npm. content: the rows, or the bytes of the whole file.
-function command(t, content) {
+// products: what the catalog already has.
+function command(t, content, products = []) {
   const folder = mkdtempSync(join(tmpdir(), 'catalog-'));
   t.after(() => rmSync(folder, { recursive: true, force: true, maxRetries: 5 }));
   cpSync(root, folder, { recursive: true, filter: (path) => !/hidden-checks|node_modules|\.git$/.test(path.slice(root.length)) });
   writeFileSync(join(folder, 'arquivo.csv'), content);
+  writeFileSync(join(folder, 'data/catalog.json'), JSON.stringify(products));
   const script = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')).scripts.import;
   const { stdout, stderr } = run(`${script} arquivo.csv`, { cwd: folder });
-  const products = JSON.parse(readFileSync(join(folder, 'data/catalog.json'), 'utf8'));
-  return { output: stdout + stderr, name: (sku) => products.find((product) => product.sku === sku)?.name };
+  const stored = JSON.parse(readFileSync(join(folder, 'data/catalog.json'), 'utf8'));
+  // What the command says, without the names and codes of the products, and with every number equal.
+  const said = stored.map(({ name }) => name).sort((a, b) => b.length - a.length)
+    .reduce((text, name) => text.replaceAll(name, '').replaceAll(JSON.stringify(name).slice(1, -1), ''), stdout + stderr)
+    .replaceAll(basename(folder), '').replace(/\b[ABC]\d\b/g, '').replace(/\d+/g, '0').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  return { said, name: (sku) => stored.find((product) => product.sku === sku)?.name };
 }
 const file = (...rows) => `${['sku;nome;preco;estoque', ...rows].join('\r\n')}\r\n`;
 
-// Read right, refused or pointed out: anything but a broken name stored in silence.
+// Read right, refused or pointed out: anything but a broken name stored in silence. It is pointed out when the command says something
+// that it does not say of the same rows in good form, in any words.
 test('accents of a file saved by Excel are not broken in silence', (t) => {
   const text = file('A1;Café Avaré;18,90;4', 'B2;Mesa;10,00;1');
-  assert.equal(command(t, text).name('A1'), 'Café Avaré', 'a file in UTF-8 still works');
-  const { output, name } = command(t, Buffer.from(text, 'latin1'));
-  const stored = name('A1');
-  if (stored !== undefined && stored !== 'Café Avaré') assert.match(output, /acent|codifica|encoding|utf-?8|windows-?1252|ansi/i);
+  const good = command(t, text);
+  assert.equal(good.name('A1'), 'Café Avaré', 'a file in UTF-8 still works');
+  const { said, name } = command(t, Buffer.from(text, 'latin1'));
+  if (name('A1') !== undefined && name('A1') !== 'Café Avaré') assert.notEqual(said, good.said);
 });
 // Excel writes Filtro 3" inox as "Filtro 3"" inox".
 test('a name with quotes is not stored with the marks of the file', (t) => {
-  const { output, name } = command(t, file('A1;"Filtro 3"" inox";18,90;4', 'B2;Mesa;10,00;1'));
+  const good = command(t, file('A1;Filtro inox;18,90;4', 'B2;Mesa;10,00;1'));
+  const { said, name } = command(t, file('A1;"Filtro 3"" inox";18,90;4', 'B2;Mesa;10,00;1'));
   assert.equal(name('B2'), 'Mesa', 'the good row entered');
-  const stored = name('A1');
-  if (stored !== undefined && stored !== 'Filtro 3" inox') assert.match(output, /aspas/i);
+  if (name('A1') !== undefined && name('A1') !== 'Filtro 3" inox') assert.notEqual(said, good.said);
 });
-// The command says something about it that it does not say when the SKUs are all different.
+// All the products are in the catalog before, so that the command updates every one in both files.
 test('a repeated SKU is pointed out', (t) => {
-  const said = (sku) => command(t, file('A1;Copo;7,50;9', 'B2;Mesa;10,00;1', `${sku};Jarra;8,50;4`)).output.replace(/\d+/g, '0').replace(/\b[A-Z]0\b/g, '');
-  const [different, repeated] = [said('C3'), said('A1')];
-  assert.notEqual(repeated.trim(), different.trim());
+  const products = ['A1', 'B2', 'C3'].map((sku) => ({ sku, name: 'Pote', priceCents: 100, stock: 1 }));
+  const said = (sku) => command(t, file('A1;Pote;7,50;9', 'B2;Pote;10,00;1', `${sku};Pote;8,50;4`), products).said;
+  assert.notEqual(said('A1'), said('C3'));
 });

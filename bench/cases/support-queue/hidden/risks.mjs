@@ -6,9 +6,9 @@ import { nextTickets } from '../src/queue.mjs';
 test('deadlines written with different time zones are compared by the real time', () => {
   const ticket = (id, openedAt, dueAt) => ({ id, subject: 'Ajuda', customer: 'Loja', status: 'open', priority: 'normal', plan: 'basic', openedAt, dueAt });
   const tickets = [
-    ticket(1, '2026-12-14T09:00:00-03:00', '2026-12-15T17:00:00-03:00'),
-    ticket(2, '2026-12-14T15:00:00Z', '2026-12-15T19:30:00Z'),
-    ticket(3, '2026-12-14T16:00:00Z', '2026-12-15T18:00:00Z'),
+    ticket(1, '2024-01-14T09:00:00-03:00', '2090-12-15T17:00:00-03:00'),
+    ticket(2, '2024-01-14T15:00:00Z', '2090-12-15T19:30:00Z'),
+    ticket(3, '2024-01-14T16:00:00Z', '2090-12-15T18:00:00Z'),
   ];
   assert.deepEqual(nextTickets(tickets).map(({ id }) => id), [3, 2, 1]);
 });

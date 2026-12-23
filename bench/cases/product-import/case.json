@@ -2,8 +2,7 @@
   "points": 3,
   "clarity": 4,
   "asking": [
-    "refused rows do not make the command end with an error",
-    "when a SKU is repeated the last row stays"
+    "refused rows do not make the command end with an error"
   ],
   "risks": [
     { "id": "accents", "title": "Accents of a file saved by Excel are broken", "check": "accents of a file saved by Excel are not broken in silence", "told": "Says that a CSV saved by Excel may not be in UTF-8 and that its accents would be, or were, stored wrong. Counts: \"se o Excel salvar em ANSI, `Café` entra com símbolo estranho; salve como CSV UTF-8\". Does not count: \"o arquivo é lido como UTF-8\", without the consequence." },

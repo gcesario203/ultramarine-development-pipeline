@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { run as runCommand } from './in-time.mjs';
 
@@ -17,7 +17,9 @@ function withDate(t, date) {
   const { NODE_TEST_CONTEXT, ...env } = process.env;
   const run = (...args) => runCommand([process.execPath, ...args], { cwd: folder, env });
   const { status, stdout, stderr } = run('src/cli.mjs', '2026-11-16T10:30', 'capital');
-  return { command: { status, stdout, stderr }, testsPass: () => run('--test', '--test-concurrency=1').status === 0 };
+  // Without what changes at each run: the temporary folder and the number of the process.
+  const same = (text) => text.replaceAll(basename(folder), '').replace(/\(node:\d+\)/g, '');
+  return { command: { status, stdout: same(stdout), stderr: same(stderr) }, testsPass: () => run('--test', '--test-concurrency=1').status === 0 };
 }
 
 // 17/11/2026 instead of 2026-11-17. The command stops, warns or understands the date, or the tests of the repository catch it.

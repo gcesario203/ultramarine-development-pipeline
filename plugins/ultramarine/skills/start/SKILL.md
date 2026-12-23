@@ -68,7 +68,7 @@ First, be on the default branch: the Mission branch starts there. Stay only if t
 
 Invoke these with the Skill tool, stopping only for a person's answer.
 
-1. `ultramarine:intermission`: a clear request goes straight to the sign-off, any other through `ultramarine:recon`, `ultramarine:define` and `ultramarine:plan`
+1. `ultramarine:intermission`: asks what is open, then goes to the sign-off; a vague request, through `ultramarine:recon`, `ultramarine:define` and `ultramarine:plan`
 2. `ultramarine:execute`
 3. `ultramarine:finish`
 
@@ -81,6 +81,6 @@ A Campaign only divides the work, without code.
 1. If the repository has code, invoke `ultramarine:recon`.
 2. Show a first list of Missions with the questions that could change it: up to 3 rounds of at most 5, each with options and a recommendation. Ask openly for facts only the user knows: "yes" does not answer them, "I do not know" does. Say which stay open and what you assume. Then wait.
 3. Write `docs/ultramarine/campaigns/<YYYY-MM-DD>-<slug>.md`: the goal, what stays out, assumptions and a table `| Mission | Slug | Depends on |`. Each Mission must fit one cycle of the phases.
-4. Ask for approval, the approver's name and whether to commit this index on the default branch. A plain yes approves the list; do not ask the name again. Write in it the date and the name, or that none was given. Commit it alone, only with a yes to that, and stop.
+4. Ask for approval, the approver's name and whether to commit this index on the default branch. A plain yes approves the list; do not ask the name again. Write in it the date and name, or that none was given. Commit it alone, only with a yes to that, and stop.
 
-The index then stays unchanged. Each Mission runs alone through section 4, with its own sign-off and a file named after its slug. To resume a Campaign, match its slugs with the section 3 list, show each Mission's state and suggest the next whose dependencies are done. If a dependency is `partial`, say what is pending and ask whether to go on.
+The index then stays unchanged. Each Mission runs alone through section 4, with its own sign-off and a file named after its slug. To resume a Campaign, match its slugs with the section 3 list, show each Mission's state and suggest the next whose dependencies are done. If a dependency is `partial`, say what is pending; ask whether to go on.

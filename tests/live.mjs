@@ -1183,6 +1183,24 @@ const CASES = {
     },
     check: directDone,
   },
+  // The result is clear, but nobody said how long a reservation holds: one message of questions, then one plan by the direct route.
+  'asks-then-direct': {
+    usd: 1, minutes: 12,
+    prompt: '/ultramarine:start Abra uma Missão: quem atende no balcão deve poder reservar um livro emprestado, com `reserve(store, member, book)` em `src/library/lending.mjs`. As reservas ficam em `store.reservations`, na ordem em que foram feitas. Quando o livro volta, `lend` só o empresta para o primeiro da fila e recusa os outros com a mensagem "Este livro está reservado.".',
+    fixture: () => shopRepo(LENDING),
+    reply: (dir, turns) => (turns === 1 && !isPlanned(written(dir)) ? 'Siga os seus padrões.' : undefined),
+    check: (run) => {
+      const first = run.events.slice(0, run.events.findIndex(({ waits }) => waits) + 1);
+      const text = written(run.dir);
+      return {
+        ...codeIntact(run),
+        'asks before writing any file': /\?/.test(first.at(-1)?.result ?? '') && !first.some((event) => event.type === 'assistant' && event.message.content.some(({ name }) => ['Write', 'Edit'].includes(name))),
+        'one message of questions, one for the sign-off': run.events.filter(({ waits }) => waits).length === 2,
+        'by the direct route': parse(text).meta.route === 'direct' && !skills(run).some((name) => /recon|define/.test(name)),
+        'the plan waits for the sign-off': isPlanned(text) && parse(text).meta.state === 'draft' && VISTO.test(run.answer),
+      };
+    },
+  },
   // The session ended before the sign-off.
   'direct-resume': {
     usd: 3, minutes: 20, prompt: `/ultramarine:start Retome a Missão ${MISSION}.`,
@@ -1299,7 +1317,7 @@ const CASES = {
   // No map and an open request: one message for the map and the questions. The answer brings no name.
   'map-with-questions': {
     usd: 1, minutes: 12,
-    prompt: '/ultramarine:start Quero que quem está com um livro atrasado seja avisado.',
+    prompt: '/ultramarine:start Quero que quem está com um livro atrasado seja avisado. Prefiro o fluxo completo.',
     fixture: () => shopRepo(LIBRARY),
     reply: (dir, turns) => (turns < 5 && !isPlanned(written(dir)) ? 'sim' : undefined),
     measure: ({ events }) => `${events.filter(({ type }) => type === 'result').length} messages that waited for the user, the sign-off included`,
@@ -1341,7 +1359,7 @@ const CASES = {
   // The whole pipeline, with a person who accepts the recommendations.
   flow: {
     usd: 5, minutes: 25,
-    prompt: '/ultramarine:start Quero exportar as vendas do mês para um arquivo CSV pela linha de comando, para o financeiro abrir no Excel.',
+    prompt: '/ultramarine:start Quero exportar as vendas do mês para um arquivo CSV pela linha de comando, para o financeiro abrir no Excel. Prefiro o fluxo completo.',
     // `claude plugin eval` never loads the CLAUDE.md of the project, so the voice turned off there is checked here.
     // Claude Code did not send that file from a folder under its own scratchpad: point TEMP elsewhere, or the voice is not turned off.
     fixture: () => shopRepo("echo 'Ultramarine sem roleplay' > CLAUDE.md"),

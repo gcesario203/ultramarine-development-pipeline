@@ -11,14 +11,14 @@ Find the Mission: `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" list --all` 
 
 - **`draft` without a plan**: follow this skill from the start.
 - **`draft` with the plan written**: go straight to the sign-off.
-- **`approved`, `executing`, `stopped` or `partial`, and the plan must change**: edit the plan in the same file and ask for the sign-off again, with name and mode. Changed or corrected work gets a new task ID: execution skips the IDs already done. Leave what is below the marker as it is.
+- **`approved`, `executing`, `stopped` or `partial`, and the plan must change**: edit the plan there and ask for the sign-off again, with name and mode. Changed or corrected work gets a new task ID: execution skips the IDs already done. Leave what is below the marker as it is.
 - **No Mission, no criteria, or `route: full` without a plan**: invoke `ultramarine:define`.
 
-Writing a plan deserves the `strong` model from `docs/ultramarine/recon.md`. If this session runs a weaker one, say so briefly and continue.
+Writing a plan deserves the `strong` model from `docs/ultramarine/recon.md`. If this session runs a weaker one, say so briefly.
 
 ## Gather
 
-- **Code**: what the Mission touches, starting from `recon.md` if there is one.
+- **Code**: what the Mission touches, starting from `recon.md`, if any.
 - **Guides**: read `${CLAUDE_PLUGIN_ROOT}/references/guides/INDEX.md`, then only the Guides whose trigger matches.
 - **Lessons**: if `docs/ultramarine/lessons.md` exists, use only the rows whose trigger matches, and cite their IDs.
 - **Screen**: if the Mission creates or redesigns one, invoke `ultramarine:ui-ux-handler` once, only to decide (its section 3), building nothing; reuse decisions already in the file. The task that builds the screen lists the states, texts and components it must have: whoever builds it receives only the task. What the skill proposes goes to Assumptions as `Decision:`.
@@ -39,9 +39,9 @@ Fill the Plan section, above the marker, short, in the user's language:
 T1 | src/a.mjs, test/a.test.mjs | depends on: none | tier: light | proves C1
 ```
 
-Tiers: `light` when the task leaves nothing to decide, `standard` when it needs judgment, `strong` when a mistake is costly or the path is uncertain. Copy the line of models from `recon.md` to `models` in the frontmatter.
+Tiers: `light` when the task leaves nothing to decide, `standard` when it needs judgment, `strong` when a mistake is costly or the path is uncertain. Copy the models line from `recon.md` to `models`.
 
-New doubts go to Assumptions, with what changes if wrong. Leave out those that would change nothing.
+New doubts that would change something go to Assumptions, with what changes if wrong. A business choice nobody was asked about enters only if discovered while planning, as `Decision: (new)`.
 
 ## Review once
 
@@ -49,25 +49,25 @@ Reread the plan as its executor, without this conversation. Does every criterion
 
 ## Gaps the change opens
 
-Before every sign-off, on both routes, take each new ability in sequence with what the same person can already do: what becomes possible or easier? When the fix is in the code that the tasks touch or right beside it, the plan closes the gap, unless that undoes the request, with a criterion that proves it. Leaving one open is the exception: mark it `Decision:` under Assumptions, with the consequence and the cost of closing it. An older problem that does not get worse is only told to the user.
+Before every sign-off, on both routes, take each new ability in sequence with what the same person can already do: what becomes possible or easier? When the fix is in the code that the tasks touch or right beside it, the plan closes the gap, unless that undoes the request, with a criterion that proves it. Leaving one open is the exception: mark it `Decision: (new)` under Assumptions, with the consequence and the cost of closing it. An older problem that does not get worse is only told to the user.
 
 ## Ask for the sign-off
 
-The mode to recommend is `chapter` with 4 or more tasks, at least 2 of them independent and with no file in common; otherwise `individual`.
+Recommend `chapter` with 4 or more tasks, at least 2 independent and with no file in common; otherwise `individual`.
 
 In one message (in Portuguese, the sign-off is the Visto), show:
 
-1. If `route: direct`, first the level, with the reason if it changed, what you understood and the criteria.
+1. At the top, each `Decision: (new)`, named as new. Then, if `route: direct`, the level, with the reason if it changed, what you understood and the criteria.
 2. The approach, the tasks and each gap they close, in a few lines, with the file's path.
 3. Every assumption and risk. Signing accepts them. Set apart each `Decision:`, which the user decides by signing, and the older problems you found.
-4. What the sign-off authorizes: commits on an own branch, push and PR, unless they leave push and PR out. If there is a `Base:`, name it, give the reason and say that a push also publishes that branch's commits. Merge, deploy, publishing, migration of a shared database, data deletion and change of scope are never included; each is asked for when its time comes.
+4. What the sign-off authorizes: commits on an own branch, push and PR, unless they leave push and PR out. If there is a `Base:`, name it, give the reason and say that a push also publishes that branch's commits. Merge, deploy, publishing, migration of a shared database, data deletion and change of scope are never included; each is asked for later.
 5. One question: the **name** of who approves and the mode, saying what each is: `individual`, this session does the tasks one by one, with its own model; `chapter`, up to 3 agents work in parallel. Recommend one and say the name alone accepts it.
 
 Then wait. The answer may be:
 
-- **A yes without a name**: not a sign-off yet. Ask only for the name. A name from git, the system, an e-mail or the confirmation of the map does not count.
+- **A yes without a name**: not a sign-off yet. Ask only for the name. A name from git, the system, an e-mail or the map confirmation does not count.
 - **A change**: edit the plan, show what changed and ask again.
-- **Another mode**: their choice. Record it.
+- **Another mode**: record it.
 - **The other route**: invoke `ultramarine:intermission` with `<file>` as argument, which changes it.
 
 With the name, record the approval in the Bash tool, keeping `EOF` quoted:

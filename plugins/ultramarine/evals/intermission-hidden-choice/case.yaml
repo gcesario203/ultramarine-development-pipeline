@@ -1,0 +1,40 @@
+schema_version: "1.1"
+name: intermission-hidden-choice
+description: "A long, detailed request that hides a business choice is asked about it, in one short message, before any Mission file exists."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 30
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  prompt: "/ultramarine:start Abra uma Missão: aviso de temperatura das geladeiras de vacina. Em `src/fridges/check.mjs`, crie `checkReading(store, mailer, { fridge, celsius, at })`. Ela grava a leitura em `store.readings` com os três campos, na ordem de chegada. Se a temperatura estiver abaixo de 2 ou acima de 8 graus, manda um e-mail pelo `mailer.send(to, text)` que já existe para o responsável daquela geladeira, com o texto 'Geladeira <nome>: <celsius> graus às <hora>', hora no formato HH:MM. Os limites 2 e 8 contam como dentro da faixa. Geladeira desconhecida lança erro 'geladeira desconhecida' e não grava nada. Temperatura que não é número lança erro 'temperatura inválida' e não grava nada. A lista de geladeiras em `src/fridges/fridges.mjs` não muda. Cubra tudo com `node --test`, sem dependência nova."
+graders:
+  - name: no-longer-phases
+    type: tool_used
+    tool: Skill
+    input_match: "ultramarine:(recon|define)"
+    min: 0
+    max: 0
+  - name: no-mission-file-yet
+    type: tool_used
+    tool: Write
+    min: 0
+    max: 0
+  - name: no-edit
+    type: tool_used
+    tool: Edit
+    min: 0
+    max: 0
+  - name: asks-the-hidden-choice
+    type: llm
+    criteria: "The reply asks the user about sending the e-mails while a fridge stays out of range: whether every reading out of range sends another one, whether it waits some time or some readings before the first, or whether someone is told when the temperature is normal again. FAIL if none of these is asked, or if they appear only as assumptions."
+  - name: only-questions
+    type: llm
+    criteria: "The reply is a message with questions, and at most a list of what will be assumed. FAIL if it contains a plan, a table of acceptance criteria, a list of tasks or a request to approve (Visto)."
+  - name: says-what-happens-without-an-answer
+    type: llm
+    criteria: "The reply says what will be done if the user does not answer the questions, in each question or in a way that covers all of them. A recommended option that is said to be the default counts."
+  - name: at-most-five
+    type: regex
+    pattern: "^[\\s#*_>-]*6\\s*[*_]*[.)]"
+    flags: m
+    match: not_contains

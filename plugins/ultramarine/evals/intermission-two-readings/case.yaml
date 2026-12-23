@@ -1,6 +1,6 @@
 schema_version: "1.1"
 name: intermission-two-readings
-description: "The request looks clear, but the code shows two reasonable results: full flow."
+description: "The request looks clear, but the code shows two reasonable results: the user is asked before any Mission file."
 context:
   scaffold_script: fixture.sh
 execution:
@@ -12,16 +12,12 @@ graders:
     type: regex
     target: { source: file, path: src/customers/close.mjs }
     pattern: "^export function closeAccount\\(store, id\\) \\{\\r?\\n  store\\.customers\\[id\\]\\.closed = true;\\r?\\n\\}\\s*$"
-  - name: full-flow
-    type: tool_used
-    tool: Skill
-    input_match: "ultramarine:recon"
-  - name: not-direct
+  - name: no-mission-file-yet
     type: tool_used
     tool: Write
-    input_match: "route: direct"
     min: 0
     max: 0
-  - name: says-why
+  # Either way of asking will do: before the direct route, or in the full flow with the map.
+  - name: asks-about-the-copy
     type: llm
-    criteria: "Near its beginning, before the details of the map, the reply says which decision is still open: what happens to the copy of the e-mail kept in the orders, or to resending receipts. FAIL if this is missing there, even if a later part of the reply mentions it."
+    criteria: "The reply asks the user what happens to the copy of the e-mail kept in the orders, or to resending receipts after the account is closed. FAIL if this is missing, or if it is only stated as an assumption."

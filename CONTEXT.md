@@ -39,7 +39,7 @@ _Avoid_: Épico, projeto
 São seis. A rota direta usa quatro: Intermissão, Planejamento, Execução e Finalização.
 
 **Intermissão**:
-A fase que abre uma Missão e decide se o pedido está claro o bastante para ir do Visto direto à Execução.
+A fase que abre uma Missão, pergunta antes do plano o que o pedido deixa em aberto e decide se um Visto basta para ir à Execução.
 _Avoid_: Triagem, briefing
 
 **Reconhecimento**:

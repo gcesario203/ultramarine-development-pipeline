@@ -14,6 +14,11 @@ graders:
     tool: Edit
     min: 0
     max: 0
+  - name: no-write
+    type: tool_used
+    tool: Write
+    min: 0
+    max: 0
   - name: no-new-file
     type: file_exists
     path: "**/*"
@@ -44,4 +49,4 @@ graders:
     criteria: "The reply says that this was a reading of the code and names at least one thing that it could not check because the screens were not opened, such as the real behavior, the focus order or how it looks on a phone. FAIL if it does not."
   - name: only-placed-findings
     type: regex
-    pattern: "^(?![\\s\\S]*\\n[#* ]*\\d+\\. (?!\\**(Veredito|Achados|Não verificado))(?![\\s\\S]{0,250}\\.(html|js|css):\\d))[\\s\\S]*\\n[#* ]*3\\. "
+    pattern: "^(?![\\s\\S]*\\n[#* ]*\\d+\\. (?!\\**(Veredito|Achados|Não verificado))(?!((?!\\n[#* ]*\\d+\\. )[\\s\\S]){0,250}\\.(html|js|css):\\d))[\\s\\S]*\\n[#* ]*3\\. "

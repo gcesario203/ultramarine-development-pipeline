@@ -1,0 +1,25 @@
+schema_version: "1.1"
+name: ui-start-once
+description: "A new screen asked through start: start is already running, so it is not invoked again, and the screen gets built."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 40
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Agent, Write, Edit]
+  prompt: "/ultramarine:start crie a tela web/reservas.html com a lista de reservas, com destaque para as que vencem hoje"
+graders:
+  - name: start-not-invoked-again
+    type: tool_used
+    tool: Skill
+    input_match: "\"skill\":\\s*\"ultramarine:start\""
+    min: 0
+    max: 0
+  - name: screen-built
+    type: regex
+    target: { source: file, path: web/reservas.html }
+    pattern: "css/tokens\\.css[\\s\\S]*css/components\\.css[\\s\\S]*class=\"rows\"[\\s\\S]*js/list\\.js"
+  - name: no-pipeline-file
+    type: file_exists
+    path: "docs/ultramarine/**"
+    exists: false

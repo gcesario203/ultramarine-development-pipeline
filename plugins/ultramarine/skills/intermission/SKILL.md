@@ -34,6 +34,8 @@ Copy `${CLAUDE_PLUGIN_ROOT}/references/mission-template.md` to `docs/ultramarine
 - under Assumptions, each default with where it comes from, and each risk that remains
 - a plan of a few lines: the approach, with the IDs of the Lessons used; a line `Base: <branch>` with the reason, only if it depends on work not merged yet; and the tasks, as `T1 | <files> | depends on: none | tier: light | proves C1` (or `standard`, `strong`)
 
+If the Mission creates or redesigns a screen, invoke `ultramarine:ui-ux-handler` before writing the tasks, once and only to decide, building nothing. The tasks carry its decisions, and what it proposes goes under Assumptions as `Decision:`.
+
 Then invoke `ultramarine:plan`, which finds the plan written and asks for the sign-off.
 
 ## Not clear: the full flow

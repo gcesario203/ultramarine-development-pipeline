@@ -50,6 +50,7 @@ O Ultramarine substitui esse fluxo por skills próprias, guiadas pela doutrina T
 - Q30 — 2026-12-23, versão 1.1.0: Guias novos de dependências e de leitura cara (cache, réplica e CQRS); `code-design` ganha níveis de domínio e pastas por assunto, só no que for novo: projeto existente mantém a estrutura — proposto e aprovado pelo usuário (nome não informado)
 - Q31 — 2026-12-23, versão 1.1.0: personagens só na conversa: Guilliman é a voz da sessão principal, `reviewer` é o Bibliotecário, os agentes de segurança são o Capelão e os Guias são o Codex; o Visto continua só do usuário, documentos seguem em linguagem normal e "sem roleplay" desliga — aprovado pelo usuário (nome não informado)
 - Q32 — 2026-12-23, versão 1.1.0: Missão ou Campanha nova abre com o desenho do arquivo enviado pelo usuário e o nome ULTRAMARINE; Patrulha e retomada não mostram — aprovado pelo usuário (nome não informado)
+- Q33 — 2026-12-23, versão 1.1.1: um fato que só o usuário sabe não recebe valor recomendado nem é respondido pelo "sim" a tudo; a sabatina pergunta o que já foi combinado ou enviado fora do repositório; o plano de uma tela nova usa as decisões do `ui-ux-handler`; uma correção pequena que muda um critério de uma Missão fechada entra no Log dela — correções pedidas pelo usuário (nome não informado); o texto de RF-3/C1 é uma proposta
 
 ## Requisitos funcionais (Histórias com Cenários)
 
@@ -68,7 +69,7 @@ RF-2 — Como dev, quero Reconhecimento, para o agente conhecer o terreno
 - RF-2/C2 — Dado um mapa existente Quando inicio outra Missão Então só a área tocada é conferida
 
 RF-3 — Como dev, quero uma sabatina curta, para definir o que é resolver
-- RF-3/C1 — Dada uma Missão Quando a sabatina ocorre Então há no máximo 2 rodadas de 5 perguntas, com opções e recomendação
+- RF-3/C1 — Dada uma Missão Quando a sabatina ocorre Então há no máximo 2 rodadas de 5 perguntas, com opções e recomendação; exceção: um fato que só o usuário sabe é perguntado aberto, sem valor recomendado, e o "sim" a tudo não o responde
 - RF-3/C2 — Dada uma dúvida restante Quando o limite acaba Então ela aparece como suposição no Visto
 
 RF-4 — Como responsável, quero aprovar o plano, para nada ser executado sem Visto

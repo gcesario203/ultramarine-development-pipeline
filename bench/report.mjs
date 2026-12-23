@@ -44,7 +44,7 @@ const REASON_WORDS = {
 };
 export const reasonOf = ({ reason }) => reason ?? REASON.error;
 // Why the runs outside the median are outside, and what they cost.
-const left = (runs) => unique([...Object.keys(REASON_WORDS), ...runs.map(reasonOf)]).flatMap((reason) => {
+const excluded = (runs) => unique([...Object.keys(REASON_WORDS), ...runs.map(reasonOf)]).flatMap((reason) => {
   const group = runs.filter((one) => one.status !== 'complete' && reasonOf(one) === reason);
   if (!group.length) return [];
   const known = group.reduce((sum, { costUsd }) => sum + (costUsd ?? 0), 0);
@@ -114,7 +114,7 @@ export function report(results, asking = ASKING) {
     for (const arm of Object.keys(ARMS).flatMap((key) => unique([key, ...results.filter((one) => one.arm === key).map(armOf)]))) {
       const all = results.filter((one) => one.case === name && armOf(one) === arm);
       const runs = all.filter(({ status }) => status === 'complete');
-      if (all.length) lines.push(`| ${name}${name === 'small' ? ' (1)' : ''}${size(name)} | ${arm} | ${runs.length}/${all.length} | ${left(all)} | ${columns.map(([, show]) => (runs.length ? show(runs) : '—')).join(' | ')} |`);
+      if (all.length) lines.push(`| ${name}${name === 'small' ? ' (1)' : ''}${size(name)} | ${arm} | ${runs.length}/${all.length} | ${excluded(all)} | ${columns.map(([, show]) => (runs.length ? show(runs) : '—')).join(' | ')} |`);
     }
   const section = (title, items) => { if (items.length) lines.push('', `**${title}**`, '', ...items.map((item) => `- ${item}`)); };
 

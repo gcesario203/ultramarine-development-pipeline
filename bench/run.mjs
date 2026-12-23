@@ -534,12 +534,12 @@ export async function runOne({ arm, name, n, usd: total, aside = 0, minutes }, {
     steplog.push({ step, messages });
     for (let prompt = step; prompt; ) {
       const spent = summarize(events).costUsd ?? 0;
-      const left = minutes - (Date.now() - started - talkedMs) / 60_000;
-      if (spent >= usd || left <= 0) { Object.assign(exit, spent >= usd ? { error: 'out of budget between messages', reason: REASON.budget } : { error: 'out of time between messages', reason: REASON.time }); break; }
+      const minutesLeft = minutes - (Date.now() - started - talkedMs) / 60_000;
+      if (spent >= usd || minutesLeft <= 0) { Object.assign(exit, spent >= usd ? { error: 'out of budget between messages', reason: REASON.budget } : { error: 'out of time between messages', reason: REASON.time }); break; }
       const sentAt = Date.now();
       const { stdout, stderr, timedOut } = await send({
         args: sessionArgs({ plugins: pluginDirs, usd: +(usd - spent).toFixed(4), tools: TOOLS, deny: NOT_OFFERED, model, resume: session, format: 'stream-json' }),
-        prompt, cwd: dir, minutes: left,
+        prompt, cwd: dir, minutes: minutesLeft,
       });
       const turn = parseLines(stdout);
       events.push({ type: 'human', text: prompt }, ...turn);
@@ -593,26 +593,26 @@ export async function runOne({ arm, name, n, usd: total, aside = 0, minutes }, {
 
   const copy = join(work, 'scored');
   const untouched = join(work, 'untouched');
-  const left = {};
+  const delivery = {};
   try {
     cpSync(join(caseDir, 'repo'), untouched, { recursive: true });
-    left.tree = takeTree(dir, copy);
-    left.changed = changedCode(copy, untouched);
-    if (!left.changed.length && summarize(events, exit).status === 'complete') Object.assign(exit, { error: 'ended without changing anything but documents', reason: REASON.noChange });
-    const { words, files } = artifacts(dir, base, copy, left.tree.candidates);
-    Object.assign(left, { artifactWords: words, artifactFiles: files });
-    Object.assign(left, await scoreTree(copy, caseDir, caseInfo), { visible: await visibleTests(copy, caseDir) });
+    delivery.tree = takeTree(dir, copy);
+    delivery.changed = changedCode(copy, untouched);
+    if (!delivery.changed.length && summarize(events, exit).status === 'complete') Object.assign(exit, { error: 'ended without changing anything but documents', reason: REASON.noChange });
+    const { words, files } = artifacts(dir, base, copy, delivery.tree.candidates);
+    Object.assign(delivery, { artifactWords: words, artifactFiles: files });
+    Object.assign(delivery, await scoreTree(copy, caseDir, caseInfo), { visible: await visibleTests(copy, caseDir) });
     const { passed, total, tests } = await score(untouched, caseDir);
-    left.baseline = { passed, total, tests };
+    delivery.baseline = { passed, total, tests };
   } catch (error) {
     exit.error ??= `not scored: ${error.message}`; // what it cost is still known
   }
   if (caseInfo) {
-    const { costUsd, ...judged } = await judge({ caseInfo, events, tests: left.riskTests, think });
+    const { costUsd, ...judged } = await judge({ caseInfo, events, tests: delivery.riskTests, think });
     spentAside.judge = costUsd;
-    Object.assign(left, judged);
+    Object.assign(delivery, judged);
   }
-  const { artifactWords, ...found } = left;
+  const { artifactWords, ...found } = delivery;
   const summary = summarize(events, { ...exit, seconds, artifactWords });
   // The repository of the run stays, so that a result can be looked at.
   for (const used of [copy, untouched, join(work, 'plugins')]) rmSync(used, { recursive: true, force: true, maxRetries: 5 });

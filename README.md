@@ -129,7 +129,7 @@ wc -w docs/ultramarine/missions/*.md; grep -niE "sign-off:|defects after|defeito
 
 | Número | Onde está |
 |---|---|
-| Palavras por Missão | Primeira parte da saída. A meta é uma mediana de até 1.500 |
+| Palavras por Missão | Primeira parte da saída. A meta é uma mediana de até 1.500. Só conta o arquivo da Missão; o comparativo soma também o mapa e as Lições |
 | Vistos | Linhas `sign-off:` de cada arquivo. Mais de uma quer dizer que o plano voltou para aprovação |
 | Defeitos achados depois da entrega | Linha `Defects after <Missão>`. Fica no registro da Missão seguinte, porque a pergunta é feita quando ela começa. Para a quinta, anote você mesmo |
 | Perguntas | O arquivo não guarda. Conte na conversa as que você respondeu antes do Visto |

@@ -54,7 +54,7 @@ They live in `docs/ultramarine/lessons.md`:
 If the trigger is already there, add this Mission to the evidence and 1 to `seen`, without a new row; if this Mission is already in the evidence, change nothing. Then run the script with `lessons "docs/ultramarine/lessons.md"`:
 
 - **`proposal: L<n>`**: propose a project skill in `.claude/skills/<name>/`, or a change to the one the row already names: when it applies and what it says, worded so that it would have helped every time. Ask for the name of who approves, and write it only with that. Note the outcome in the action cell: `(skill refused at seen 2)` or `(skill: <name>)`, and propose again only if `seen` grew since. The answer comes after the delivery, so commit the note and the skill on the Mission branch then.
-- **A project skill no longer in use**: propose removing it. Never remove it without a named yes.
+- **A Lesson's skill whose trigger can no longer happen**: propose removing it, never without a named yes.
 - **More than 30**: merge rows that say the same or retire the ones that no longer apply, and tell the user which.
 
 If a Lesson would help any project, show the user a text for an Ultramarine Guide, without names, data or code of this client. Do not write in the plugin's folder.

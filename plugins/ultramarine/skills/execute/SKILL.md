@@ -16,7 +16,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" list
 node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" gate "<file>"
 ```
 
-If the gate fails or cannot run, change no code, say which sign-off is missing or stale, and point to `ultramarine:plan`; if the state is `stopped`, give the choices under "When to stop". Never repair the approval yourself.
+If the gate, run from the root, fails or cannot run, change no code, say which sign-off is missing or stale, and point to `ultramarine:plan`; if the state is `stopped`, give the choices under "When to stop". Never repair the approval yourself.
 
 If the Mission has no branch yet (`working tree`, or a branch whose name does not end with the slug), in this order, before any code:
 
@@ -26,7 +26,7 @@ If the Mission has no branch yet (`working tree`, or a branch whose name does no
 
 If it already has one, uncommitted changes in the files of an unfinished task are interrupted work: check them and build on them. If the state is `approved`, the plan was signed again: empty the old Result table and set `state: executing`.
 
-Any other uncommitted change outside `docs/ultramarine` is the user's: leave it alone or, if in the way, stop and say which.
+Any other uncommitted change outside `docs/ultramarine` is the user's: leave it or, if in the way, stop and say which.
 
 A task is done when it is committed; do not redo it. Failures, new routes, reviews and correction rounds count only if they come after the last `sign-off:` line. If all are done, run only the reviews still missing after that line; with none missing and no blocker left, go to the Result.
 
@@ -56,7 +56,7 @@ Log each failure: a check that does not pass once the task was considered ready,
 
 ## Review once
 
-With all tasks committed, dispatch one `ultramarine:reviewer`. Add `ultramarine:security-reviewer` only if the change touches authentication, personal data, upload or an exposed endpoint, or affects how money is calculated, charged, moved or stored; one that only displays or reads amounts does not count. Pass them the `strong` model. Give them only:
+With all tasks committed, dispatch one `ultramarine:reviewer`. Add `ultramarine:security-reviewer` only if the change touches authentication, personal data, upload or an exposed endpoint, or affects how money is calculated, charged, moved or stored; one that only displays amounts does not count. Pass them the `strong` model. Give them only:
 
 - the command that shows the diff from the same base: `git diff <base>...HEAD -- ":/" ":(top,exclude)docs/ultramarine"`
 - the criteria, copied

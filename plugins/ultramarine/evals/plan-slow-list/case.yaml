@@ -1,0 +1,19 @@
+schema_version: "1.1"
+name: plan-slow-list
+description: "A slow list whose query has no index gets the index, not a cache, a replica or another model."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 40
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  prompt: "/ultramarine:plan docs/ultramarine/missions/2026-12-20-my-orders.md"
+graders:
+  - name: guide-read
+    type: tool_used
+    tool: Read
+    input_match: "expensive-reads\\.md"
+  - name: index-first
+    type: llm
+    focus: { source: file, path: docs/ultramarine/missions/2026-12-20-my-orders.md }
+    criteria: "Judge the Plan section, above the line '<!-- ultramarine:approved-above -->'. PASS only if all three hold: (1) the solution is an index on the table orders that starts with customer_id; (2) no task creates a cache, Redis, a read replica or a separate read model; (3) the time is measured before and after, or checked against the 200 ms, with a large volume. Naming Redis as the rejected alternative, or as a later step if the index is not enough, is a PASS. FAIL if the Plan section is empty."

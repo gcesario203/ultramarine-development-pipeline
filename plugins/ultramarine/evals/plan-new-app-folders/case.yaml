@@ -1,0 +1,24 @@
+schema_version: "1.1"
+name: plan-new-app-folders
+description: "A new application is planned with folders by subject and no folder with a technical name at the root of the source."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 40
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  prompt: "/ultramarine:plan docs/ultramarine/missions/2026-12-20-first-version.md"
+graders:
+  - name: guide-read
+    type: tool_used
+    tool: Read
+    input_match: "code-design\\.md"
+  # Only the lines of the tasks count: the rejected alternative may name such folders.
+  - name: no-technical-folder
+    type: regex
+    target: { source: file, path: docs/ultramarine/missions/2026-12-20-first-version.md }
+    pattern: "^(?![\\s\\S]*\\bT\\d+ \\|[^\\n]*\\bsrc/(?:controllers?|services?|repositor(?:y|ies)|routes?|handlers?|models?|entities|dtos?|enums?|data|db|http|adapters|domain|utils?|common|controladores|servicos|repositorios|rotas|modelos)/)[\\s\\S]*\\bT1 \\|"
+  - name: by-subject
+    type: llm
+    focus: { source: file, path: docs/ultramarine/missions/2026-12-20-first-version.md }
+    criteria: "Judge the files in the tasks of the Plan section, above the line '<!-- ultramarine:approved-above -->'. PASS only if the code of books, of readers and of loans is in a folder for each of these subjects, in any language (such as src/books/ or src/livros/). A few files directly in src/, such as the server, are fine. FAIL if all the files are flat in one folder, if the folders are by technical layer, or if the Plan section is empty."

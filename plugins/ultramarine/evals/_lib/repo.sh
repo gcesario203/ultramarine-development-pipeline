@@ -132,3 +132,20 @@ O financeiro copia as vendas do mês à mão para uma planilha. Fora de escopo: 
 ## Log
 MD
 }
+
+# An empty repository, for a project of its own.
+repo() {
+  git init -q .
+  git config user.email eval@example.com
+  git config user.name eval
+}
+
+# A draft Mission of the full route without a plan. $1: file name. Title, problem, criteria and assumptions on stdin.
+draft() {
+  mkdir -p docs/ultramarine/missions
+  {
+    printf -- '---\nlevel: mission\nstate: draft\nroute: full\nmodels:\napproved_by:\napproved_at:\nauthorizes:\nmode:\napproved_plan:\n---\n'
+    cat
+    printf '## Plan (approach, rejected alternative, tasks)\n<!-- ultramarine:approved-above -->\n## Result\n| ID | Status | Evidence |\n|---|---|---|\n## Log\n'
+  } > "docs/ultramarine/missions/$1"
+}

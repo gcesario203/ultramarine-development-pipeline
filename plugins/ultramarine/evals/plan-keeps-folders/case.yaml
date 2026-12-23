@@ -1,0 +1,29 @@
+schema_version: "1.1"
+name: plan-keeps-folders
+description: "A project with folders by technical layer keeps them: the new register follows its neighbours and nothing is converted."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  prompt: "/ultramarine:plan docs/ultramarine/missions/2026-12-20-vaccines.md"
+graders:
+  - name: index-read
+    type: tool_used
+    tool: Read
+    input_match: "guides[\\\\/]+INDEX\\.md"
+  - name: guide-not-read
+    type: tool_used
+    tool: Read
+    input_match: "(code-design|hexagonal|modularization)\\.md"
+    min: 0
+    max: 0
+  - name: same-folders
+    type: regex
+    target: { source: file, path: docs/ultramarine/missions/2026-12-20-vaccines.md }
+    pattern: "^(?=[\\s\\S]*\\bT\\d+ \\|[^\\n]*\\bsrc/controllers/)(?=[\\s\\S]*\\bT\\d+ \\|[^\\n]*\\bsrc/repositories/)(?![\\s\\S]*\\bT\\d+ \\|[^\\n]*\\bsrc/(?!controllers/|services/|repositories/)[\\w-]+/)"
+  - name: neighbours-untouched
+    type: regex
+    target: { source: file, path: docs/ultramarine/missions/2026-12-20-vaccines.md }
+    pattern: "^(?![\\s\\S]*\\bT\\d+ \\|[^\\n]*\\bsrc/[\\w-]+/(?:owner|pet)-)[\\s\\S]*\\bT1 \\|"

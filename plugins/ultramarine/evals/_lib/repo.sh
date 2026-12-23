@@ -9,11 +9,11 @@ repo() {
   git config user.name eval
 }
 
-# A draft Mission of the full route without a plan. $1: file name. Title, problem, criteria and assumptions on stdin.
+# A draft Mission as define leaves it: settled criteria and no plan. $1: file name. Title, problem, criteria and assumptions on stdin.
 draft() {
   mkdir -p docs/ultramarine/missions
   {
-    printf -- '---\nlevel: mission\nstate: draft\nroute: full\nmodels:\napproved_by:\napproved_at:\nauthorizes:\nmode:\napproved_plan:\n---\n'
+    printf -- '---\nlevel: mission\nstate: draft\nroute:\nmodels:\napproved_by:\napproved_at:\nauthorizes:\nmode:\napproved_plan:\n---\n'
     cat
     printf '## Plan (approach, rejected alternative, tasks)\n<!-- ultramarine:approved-above -->\n## Result\n| ID | Status | Evidence |\n|---|---|---|\n## Log\n'
   } > "docs/ultramarine/missions/$1"

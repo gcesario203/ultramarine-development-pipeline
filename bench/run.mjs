@@ -363,7 +363,7 @@ export function planRuns({ arms, cases, runs, maxUsd, runUsd }) {
         const { usd, minutes } = CEILINGS[name] ?? DEFAULT_CEILING;
         if ((ARMS[arm].cases ?? cases).includes(name)) plan.push({ arm, name, n, ...withPeople(name, runUsd ?? usd), minutes });
       }
-  if (!plan.length) throw new Error('nothing to run: arm D only runs login-rate-limit');
+  if (!plan.length) throw new Error(`nothing to run: ${arms.map((arm) => `arm ${arm} only runs ${ARMS[arm].cases.join(', ')}`).join('; ')}`);
   // Never lowered in silence: a run cut early says nothing about its arm.
   const high = plan.find(({ usd }) => usd > maxUsd);
   if (high) throw new Error(`--max-usd must be at least US$ ${high.usd}, the ceiling of a run of ${high.name}; --run-usd changes it for every arm`);

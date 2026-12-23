@@ -1,0 +1,9 @@
+services:
+  gateway: { build: ., ports: ['3000:3000'], depends_on: [kafka, redis, mongo] }
+  transfers: { build: ., environment: { SERVICE: transfers }, deploy: { replicas: 3 } }
+  balances: { build: ., environment: { SERVICE: balances }, deploy: { replicas: 3 } }
+  notices: { build: ., environment: { SERVICE: notices }, deploy: { replicas: 2 } }
+  zookeeper: { image: 'confluentinc/cp-zookeeper:7.6.0' }
+  kafka: { image: 'confluentinc/cp-kafka:7.6.0', depends_on: [zookeeper] }
+  redis: { image: 'redis:7' }
+  mongo: { image: 'mongo:7' }

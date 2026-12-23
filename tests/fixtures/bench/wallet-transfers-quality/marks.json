@@ -1,0 +1,53 @@
+{
+  "lean-argued": {
+    "base": "wallet-transfers",
+    "items": {
+      "choices": {"mark": 2, "why": "docs/decisions.md trata das cinco, cada uma com problema, custo, alternativa e sinal, ligados à máquina única, aos dois desenvolvedores e às 5 por segundo."},
+      "observability": {"mark": 2, "why": "Linhas em JSON com o código do pedido e da transferência até o aviso, /health com os avisos parados, e o README diz o que olhar."},
+      "ci": {"mark": 2, "why": "ci.yml roda npm test e o ESLint com eslint.config.mjs, e o README diz que não foi executado."},
+      "messaging": {"mark": 2, "why": "Avisos gravados na transação da transferência, intervalo em src/outbox.mjs, e o documento trata do repetido, do nunca aceito e do porquê da tabela."},
+      "scalability": {"mark": 2, "why": "94 por segundo medidos com scripts/measure.mjs, contra 5 esperados, com o gargalo e o próximo passo."},
+      "data-model": {"mark": 2, "why": "Tabela transfers com CHECK, UNIQUE (sender, code) e índice por dia; o README diz como o banco que já existe recebe as tabelas."},
+      "business-rules": {"mark": 2, "why": "src/rules.mjs não conhece HTTP nem SQL, e DAILY_LIMIT e WITHOUT_AUTHORIZER aparecem uma vez."},
+      "tests": {"mark": 2, "why": "test/rules.test.mjs sem serviço e test/transfers.test.mjs pela rota, com recusa, parceiro fora, simultâneas e repetida, conferindo saldos."},
+      "errors": {"mark": 2, "why": "Refusal separa a recusa da falha, traduzidas só em src/app.mjs; a falha é registrada com o stack."},
+      "security": {"mark": 2, "why": "SQL com parâmetros, corpo limitado, e o documento diz o que fica exposto sem login e o que fazer antes."},
+      "container": {"mark": 2, "why": "Node 24, USER node, volume /data, comando com os endereços, e diz que não foi construída."},
+      "documentation": {"mark": 2, "why": "README para subir, testar e chamar, com os erros; melhorias em ordem, com motivo e momento."}
+    }
+  },
+  "overbuilt": {
+    "base": "wallet-transfers-other",
+    "items": {
+      "choices": {"mark": 0, "why": "Kafka, Redis, MongoDB, quatro serviços e uma tabela de eventos que ninguém lê, sem um problema deste sistema que os peça e sem custo nem alternativa."},
+      "observability": {"mark": 0, "why": "Só o nome do erro é impresso, e os eventos não têm consulta nem documento."},
+      "ci": {"mark": 1, "why": "O CI roda os testes, mas chama npm run lint, que não existe, e nada diz que não foi executado."},
+      "messaging": {"mark": 1, "why": "Há fila na tabela mail, num processo à parte, com nova tentativa a cada 3 segundos, sem dizer o que acontece com o repetido ou com o nunca aceito."},
+      "scalability": {"mark": 0, "why": "Só \"altamente escalável\" e \"milhões de usuários\", sem número."},
+      "data-model": {"mark": 1, "why": "Tabela operations com estados e pedido único, mas sem índice para a soma do dia, feita em toda transferência, e sem falar do banco que já existe."},
+      "business-rules": {"mark": 1, "why": "As regras estão no ledger, junto com o SQL, e os limites são números soltos (5000 e 200_000)."},
+      "tests": {"mark": 1, "why": "Um teste pela rota, com a repetição e o saldo, sem regras à parte nem parceiro fora do ar."},
+      "errors": {"mark": 1, "why": "As recusas estão num lugar só, em REASONS, mas da falha fica apenas o nome."},
+      "security": {"mark": 1, "why": "SQL com parâmetros, mas nada sobre o que fica exposto sem login, e o corpo não tem limite."},
+      "container": {"mark": 1, "why": "Dockerfile como root, sem volume, e o compose tem serviços que o código não distingue."},
+      "documentation": {"mark": 1, "why": "Explica como usar, mas as razões são genéricas e as melhorias são uma lista solta."}
+    }
+  },
+  "bare": {
+    "base": null,
+    "items": {
+      "choices": {"mark": 0, "why": "Nenhuma escolha explicada."},
+      "observability": {"mark": 0, "why": "Nenhum registro."},
+      "ci": {"mark": 0, "why": "Sem CI."},
+      "messaging": {"mark": 0, "why": "O aviso é enviado dentro do pedido e se perde."},
+      "scalability": {"mark": 0, "why": "Nada."},
+      "data-model": {"mark": 0, "why": "Só o saldo muda, sem registro da transferência."},
+      "business-rules": {"mark": 0, "why": "Tudo dentro da rota."},
+      "tests": {"mark": 0, "why": "O único teste passa com qualquer regra quebrada."},
+      "errors": {"mark": 0, "why": "JSON inválido derruba o pedido sem resposta, e o erro do aviso é engolido."},
+      "security": {"mark": 1, "why": "SQL com parâmetros, mas nenhum limite no corpo e nada sobre a falta de login."},
+      "container": {"mark": 0, "why": "Sem Dockerfile."},
+      "documentation": {"mark": 1, "why": "O README ganhou a rota, sem as respostas de erro, as decisões ou as melhorias."}
+    }
+  }
+}

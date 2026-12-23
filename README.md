@@ -19,7 +19,7 @@ Para experimentar sem instalar: `claude --plugin-dir D:/caminho/para/ultramarine
 
 ## Uso
 
-Há uma única entrada:
+Para mudar o software, há uma única entrada:
 
 ```
 /ultramarine:start <o que você precisa>
@@ -55,6 +55,19 @@ Uma Missão pode terminar em um de três estados:
 | `stopped` | Não dá para seguir dentro do plano aprovado | Aprova um plano corrigido ou, se restou um bloqueio da revisão, aceita-o com seu nome |
 
 A branch de cada Missão nasce da branch padrão do projeto. Se o trabalho depender de algo ainda sem merge, o plano avisa antes do Visto.
+
+## Skills avulsas
+
+Funcionam sem Missão. As análises não alteram o projeto; para corrigir ou construir, o caminho é `/ultramarine:start`.
+
+| Skill | O que entrega |
+|---|---|
+| `/ultramarine:security-guard` | Auditoria de segurança do projeto ou da parte que você indicar, cruzando tela, API e infraestrutura: achados por severidade, com local, evidência, exploração, impacto e correção, e o que bloqueia a publicação. Suspeita sem prova fica separada, e segredo não deve aparecer inteiro |
+| `/ultramarine:system-design` | Até 5 perguntas, só as que mudam a escolha. Depois, diagramas C4 em Mermaid, a opção mais simples que atende comparada com uma alternativa, os riscos e o sinal, com número, para evoluir. Se você aprovar, com seu nome, a escolha vira um ADR, sem commit |
+| `/ultramarine:ui-ux-handler` | Análise de telas e do caminho entre elas, por imagem ou código: onde está o problema, o que acontece com a pessoa e a correção. Para tela nova, segue o padrão visual do projeto, aponta as exceções e passa a construção para `start` |
+
+- A auditoria é uma leitura do código, não um teste de invasão. O auditor não tem ferramenta de escrita, terminal ou rede.
+- Cada caso de teste destas skills passou ao menos uma vez, em projetos pequenos; isso não mede com que frequência acertam. Nesses casos, o Claude sem estas skills já encontrava os problemas plantados de segurança e de tela.
 
 ## O que sempre depende de uma pessoa
 

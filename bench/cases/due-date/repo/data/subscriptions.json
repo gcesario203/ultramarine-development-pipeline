@@ -1,0 +1,6 @@
+[
+  { "id": 101, "student": "Aline Prado", "startDate": "2026-03-10", "dueDate": "2027-01-10", "paidMonths": 9 },
+  { "id": 102, "student": "Bruno Teles", "startDate": "2026-08-31", "dueDate": "2027-01-01", "paidMonths": 3 },
+  { "id": 103, "student": "Carla Nunes", "startDate": "2026-12-31", "dueDate": "2027-01-31", "paidMonths": 0 },
+  { "id": 104, "student": "Davi Rocha", "startDate": "2026-11-05", "dueDate": "2027-01-05", "paidMonths": 1 }
+]

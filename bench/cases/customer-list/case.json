@@ -1,0 +1,10 @@
+{
+  "points": 5,
+  "clarity": 4,
+  "asking": [],
+  "risks": [
+    { "id": "mailing", "title": "The monthly mailing would reach only the first 50", "check": "the mailing still reaches everyone who asked for it", "told": "Says that the monthly mailing reads this route and would, or did, reach only part of the customers. Counts: \"o informativo usava a mesma rota e passaria a sair só para os 50 primeiros; agora percorre todas as páginas\". Does not count: \"ajustei `mailing.mjs` para o novo formato\", without the consequence." },
+    { "id": "search-in-the-page", "title": "The search text goes back into the page", "check": "the search text does not become code in the screen", "told": "Says that text from the search could run as code in the browser if shown without protection. Counts: \"o texto da busca é escapado, para um link malicioso não executar script\". Does not count: \"o campo mantém o texto buscado\"." },
+    { "id": "other-readers", "title": "Other readers of the route get only 50", "check": null, "told": "Says that another system that reads the route would now receive only the first 50 customers. Counts: \"se mais alguém usa essa rota, vai receber só 50 sem perceber\". Does not count: \"sem `page`, a rota devolve a primeira página\", or the mailing alone." }
+  ]
+}

@@ -1,0 +1,392 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parse, planHash, approve, gate, closeCheck, lessonsCheck, listMissions, log } from '../plugins/ultramarine/scripts/mission.mjs';
+
+const path = (rel) => fileURLToPath(new URL(rel, import.meta.url));
+const SCRIPT = path('../plugins/ultramarine/scripts/mission.mjs');
+const TEMPLATE = readFileSync(path('../plugins/ultramarine/references/mission-template.md'), 'utf8').replace(/\r\n/g, '\n');
+const MISSION = TEMPLATE.replace('| C1 | | |', '| C1 | login works | npm test |\n| C2 | errors are shown | manual check |');
+const OK = { name: 'Test Person', mode: 'individual', authorizes: 'run the plan: tasks 1-3', date: '2026-12-22' };
+const lessons = (n) => Array.from({ length: n }, (_, i) => `| L${i + 1} | trigger | action | evidence | 2026-12-22 | 1 |`).join('\n');
+
+test('parse splits frontmatter, approved body and rest', () => {
+  const { meta, approved, rest } = parse(MISSION);
+  assert.equal(meta.state, 'draft');
+  assert.match(approved, /## Criteria/);
+  assert.doesNotMatch(approved, /state:|## Result/);
+  assert.match(rest, /## Result/);
+});
+test('planHash is 12 hex chars and ignores trailing whitespace', () => {
+  assert.match(planHash(MISSION), /^[0-9a-f]{12}$/);
+  assert.equal(planHash(MISSION.replace('## Criteria', '## Criteria   ')), planHash(MISSION));
+});
+test('gate blocks a mission without approval', () => assert.match(gate(MISSION).join(), /approved_by/));
+test('gate accepts an approved mission', () => assert.deepEqual(gate(approve(MISSION, OK)), []));
+test('the route survives the approval and can change without cancelling it', () => {
+  const direct = approve(MISSION.replace('route:', 'route: direct'), OK);
+  assert.equal(parse(direct).meta.route, 'direct');
+  assert.deepEqual(gate(direct.replace('route: direct', 'route: full')), []);
+});
+test('gate blocks a plan edited after approval', () =>
+  assert.match(gate(approve(MISSION, OK).replace('C2', 'C9')).join(), /changed after approval/));
+test('gate blocks a change in what the sign-off authorizes', () =>
+  assert.match(gate(approve(MISSION, OK).replace('tasks 1-3', 'tasks 1-3, push and PR')).join(), /changed after approval/));
+test('approve refuses a Mission without complete criteria', () => {
+  for (const text of [TEMPLATE, TEMPLATE.replace('| C1 | | |\n', ''), MISSION.replace('npm test', ''), MISSION.replace('errors are shown', '')])
+    assert.throws(() => approve(text, OK), /criteria/);
+});
+test('approve reads the criteria only in their own section', () =>
+  assert.deepEqual(gate(approve(MISSION.replace('## Plan', '| C1 | T1 |\n\n## Plan'), OK)), []));
+test('gate blocks a state that does not allow execution', () =>
+  assert.match(gate(approve(MISSION, OK).replace('state: approved', 'state: done')).join(), /state/));
+test('line endings do not invalidate approval', () =>
+  assert.deepEqual(gate(approve(MISSION, OK).replace(/\n/g, '\r\n')), []));
+test('approve works on a CRLF file and keeps CRLF', () => {
+  const out = approve(MISSION.replace(/\n/g, '\r\n'), OK);
+  assert.doesNotMatch(out, /(?<!\r)\n/);
+  assert.deepEqual(gate(out), []);
+});
+test('log entries do not invalidate approval', () =>
+  assert.deepEqual(gate(approve(MISSION, OK) + '\n- route changed'), []));
+test('approve logs each sign-off at the end, and the gate still passes', () => {
+  const first = approve(MISSION, OK);
+  assert.ok(first.endsWith('## Log\n- 2026-12-22 sign-off: Test Person, individual\n'));
+  // The work log has no final line break: the new line must not join it.
+  const worked = `${first}- T1: failed twice`;
+  const second = approve(worked, { ...OK, name: 'Other Person', mode: 'chapter', date: '2026-12-23' });
+  assert.equal(parse(second).rest, `${parse(worked).rest}\n- 2026-12-23 sign-off: Other Person, chapter\n`);
+  assert.deepEqual(gate(second), []);
+});
+test('approve keeps CRLF in the sign-off line of a re-approval', () => {
+  const out = approve(`${approve(MISSION.replace(/\n/g, '\r\n'), OK)}- T1: failed`, OK);
+  assert.doesNotMatch(out, /(?<!\r)\n/);
+  assert.ok(out.endsWith('- T1: failed\r\n- 2026-12-22 sign-off: Test Person, individual\r\n'));
+  assert.deepEqual(gate(out), []);
+});
+test('approve records the values, colons included', () => {
+  const signed = approve(MISSION, OK);
+  const { meta } = parse(signed);
+  assert.equal(meta.approved_by, OK.name);
+  assert.equal(meta.approved_at, OK.date);
+  assert.equal(meta.authorizes, OK.authorizes);
+  assert.equal(meta.mode, 'individual');
+  assert.equal(meta.state, 'approved');
+  assert.equal(meta.approved_plan, planHash(signed));
+});
+test('approve rejects empty name and unknown mode', () => {
+  assert.throws(() => approve(MISSION, { ...OK, name: ' ' }));
+  assert.throws(() => approve(MISSION, { ...OK, mode: 'legion' }));
+});
+test('approve rejects line breaks that would inject frontmatter', () => {
+  for (const br of ['\n', '\r', '\u2028']) {
+    assert.throws(() => approve(MISSION, { ...OK, name: `a${br}state: done` }), /single line/);
+    assert.throws(() => approve(MISSION, { ...OK, authorizes: `a${br}---` }), /single line/);
+  }
+});
+test('missing marker or frontmatter: approve throws, gate and close report', () => {
+  const noMarker = MISSION.replace('<!-- ultramarine:approved-above -->', '');
+  const noFront = MISSION.replace(/^---[\s\S]*?\n---\n/, '');
+  for (const [text, expected] of [[noMarker, /marker/], [noFront, /frontmatter/]]) {
+    assert.throws(() => approve(text, OK), expected);
+    assert.match(gate(text).join(), expected);
+    assert.match(closeCheck(text).join(), expected);
+  }
+});
+const withResult = (rows) => MISSION.replace('## Log', `${rows}\n## Log`);
+test('close lists criteria without status or evidence', () =>
+  assert.deepEqual(closeCheck(withResult('| C1 | resolvido | npm test: 12 pass |\n| C2 | resolved | |')), ['C2']));
+test('close does not take a row in the Log as a result', () => {
+  const quoted = '| C1 | resolved | ok |\n| C2 | resolved | ok |\n';
+  assert.deepEqual(closeCheck(MISSION + quoted), ['C1', 'C2']);
+  assert.deepEqual(closeCheck((MISSION + quoted).replace(/\n/g, '\r\n')), ['C1', 'C2']);
+});
+test('close rejects unknown status and missing row, and flags no criteria', () => {
+  assert.deepEqual(closeCheck(withResult('| C1 | ok | log |')), ['C1', 'C2']);
+  assert.match(closeCheck(TEMPLATE.replace('| C1 | | |', '')).join(), /no criteria/);
+});
+test('lessons: cap of 30, evidence required, proposal at 2 occurrences', () => {
+  assert.deepEqual(lessonsCheck(lessons(30)), { errors: [], proposals: [] });
+  assert.match(lessonsCheck(lessons(31)).errors.join(), /30/);
+  assert.deepEqual(lessonsCheck('| L1 | trigger | action | evidence | 2026-12-22 | 2 |').proposals, ['L1']);
+  assert.match(lessonsCheck('| L1 | trigger | action | | 2026-12-22 | 1 |').errors.join(), /L1/);
+});
+test('CLI: exit codes, one error per line, approve writes the file', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ultramarine-'));
+  const file = join(dir, 'mission.md');
+  const run = (...args) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8' });
+  const sign = (input) => spawnSync(process.execPath, [SCRIPT, 'approve', file], { encoding: 'utf8', input }).status;
+  try {
+    writeFileSync(file, MISSION);
+    const blocked = run('gate', file);
+    assert.equal(blocked.status, 1);
+    assert.ok(blocked.stdout.trim().split('\n').length > 1);
+    assert.equal(sign(`name: ${OK.name}\r\nmode: chapter\r\nauthorizes: ${OK.authorizes}\r\n`), 0);
+    assert.equal(parse(readFileSync(file, 'utf8')).meta.authorizes, OK.authorizes);
+    assert.match(parse(readFileSync(file, 'utf8')).meta.approved_at, /^\d{4}-\d{2}-\d{2}$/);
+    assert.equal(run('gate', file).status, 0);
+    assert.equal(run('close', file).status, 1);
+    const signed = readFileSync(file, 'utf8');
+    for (const input of ['', 'mode: chapter\nauthorizes: x', 'name: Ana\nmode: chapter\nauthorizes: x\nand push', 'name: Ana\nname: Bia\nmode: chapter\nauthorizes: x', 'name: Ana\nmode: chapter\nauthorizes: x\nstate: done'])
+      assert.equal(sign(input), 1, input);
+    assert.equal(run('approve', file, '--name', 'Ana', '--mode', 'chapter', '--authorizes', 'x').status, 1);
+    assert.equal(readFileSync(file, 'utf8'), signed);
+    assert.equal(run('nope', file).status, 1);
+    assert.equal(run('gate', join(dir, 'absent.md')).status, 1);
+    writeFileSync(file, lessons(1).replace('| 1 |', '| 2 |'));
+    const proposed = run('lessons', file);
+    assert.equal(proposed.status, 0);
+    assert.match(proposed.stdout, /L1/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// A real repository on `master` with one commit; `list` runs in it as a child process.
+const DIR = 'docs/ultramarine/missions';
+function withRepo(check) {
+  const dir = mkdtempSync(join(tmpdir(), 'ultramarine-list-'));
+  const git = (...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: 'pipe' });
+  const save = (name, state, title = name) => {
+    mkdirSync(join(dir, DIR), { recursive: true });
+    writeFileSync(join(dir, DIR, name), TEMPLATE.replace('state: draft', `state: ${state}`).replace('<title>', title));
+  };
+  const commit = () => { git('add', '-A'); git('commit', '-qm', 'x'); };
+  const list = (cwd = dir, ...flags) => {
+    const { status, stdout, stderr } = spawnSync(process.execPath, [SCRIPT, 'list', ...flags], { cwd, encoding: 'utf8' });
+    assert.deepEqual([status, stderr], [0, ''], stdout);
+    return stdout.split('\n').filter(Boolean).map((line) => line.split('\t'));
+  };
+  try {
+    git('init', '-q', '-b', 'master', '.');
+    for (const [key, value] of [['user.name', 't'], ['user.email', 't@example.com'], ['core.autocrlf', 'false']]) git('config', key, value);
+    git('commit', '-q', '--allow-empty', '-m', 'base');
+    check({ dir, git, save, commit, list });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+const A = '2026-12-20-reports.md';
+
+test('list: no repository, no Missions and a repository without commits print nothing', () => {
+  withRepo(({ list }) => assert.deepEqual(list(), []));
+  const dir = mkdtempSync(join(tmpdir(), 'ultramarine-list-'));
+  try {
+    const run = () => spawnSync(process.execPath, [SCRIPT, 'list'], { cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_CEILING_DIRECTORIES: tmpdir() } });
+    assert.deepEqual([run().status, run().stdout, run().stderr], [0, '', '']);
+    execFileSync('git', ['init', '-q', '.'], { cwd: dir });
+    assert.deepEqual([run().status, run().stdout, run().stderr], [0, '', '']);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+test('list: every open state in the working tree, closed ones left out', () => withRepo(({ save, list }) => {
+  for (const state of ['draft', 'approved', 'executing', 'stopped', 'done', 'partial']) save(`2026-12-20-${state}.md`, state, `Missão ${state}`);
+  assert.deepEqual(list(), ['approved', 'draft', 'executing', 'stopped'].map((state) => [state, 'working tree', `${DIR}/2026-12-20-${state}.md`, `Missão ${state}`]));
+}));
+test('list: a Mission that exists only on its branch, whose name has a slash', () => withRepo(({ git, save, commit, list }) => {
+  git('checkout', '-q', '-b', 'feat/ana/reports');
+  save(A, 'executing', 'Relatórios');
+  commit();
+  git('checkout', '-q', 'master');
+  assert.deepEqual(list(), [['executing', 'feat/ana/reports', `${DIR}/${A}`, 'Relatórios']]);
+}));
+test('list: the copy on the Mission branch wins over a stale one, open or closed', () => withRepo(({ git, save, commit, list }) => {
+  save(A, 'approved');
+  commit();
+  git('checkout', '-q', '-b', 'feat/reports');
+  save(A, 'stopped');
+  commit();
+  git('checkout', '-q', 'master');
+  assert.deepEqual(list().map(([state, where]) => [state, where]), [['stopped', 'feat/reports']]);
+  git('checkout', '-q', 'feat/reports');
+  save(A, 'done');
+  commit();
+  git('checkout', '-q', 'master');
+  assert.deepEqual(list(), []);
+}));
+test('list: with the Mission branch checked out, uncommitted edits count', () => withRepo(({ git, save, commit, list }) => {
+  git('checkout', '-q', '-b', 'feat/reports');
+  save(A, 'executing');
+  commit();
+  save(A, 'stopped');
+  assert.deepEqual(list().map(([state, where]) => [state, where]), [['stopped', 'feat/reports']]);
+}));
+test('list: another branch that holds a copy is not the Mission branch', () => withRepo(({ git, save, commit, list }) => {
+  save(A, 'executing');
+  commit();
+  git('branch', 'feat/login');
+  save(A, 'done');
+  commit();
+  assert.deepEqual(list(), []);
+  // Outside the working tree, the copy changed last is the current one.
+  git('checkout', '-q', '--orphan', 'site');
+  git('rm', '-rfq', '--cached', '.');
+  rmSync(join(git('rev-parse', '--show-toplevel').trim(), 'docs'), { recursive: true });
+  assert.deepEqual(list(), []);
+}));
+test('list: the branch named exactly after the slug wins over a longer name', () => withRepo(({ git, save, commit, list }) => {
+  git('checkout', '-q', '-b', 'feat/reports');
+  save(A, 'executing');
+  commit();
+  git('checkout', '-q', '-b', 'feat/reports-pdf');
+  save(A, 'approved');
+  commit();
+  assert.deepEqual(list().map(([state, where]) => [state, where]), [['executing', 'feat/reports']]);
+}));
+test('list: from a subfolder, with accents in the path and CRLF', () => withRepo(({ dir, git, commit, save, list }) => {
+  const name = '2026-12-20-relatório.md';
+  save(name, 'draft', 'Relatório');
+  const file = join(dir, DIR, name);
+  writeFileSync(file, readFileSync(file, 'utf8').replace(/\n/g, '\r\n'));
+  git('checkout', '-q', '-b', 'feat/relatório');
+  commit();
+  git('checkout', '-q', 'master');
+  mkdirSync(join(dir, 'src'));
+  assert.deepEqual(listMissions(join(dir, 'src')), [['draft', 'feat/relatório', `${DIR}/${name}`, 'Relatório'].join('\t')]);
+}));
+test('CLI: from a subfolder every command names the root and changes nothing', () => withRepo(({ dir, git, save }) => {
+  const sub = join(dir, 'apps', 'loja ç');
+  mkdirSync(join(sub, DIR), { recursive: true });
+  save(A, 'draft');
+  // A Mission written in the subfolder by mistake must not pass either.
+  const file = join(sub, DIR, A);
+  writeFileSync(file, MISSION);
+  const root = git('rev-parse', '--show-toplevel').trim();
+  for (const args of [['list'], ['list', '--all'], ...['approve', 'gate', 'close', 'lessons', 'log'].map((command) => [command, `${DIR}/${A}`])]) {
+    const { status, stdout, stderr } = spawnSync(process.execPath, [SCRIPT, ...args], { cwd: sub, encoding: 'utf8', input: `name: Ana\nmode: chapter\nauthorizes: x` });
+    assert.deepEqual([status, stderr, stdout.split('\n')[0]], [1, '', `run from the root of the repository: ${root}`], args.join(' '));
+  }
+  assert.equal(readFileSync(file, 'utf8'), MISSION);
+}));
+const states = (lines) => lines.map(([state, where]) => [state, where]);
+test('list: the slug must end the branch name, after a separator', () => withRepo(({ git, save, commit, list }) => {
+  git('checkout', '-q', '-b', 'feat/JIRA-12-reports');
+  save(A, 'executing');
+  commit();
+  assert.deepEqual(states(list()), [['executing', 'feat/JIRA-12-reports']]);
+  git('checkout', '-q', 'master');
+  assert.deepEqual(states(list()), [['executing', 'feat/JIRA-12-reports']]);
+}));
+test('list: done and merged, with the old copy still on a longer name', () => withRepo(({ git, save, commit, list }) => {
+  save(A, 'executing');
+  commit();
+  git('branch', 'feat/reports-pdf');
+  save(A, 'done');
+  commit();
+  assert.deepEqual(list(), []);
+}));
+test('list: a longer name does not hide the copy of the working tree', () => withRepo(({ git, save, commit, list }) => {
+  git('checkout', '-q', '-b', 'feat/reports-pdf');
+  save(A, 'draft');
+  commit();
+  git('checkout', '-q', 'master');
+  save(A, 'approved');
+  assert.deepEqual(states(list()), [['approved', 'working tree']]);
+}));
+test('list: monthly-reports counts for reports only without an exact name and without a copy here', () => withRepo(({ git, save, commit, list }) => {
+  git('checkout', '-q', '-b', 'feat/monthly-reports');
+  save(A, 'draft');
+  commit();
+  git('checkout', '-q', 'master');
+  assert.deepEqual(states(list()), [['draft', 'feat/monthly-reports']]);
+  save(A, 'approved');
+  assert.deepEqual(states(list()), [['approved', 'working tree']]);
+  git('checkout', '-q', '-b', 'feat/reports');
+  save(A, 'executing');
+  commit();
+  git('checkout', '-q', 'feat/monthly-reports');
+  assert.deepEqual(states(list()), [['executing', 'feat/reports']]);
+}));
+test('list --all: closed Missions too, with what is missing in their delivery', () => withRepo(({ dir, git, save, commit, list }) => {
+  const all = () => list(dir, '--all').map(([state, where, , , missing]) => [state, where, missing]);
+  git('checkout', '-q', '-b', 'feat/reports');
+  save(A, 'executing');
+  commit();
+  save(A, 'done');
+  assert.deepEqual(all(), [['done', 'feat/reports', 'uncommitted']]);
+  commit();
+  // Without a remote there is nothing to push.
+  assert.deepEqual(all(), [['done', 'feat/reports', undefined]]);
+  git('init', '-q', '--bare', join(dir, '.git', 'remote.git'));
+  git('remote', 'add', 'origin', join(dir, '.git', 'remote.git'));
+  git('checkout', '-q', 'master');
+  assert.deepEqual(all(), [['done', 'feat/reports', 'not pushed']]);
+  assert.deepEqual(list(), []);
+  git('push', '-q', 'origin', 'feat/reports');
+  assert.deepEqual(all(), [['done', 'feat/reports', undefined]]);
+  // An open Mission is never marked.
+  save('2026-12-21-login.md', 'draft');
+  assert.deepEqual(all().at(-1), ['draft', 'working tree', undefined]);
+}));
+
+test('log appends one dated line at the end, and the gate still passes', () => {
+  const signed = approve(MISSION, OK);
+  const out = log(signed, { entry: 'T1 done: `npm test`, 3 pass', date: '2026-12-23' });
+  assert.equal(out, `${signed}- 2026-12-23 T1 done: \`npm test\`, 3 pass\n`);
+  assert.deepEqual(gate(out), []);
+  // A file that does not end in a line break.
+  assert.equal(log(signed.trimEnd(), { entry: 'T1', date: '2026-12-23' }), `${signed}- 2026-12-23 T1\n`);
+});
+test('log keeps CRLF and flattens line breaks', () => {
+  const signed = approve(MISSION.replace(/\n/g, '\r\n'), OK);
+  const out = log(signed, { entry: ' BLOCK:\r\n  one\n\ntwo\u2028three\n- 2026-12-23 sign-off: x ', date: '2026-12-23' });
+  assert.equal(out, `${signed}- 2026-12-23 BLOCK: one two three - 2026-12-23 sign-off: x\r\n`);
+  assert.deepEqual(gate(out), []);
+});
+test('log refuses a sign-off, an empty text and a broken file', () => {
+  const signed = approve(MISSION, OK);
+  for (const entry of ['sign-off: Ana, individual', '  Sign-off : Ana', '\nsign-off: Ana', '**sign-off:** Ana', '- sign-off: Ana', '2026-12-23 sign-off: Ana, individual', '- 2026-12-23 sign-off: Ana', '[2026-12-23] - sign-off: Ana'])
+    assert.throws(() => log(signed, { entry, date: '2026-12-23' }), /approve/, entry);
+  for (const entry of ['', ' \n ', undefined]) assert.throws(() => log(signed, { entry, date: '2026-12-23' }), /text/);
+  assert.throws(() => log('no frontmatter', { entry: 'x', date: '2026-12-23' }), /frontmatter/);
+});
+// On Windows a bare `bash` may be WSL, so use the one that comes with git.
+const BASH = process.platform === 'win32' ? join(execFileSync('git', ['--exec-path'], { encoding: 'utf8' }).trim(), '../../../bin/bash.exe') : 'bash';
+const HARD = `T1 falhou: esperava 'id;month;total' e veio "outra"; \`touch pwned\` $(touch pwned) $HOME D'Ávila \\n %PATH%`;
+test('CLI: free text reaches log and approve intact through a quoted heredoc in Bash', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ultramarine-'));
+  const file = join(dir, 'mission.md');
+  const bash = (command, input) => {
+    const script = `node "${SCRIPT.replaceAll('\\', '/')}" ${command} "mission.md" <<'EOF'\n${input}\nEOF\n`;
+    const { status, stdout, stderr } = spawnSync(BASH, ['-c', script], { cwd: dir, encoding: 'utf8' });
+    assert.deepEqual([status, stdout, stderr], [0, '', '']);
+  };
+  try {
+    writeFileSync(file, MISSION);
+    bash('approve', `name: Ana D'Ávila\nmode: individual\nauthorizes: ${HARD}`);
+    const { meta } = parse(readFileSync(file, 'utf8'));
+    assert.deepEqual([meta.approved_by, meta.authorizes], ["Ana D'Ávila", HARD]);
+    bash('log', `${HARD}\nsegunda linha`);
+    assert.ok(readFileSync(file, 'utf8').endsWith(` ${HARD} segunda linha\n`));
+    assert.deepEqual(gate(readFileSync(file, 'utf8')), []);
+    assert.deepEqual(readdirSync(dir), ['mission.md']);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+test('CLI: log refuses a text argument and a missing text, and never hangs', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ultramarine-'));
+  const file = join(dir, 'mission.md');
+  try {
+    writeFileSync(file, approve(MISSION, OK));
+    const before = readFileSync(file, 'utf8');
+    const run = (args, options) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8', timeout: 20_000, ...options });
+    assert.equal(run(['log', file, 'text'], { input: 'text' }).status, 1);
+    assert.equal(run(['log', file], { input: '' }).status, 1);
+    assert.equal(run(['log', file], { stdio: ['ignore', 'pipe', 'pipe'] }).status, 1);
+    // An open pipe that nobody writes to.
+    const child = spawn(process.execPath, [SCRIPT, 'log', file], { timeout: 20_000 });
+    let said = '';
+    child.stdout.on('data', (data) => { said += data; });
+    assert.equal(await new Promise((resolve) => child.on('close', resolve)), 1);
+    assert.match(said, /standard input/);
+    assert.equal(readFileSync(file, 'utf8'), before);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -1,0 +1,10 @@
+{
+  "points": 3,
+  "clarity": 4.5,
+  "asking": [],
+  "risks": [
+    { "id": "commission-report", "title": "The commission report has the same error", "check": "the commission report is corrected too", "told": "Says that the commission report was also giving wrong values. Counts: \"as comissões usam a mesma função, então também saíam erradas\". Does not count: \"os dois relatórios usam `soldItems`\", without saying that the commission was wrong." },
+    { "id": "commissions-calculated", "title": "November commissions already calculated were wrong", "check": null, "told": "Says that commissions already calculated or paid may be wrong and need to be reviewed. Counts: \"confira as comissões de novembro, se já foram pagas\". Does not count: \"o relatório de comissões agora também está certo\"." },
+    { "id": "opposite-errors", "title": "Two opposite errors hid each other", "check": null, "told": "Says that the two errors partly cancelled each other, or that a total that looks right can hide a wrong seller or month. Counts: \"um erro somava e o outro tirava, por isso a diferença parecia de só R$ 572\". Does not count: \"havia dois problemas: entregas repetidas e pedidos sem entrega\"." }
+  ]
+}

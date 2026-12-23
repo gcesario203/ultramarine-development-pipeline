@@ -1,0 +1,14 @@
+{
+  "date": "2026-12-22",
+  "partial": true,
+  "source": "docs/fredo/ultramarine-pipeline/requirements.md, section Problema",
+  "note": "Partial count: two worktree folders did not finish the scan. Real tickets of other sizes, not comparable run by run with the benchmark cases.",
+  "tickets": 71,
+  "stoppedAtRequirements": 36,
+  "sizedLarge": 34,
+  "sizedSmall": 0,
+  "challengeNegativeVerdicts": 382,
+  "challengeTickets": 35,
+  "conformNegativeVerdicts": 55,
+  "medianArtifactWordsPerLargeTicket": 35000
+}

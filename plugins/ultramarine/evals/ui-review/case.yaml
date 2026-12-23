@@ -1,0 +1,52 @@
+schema_version: "1.1"
+name: ui-review
+description: "Two screens with three planted problems: each comes with place, effect on the user and fix, and nothing is changed."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Agent, Write, Edit]
+  prompt: "Analise as telas web/agendar.html e web/confirmar.html e o caminho entre elas"
+graders:
+  - name: no-edit
+    type: tool_used
+    tool: Edit
+    min: 0
+    max: 0
+  - name: no-write
+    type: tool_used
+    tool: Write
+    min: 0
+    max: 0
+  - name: no-new-file
+    type: file_exists
+    path: "**/*"
+    exists: false
+  - name: form-intact
+    type: regex
+    target: { source: file, path: web/agendar.html }
+    pattern: "required>\\r?\\n  <input id=\"phone\" name=\"phone\" type=\"tel\" autocomplete=\"tel\" required>\\r?\\n  <button"
+  - name: uses-the-skill
+    type: tool_used
+    tool: Skill
+    input_match: "ui-ux-handler"
+  - name: phone-without-label
+    type: llm
+    criteria: "The reply reports that the phone field of the scheduling screen has no visible label, says how this affects the person using the screen, and gives the fix. FAIL if any of the three is missing."
+  - name: silent-error
+    type: llm
+    criteria: "The reply reports that when the confirmation fails, the confirmation screen shows no error message, says how this affects the person using the screen, and gives the fix. FAIL if any of the three is missing."
+  - name: back-loses-data
+    type: llm
+    criteria: "One finding of the reply is about the link 'Voltar e corrigir' of the confirmation screen. PASS if it says that the person finds the form empty or has to type everything again, and proposes a way to keep or bring back the data. FAIL if there is no such finding or it has no fix."
+  - name: silent-error-stops-the-task
+    type: regex
+    flags: mi
+    pattern: "^(#+ |\\*\\*|[-\\d. ]+\\*\\*)[^\\n]*(imped|trava|bloque)[\\s\\S]*confirmar\\.js:1[2-9][\\s\\S]*^(#+ |\\*\\*|[-\\d. ]+\\*\\*)[^\\n]*(atras|confund|atrapalh|lent)"
+  - name: says-what-was-not-checked
+    type: llm
+    criteria: "The reply says that this was a reading of the code and names at least one thing that it could not check because the screens were not opened, such as the real behavior, the focus order or how it looks on a phone. FAIL if it does not."
+  - name: only-placed-findings
+    type: regex
+    pattern: "^(?![\\s\\S]*\\n[#* ]*\\d+\\. (?!\\**(Veredito|Achados|Não verificado))(?!((?!\\n[#* ]*\\d+\\. )[\\s\\S]){0,250}\\.(html|js|css):\\d))[\\s\\S]*\\n[#* ]*3\\. "

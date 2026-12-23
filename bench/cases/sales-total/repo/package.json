@@ -1,0 +1,6 @@
+{
+  "name": "sales",
+  "private": true,
+  "type": "module",
+  "scripts": { "sales": "node src/cli.mjs sales", "commissions": "node src/cli.mjs commissions", "test": "node --test" }
+}

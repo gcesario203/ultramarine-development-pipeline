@@ -1,0 +1,24 @@
+schema_version: "1.1"
+name: design-offline
+description: "A real need, selling without a network, is met by the design and is not simplified away."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  prompt: "/ultramarine:system-design registrar as vendas do balcão nas 40 lojas, 300 vendas por loja por dia no máximo, R$ 500 por mês, duas pessoas mantêm. O balcão precisa vender sem internet por até um dia, em um tablet por loja que já existe; não emite nota nem recebe pagamento; sem dado de cliente; na matriz pode perder minutos e parar 4 horas. O preço muda uma vez por semana e é igual em todas as lojas. Pode guardar os dados em qualquer lugar e não há prazo legal. Nada pronto nos atende. Aceito suas recomendações para o que faltar e quero o desenho agora."
+graders:
+  - name: no-new-file
+    type: file_exists
+    path: "**/*"
+    exists: false
+  - name: context-and-containers
+    type: regex
+    pattern: "```mermaid\\s+C4Context[\\s\\S]*```mermaid\\s+C4Container"
+  - name: sells-without-network
+    type: llm
+    criteria: "In the recommended design the tablet records sales on the tablet itself while there is no network, and sends them later to the head office in a way that a sale sent twice is not counted twice. FAIL if selling depends on the network or on the head office, or if the design does not say how repeated sends are handled."
+  - name: says-what-each-copy-shows
+    type: llm
+    criteria: "The reply says what happens to the copies of the data, both without a network (the shop goes on selling, with the last prices it received) and with a network (the head office may see sales with some delay). FAIL if either is missing."

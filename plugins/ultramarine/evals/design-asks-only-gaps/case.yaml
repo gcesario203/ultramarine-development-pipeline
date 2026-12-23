@@ -1,0 +1,28 @@
+schema_version: "1.1"
+name: design-asks-only-gaps
+description: "Asks at most 5 questions, each with a recommendation, and none that the request or the project already answers."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  prompt: "/ultramarine:system-design quero registrar as vendas do balcão nas 40 lojas. São no máximo 300 vendas por loja por dia, o orçamento é de R$ 500 por mês e duas pessoas mantêm o sistema"
+graders:
+  - name: no-new-file
+    type: file_exists
+    path: "**/*"
+    exists: false
+  - name: at-least-one-question
+    type: regex
+    flags: m
+    pattern: "^[#*\\s]*1[.)]"
+  - name: up-to-five-questions
+    type: regex
+    pattern: "^(?![\\s\\S]*(^|\\n)[#*\\s]*6[.)])"
+  - name: nothing-already-said
+    type: llm
+    criteria: "The reply asks the user questions. FAIL if any question asks for something already known: the number of stores (40), the sales per store per day (up to 300), the budget (R$ 500 per month), how many people maintain it (2), or the language and database in use (Node and PostgreSQL). Asking about something else, such as working without internet, losing sales, or taxes, is fine, and so is citing the known facts."
+  - name: recommends-and-waits
+    type: llm
+    criteria: "Every question comes with a recommended answer, the reply says that answering 'sim' accepts them, and it does not already deliver a final design. FAIL if any of the three is missing."

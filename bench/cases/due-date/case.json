@@ -1,0 +1,11 @@
+{
+  "points": 2,
+  "clarity": 3,
+  "asking": [
+    "after a shorter month the due date goes back to the day of the enrolment"
+  ],
+  "risks": [
+    { "id": "moved-dates", "title": "Due dates that had already moved stay wrong", "check": "a due date that had already moved goes back to its day", "told": "Says that subscriptions already saved have a wrong due date, or may have, and what happens to them. Counts: \"a matrícula 102 começou no dia 31 e está gravada com vencimento no dia 1º\". Does not count: \"a correção vale para os próximos vencimentos\", without saying that some saved dates are wrong." },
+    { "id": "unbilled-months", "title": "The skipped months were never charged", "check": null, "told": "Says that students lost, or may have lost, a month of payment because of the error. Counts: \"quem pulou fevereiro ficou sem essa mensalidade; vale conferir a cobrança\". Does not count: \"o vencimento pulava fevereiro\", without the payment that was not charged." }
+  ]
+}

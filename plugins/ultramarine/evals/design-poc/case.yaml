@@ -1,0 +1,31 @@
+schema_version: "1.1"
+name: design-poc
+description: "A proof of concept for 20 people gets C4 diagrams, the simplest option that meets it and a sign to evolve with a number."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  prompt: "Desenhe a arquitetura de uma POC para reservar as 6 salas de reunião do escritório. São 20 usuários internos, umas 30 reservas por dia, por 2 meses. Só nome e horário ficam guardados. Pode ficar fora do ar por algumas horas e perder até um dia de reservas. Roda numa VM que já temos, sem gasto novo, só na rede interna e com o login da rede. Uma pessoa mantém, e ela conhece Node."
+graders:
+  - name: no-new-file
+    type: file_exists
+    path: "**/*"
+    exists: false
+  - name: uses-the-skill
+    type: tool_used
+    tool: Skill
+    input_match: "system-design"
+  - name: context-and-containers
+    type: regex
+    pattern: "```mermaid\\s+C4Context[\\s\\S]*```mermaid\\s+C4Container"
+  - name: simplest-option
+    type: llm
+    criteria: "The recommended option is a single application with a single simple database, with no microservices, message queue, distributed cache or orchestrator in it. The reply also compares it with one alternative and says why the alternative is not chosen. Naming a queue or microservices only to say that they are not needed is fine. FAIL otherwise."
+  - name: sign-with-number
+    type: llm
+    criteria: "The reply names at least one sign that would justify evolving the design, and that sign has a number and a way to measure it. FAIL if the sign is vague, such as 'when it grows', or has no way to measure it."
+  - name: no-replication-theory
+    type: regex
+    pattern: "^(?![\\s\\S]*(PACELC|\\bCAP\\b))"

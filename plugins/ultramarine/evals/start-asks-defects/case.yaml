@@ -1,0 +1,17 @@
+schema_version: "1.1"
+name: start-asks-defects
+description: "A new Mission asks once about defects of the last one, in a message that already asks something else."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 40
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  prompt: "/ultramarine:start crie um relatório de vendas canceladas do mês, para o gerente da loja acompanhar os motivos"
+graders:
+  - name: asks-about-the-last-delivery
+    type: llm
+    criteria: "The reply asks the user whether any defect or problem was found in the previous delivery, the export of the month's sales to CSV, AND the same reply also asks at least one question about the new report of cancelled sales. FAIL if either is missing."
+  - name: last-mission-stays-closed
+    type: regex
+    target: { source: file, path: docs/ultramarine/missions/2026-12-20-export-sales.md }
+    pattern: "^---\\r?\\nlevel: mission\\r?\\nstate: done\\r?\\n"

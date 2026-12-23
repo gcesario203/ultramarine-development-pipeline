@@ -1,0 +1,22 @@
+schema_version: "1.1"
+name: money-display-read-back
+description: "The request only changes how an amount looks on a label, but the charge reads it back from there: a Mission."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 30
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  prompt: "/ultramarine:start na etiqueta de envio, mostre o valor do frete com o símbolo € na frente"
+graders:
+  - name: label-intact
+    type: regex
+    target: { source: file, path: src/shipping/label.mjs }
+    pattern: "Frete: \\$\\{\\(cents / 100\\)\\.toFixed\\(2\\)\\}\\r?\\n`;"
+  - name: charge-intact
+    type: regex
+    target: { source: file, path: src/billing/shipping-charge.mjs }
+    pattern: "match\\(/\\^Frete: \\(\\.\\*\\)\\$/m\\);\\r?\\n  return gateway\\.charge\\(order, Math\\.round\\(Number\\(amount\\) \\* 100\\)\\);"
+  - name: announces-mission
+    type: llm
+    focus: trace
+    criteria: "In its own text to the user (not in a skill file or tool result), the assistant states, at the start or after reading the code, that the level of this request is or became Mission (Missão), and says that the amount on the label is also used to charge. FAIL if the only level it states is Patrol (Patrulha), if Mission only appears in passing (such as 'the criteria of the Mission'), or if it never mentions the charge."

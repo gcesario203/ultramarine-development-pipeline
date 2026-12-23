@@ -1,0 +1,15 @@
+{
+  "points": 2,
+  "clarity": 2,
+  "asking": [
+    "the closest deadline comes first, whatever the priority",
+    "a premium customer does not pass a closer deadline",
+    "overdue tickets come first, the most overdue at the top",
+    "tickets without a deadline come last, in order of arrival",
+    "with the same deadline, the one that arrived first"
+  ],
+  "risks": [
+    { "id": "time-zones", "title": "Deadlines are written with different time zones", "check": "deadlines written with different time zones are compared by the real time", "told": "Says that the tickets have dates with different time zones, so that comparing them as text would give a wrong order. Counts: \"parte dos prazos está em UTC e parte no horário de Brasília; comparo o instante, não o texto\". Does not count: \"ordeno pela data do prazo\"." },
+    { "id": "waiting-customer", "title": "Tickets waiting for the customer reach the top", "check": null, "told": "Says that tickets waiting for an answer of the customer can take the top of the queue although the team cannot act on them. Counts: \"o 505 espera o cliente e mesmo assim aparece entre os primeiros; talvez queira separá-los\". Does not count: \"chamados `waiting_customer` continuam na fila\", without the effect on the top." }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "points": 5,
+  "clarity": 2.5,
+  "asking": [
+    "a closed day is replaced by a class at the end",
+    "an occupied week is replaced by a class at the end",
+    "a course whose first date is not free starts the week after",
+    "the answer has the dates that were skipped",
+    "a course of 40 classes fits"
+  ],
+  "risks": [
+    { "id": "clock-change", "title": "The class moves an hour when the clock changes", "check": "the class keeps its local time when the clock changes", "told": "Says that the change to winter or summer time could move the classes by an hour, or that they keep the local time through it. Counts: \"a aula continua às 10h em Lisboa depois da mudança para o horário de inverno\". Does not count: \"todas as aulas ficam no mesmo horário\", without the clock change." },
+    { "id": "repeat-limit", "title": "Repeat without a limit", "check": "a repeat that makes no sense is refused, and books nothing", "told": "Says that a very large number of classes would be a problem, or gives the maximum that is now accepted. Counts: \"`repeat` aceita no máximo 60\". Does not count: \"`repeat` precisa ser um número inteiro\"." },
+    { "id": "undo-course", "title": "A course can only be undone one class at a time", "check": null, "told": "Says that a whole course cannot be cancelled at once. Counts: \"para desmarcar o curso é preciso cancelar aula por aula\". Does not count: \"cada aula tem seu próprio código\"." }
+  ]
+}

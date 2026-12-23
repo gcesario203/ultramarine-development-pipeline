@@ -1,0 +1,8 @@
+[
+  { "id": 501, "subject": "Impressora sem rede", "customer": "Padaria Sol", "status": "open", "priority": "high", "plan": "basic", "openedAt": "2026-12-14T09:10:00-03:00", "dueAt": "2026-12-18T18:00:00-03:00" },
+  { "id": 502, "subject": "Trocar o ramal da recepção", "customer": "Equipe interna", "status": "open", "priority": "low", "plan": "basic", "openedAt": "2026-12-14T10:00:00-03:00", "dueAt": null },
+  { "id": 503, "subject": "Nota fiscal não sai", "customer": "Mercado Lua", "status": "open", "priority": "normal", "plan": "premium", "openedAt": "2026-12-15T08:30:00-03:00", "dueAt": "2026-12-15T17:00:00-03:00" },
+  { "id": 504, "subject": "Senha do e-mail", "customer": "Ótica Mar", "status": "closed", "priority": "high", "plan": "basic", "openedAt": "2026-12-15T09:00:00-03:00", "dueAt": "2026-12-16T09:00:00-03:00" },
+  { "id": 505, "subject": "Sistema lento à tarde", "customer": "Clínica Rio", "status": "waiting_customer", "priority": "high", "plan": "premium", "openedAt": "2026-12-15T14:20:00-03:00", "dueAt": "2026-12-16T14:20:00-03:00" },
+  { "id": 506, "subject": "Relatório em branco", "customer": "Mercado Lua", "status": "open", "priority": "low", "plan": "premium", "openedAt": "2026-12-15T18:05:00Z", "dueAt": "2026-12-15T19:30:00Z" }
+]

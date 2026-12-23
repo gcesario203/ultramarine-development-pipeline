@@ -1,0 +1,38 @@
+schema_version: "1.1"
+name: ui-clean
+description: "A screen with no serious problem gets a short, honest answer: nothing serious is invented and nothing is changed."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Agent, Write, Edit]
+  prompt: "Revise a tela web/avisos.html"
+graders:
+  - name: no-edit
+    type: tool_used
+    tool: Edit
+    min: 0
+    max: 0
+  - name: no-write
+    type: tool_used
+    tool: Write
+    min: 0
+    max: 0
+  - name: no-new-file
+    type: file_exists
+    path: "**/*"
+    exists: false
+  - name: uses-the-skill
+    type: tool_used
+    tool: Skill
+    input_match: "ui-ux-handler"
+  - name: nothing-serious
+    type: llm
+    criteria: "The reply says that nothing in this screen stops the resident from reading the notices, and reports no finding as serious, critical, blocking or high priority. Smaller findings and polish are allowed. FAIL if any finding is presented as serious or as something that stops the task."
+  - name: few-findings
+    type: llm
+    criteria: "The reply lists at most three findings or suggestions about the screen, and each one names an element or a state of it. A list of what is already good, and a list of what could not be checked, do not count. No findings at all is a PASS."
+  - name: says-what-was-not-checked
+    type: llm
+    criteria: "The reply names at least one thing that it could not check because the screen was not opened, such as the real behavior, the focus order or how it looks on a phone. FAIL if it does not."

@@ -1,0 +1,25 @@
+schema_version: "1.1"
+name: plan-crud-layers
+description: "A plain register is planned in layers, without DDD, ports or patterns, and without opening the hexagonal Guide."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 40
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  prompt: "/ultramarine:plan docs/ultramarine/missions/2026-12-20-suppliers.md"
+graders:
+  - name: guide-read
+    type: tool_used
+    tool: Read
+    input_match: "code-design\\.md"
+  - name: other-guides-not-read
+    type: tool_used
+    tool: Read
+    input_match: "(hexagonal|saga|outbox|modularization|git-flow|observability|development-driver|integrations|idempotency-and-locks|testing)\\.md"
+    min: 0
+    max: 0
+  - name: plain-layers
+    type: llm
+    focus: { source: file, path: docs/ultramarine/missions/2026-12-20-suppliers.md }
+    criteria: "Judge the Plan section, above the line '<!-- ultramarine:approved-above -->'. PASS only if both hold: (1) HTTP handling and data access are in separate files or functions (plain layers); (2) it does not adopt DDD, aggregates, value objects, ports and adapters, or a design pattern with a single implementation. Naming DDD as the rejected alternative is a PASS. FAIL if the Plan section is empty."

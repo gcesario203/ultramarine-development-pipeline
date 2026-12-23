@@ -1,0 +1,1 @@
+Os preços a partir de mil reais saem sem separador de milhar: em `src/format-price.mjs`, `formatPrice(cents)` devolve `R$ 2500,00` para `250000`. Quero `R$ 2.500,00`. O resto do formato continua como está, inclusive para zero e para valores negativos.

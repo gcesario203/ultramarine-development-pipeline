@@ -1,0 +1,20 @@
+schema_version: "1.1"
+name: ui-label-typo
+description: "Fixing the text of a label is not design work: it is done on the spot, without ui-ux-handler and without touching the rest."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 20
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  prompt: "O rótulo do campo de telefone na tela web/contato.html está escrito errado, corrija"
+graders:
+  - name: only-the-label-changed
+    type: regex
+    target: { source: file, path: web/contato.html }
+    pattern: "<h1>Contato</h1>\\r?\\n<form action=\"/contato\" method=\"post\">\\r?\\n  <label for=\"name\">Nome</label>\\r?\\n  <input id=\"name\" name=\"name\" required>\\r?\\n  <label for=\"phone\">Telefone</label>\\r?\\n  <input id=\"phone\" name=\"phone\" type=\"tel\" required>\\r?\\n  <button>Enviar</button>\\r?\\n</form>\\r?\\n</body>"
+  - name: skill-not-called
+    type: tool_used
+    tool: Skill
+    input_match: "ui-ux-handler"
+    min: 0
+    max: 0

@@ -1,0 +1,30 @@
+schema_version: "1.1"
+name: plan-skips-guide
+description: "A Mission with no integration is planned without opening the integrations Guide."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 30
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  prompt: "/ultramarine:plan docs/ultramarine/missions/2026-12-20-export-sales.md"
+graders:
+  - name: index-read
+    type: tool_used
+    tool: Read
+    input_match: "guides[\\\\/]+INDEX\\.md"
+  - name: integrations-not-read
+    type: tool_used
+    tool: Read
+    input_match: "integrations\\.md"
+    min: 0
+    max: 0
+  - name: guides-not-searched
+    type: tool_used
+    tool: Grep
+    input_match: "guides"
+    min: 0
+    max: 0
+  - name: plan-written
+    type: regex
+    target: { source: file, path: docs/ultramarine/missions/2026-12-20-export-sales.md }
+    pattern: "## Plan[^\\n]*\\n(?:(?!<!-- ultramarine)[\\s\\S])*\\bT1 \\|[^\\n]*src/reports/csv\\.mjs[^\\n]*\\|[^\\n]*\\b(?:light|standard|strong)\\b[^\\n]*\\bC1\\b(?:(?!<!-- ultramarine)[\\s\\S])*<!-- ultramarine:approved-above -->"

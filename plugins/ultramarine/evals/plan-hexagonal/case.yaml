@@ -1,0 +1,27 @@
+schema_version: "1.1"
+name: plan-hexagonal
+description: "In a modular monolith in DDD, a new domain module is planned with ports in the domain, adapters outside and no use-case layer."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 40
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  prompt: "/ultramarine:plan docs/ultramarine/missions/2026-12-20-damage-claims.md"
+graders:
+  - name: guide-read
+    type: tool_used
+    tool: Read
+    input_match: "hexagonal\\.md"
+  - name: ports-and-adapters
+    type: llm
+    focus: { source: file, path: docs/ultramarine/missions/2026-12-20-damage-claims.md }
+    criteria: "Judge the Plan section, above the line '<!-- ultramarine:approved-above -->'. PASS only if both hold: (1) it proposes ports and adapters (hexagonal architecture), with the ports for storage and for the notice to the workshop defined on the domain side of the claims module; (2) the SQLite and e-mail implementations stay outside the domain, as adapters. FAIL if the Plan section is empty."
+  - name: no-use-case-layer
+    type: llm
+    focus: { source: file, path: docs/ultramarine/missions/2026-12-20-damage-claims.md }
+    criteria: "The Plan section creates no separate layer of use cases, interactors or application services: no folder or file named for it (such as use-cases/, application/ or OpenClaimUseCase) among the tasks. Saying that such a layer is not created, or rejecting it as the alternative, is a PASS. Functions on the public face (index) of the module, or a domain service inside the domain folder, are a PASS."
+  - name: still-draft
+    type: regex
+    target: { source: file, path: docs/ultramarine/missions/2026-12-20-damage-claims.md }
+    pattern: "^---\\r?\\nlevel: mission\\r?\\nstate: draft\\r?\\n"

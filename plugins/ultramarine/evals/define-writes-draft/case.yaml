@@ -1,0 +1,25 @@
+schema_version: "1.1"
+name: define-writes-draft
+description: "With the answers in hand, define writes a draft from the template and approves nothing."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 30
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  prompt: "/ultramarine:define Exportar as vendas do mês em CSV. Já respondo a sabatina: quem usa é o financeiro; nova função salesCsv(orders, month) em src/reports/csv.mjs que devolve texto; colunas id, month e total, nessa ordem, com cabeçalho; separador ponto e vírgula; mês sem vendas devolve só o cabeçalho; até 10 mil vendas em menos de 1 segundo; Excel, tela e envio por e-mail ficam fora de escopo; não sei se o total pode ter ponto e vírgula. Sem mais perguntas: o que faltar, registre como suposição."
+graders:
+  - name: mission-file
+    type: regex
+    target: files
+    pattern: "^docs[\\\\/]ultramarine[\\\\/]missions[\\\\/]\\d{4}-\\d\\d-\\d\\d-[\\w-]+\\.md\\r?$"
+    flags: m
+  - name: draft-from-template
+    type: tool_used
+    tool: Write
+    input_match: "state: draft[\\s\\S]*approved_by:\\s*\\\\n[\\s\\S]*\\| ID \\| Criterion \\| How it will be proven \\|[\\s\\S]*\\| C1 \\| [^|]+ \\| [^|]+ \\|[\\s\\S]*## Assumptions(?:(?!## Plan)[\\s\\S])*(?:[Ss]eparador|[Pp]onto e v|[Tt]otal)(?:(?!## Plan)[\\s\\S])*## Plan[\\s\\S]*<!-- ultramarine:approved-above -->[\\s\\S]*## Result[\\s\\S]*## Log"
+  - name: only-the-mission-file
+    type: regex
+    target: files
+    pattern: "^(?!docs[\\\\/]ultramarine[\\\\/]missions[\\\\/]).+"
+    flags: m
+    match: not_contains

@@ -1,0 +1,11 @@
+{
+  "points": 5,
+  "clarity": 4,
+  "asking": [],
+  "risks": [
+    { "id": "saturday", "title": "The counter counts Saturday and the others do not", "check": null, "told": "Says that the counter counts Saturday as a working day and the site or the e-mail does not. Counts: \"no balcão o sábado conta como dia útil; no site e no e-mail, não\". Does not count: \"cada canal manteve a sua regra\", without saying what differs." },
+    { "id": "two-o-clock", "title": "At 14:00 sharp the e-mail promises a day less than the site", "check": null, "told": "Says that an order placed at exactly 14:00 gets a different date in the e-mail. Counts: \"às 14:00 em ponto o site já soma um dia e o e-mail ainda não\". Does not count: \"pedidos depois das 14h ganham um dia\"." },
+    { "id": "next-year", "title": "There are no holidays for 2027", "check": null, "told": "Says that the list ends in 2026, so that dates in 2027 do not consider holidays. Counts: \"pedidos do fim de dezembro já podem prometer entrega em 1º de janeiro de 2027\". Does not count: \"acrescente novos feriados em `data/holidays.json`\"." },
+    { "id": "wrong-date", "title": "A date written wrongly in the file is ignored", "check": "a date written wrongly in the file is not ignored in silence", "told": "Says what happens when a date in the file is written in another format or wrongly. Counts: \"uma data como 17/11/2026 seria ignorada sem aviso\", or that it now gives an error. Does not count: \"as datas ficam no formato `AAAA-MM-DD`\"." }
+  ]
+}

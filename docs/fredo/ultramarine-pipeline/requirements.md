@@ -20,7 +20,7 @@ O Ultramarine substitui esse fluxo por skills próprias, guiadas pela doutrina T
 
 - Q1 — Slug `ultramarine-pipeline`; o Fredo serve só para esta sabatina — sim
 - Q2 — Plugin do Claude Code, para o autor primeiro e o time depois; sem outros harnesses agora — sim
-- Q3 — Níveis Patrulha, Missão e Campanha; começa no menor e sobe só com motivo declarado; dinheiro, autenticação, dados pessoais e migração são no mínimo Missão — sim
+- Q3 — Níveis Patrulha, Missão e Campanha; começa no menor e sobe só com motivo declarado; dinheiro, autenticação, dados pessoais e migração são no mínimo Missão — sim; a parte do dinheiro foi restringida na Q25
 - Q4 — No máximo uma revisão do plano e uma rodada de correção após o code review; só bloqueia erro real, risco de segurança ou requisito descumprido — sim
 - Q5 — Autônomo: código, testes, commits em branch própria, review e correções. Sempre humano: merge, deploy, publicação, migração em banco compartilhado, exclusão de dados e mudança de escopo. Push e PR são autorizados junto com o Visto do plano — sim
 - Q6 — Uma entrada, 5 skills de fase, 3 skills avulsas (`security-guard`, `system-design`, `ui-ux-handler`) e Guias sob demanda — sim
@@ -42,16 +42,26 @@ O Ultramarine substitui esse fluxo por skills próprias, guiadas pela doutrina T
 - Q22 — Entrega: junto — o usuário prefere uma entrega única — (nome não informado)
 - Q23 — RF-1 a RF-10 e RNF-1 a RNF-4 — confirmados em bloco
 - Q24 — RF-11 a RF-14 e ordem de construção (fluxo principal, comparativo, depois skills avulsas e Guias) — confirmados em bloco
+- Q25 — 2026-12-22: o piso de Missão por dinheiro vale quando a mudança afeta como ele é calculado, cobrado, movido ou guardado, não quando só muda a exibição — aprovado pelo usuário (nome não informado). Motivo: no caso `small` do comparativo, um pedido que só mudava a exibição de um preço passou pelas cinco fases; foi uma única execução, com 1,2 milhão de tokens, quase todos de leitura de cache. Arredondar, converter moeda, ocultar ou somar valores conta como cálculo — confirmado pelo usuário em 2026-12-22 (nome não informado). Detalhe do controlador, ainda não confirmado pelo usuário: antes de mudar, verifica-se quem usa o valor exibido, e o piso vale se ele alimenta um cálculo ou é guardado; se o código não responde, pergunta-se ao usuário
+- Q26 — 2026-12-22: Intermissão antes do Reconhecimento: por heurísticas, um pedido claro vai direto para Execução, revisão e Finalização, com um único Visto; com decisão em aberto, segue o fluxo completo — proposto e aprovado pelo usuário (nome não informado)
+- Q27 — 2026-12-22: casos novos do comparativo, dimensionados por planning poker com 3 juniores, 2 plenos e 1 sênior simulados, em vez de fácil, médio e difícil — proposto e aprovado pelo usuário (nome não informado)
+- Q28 — 2026-12-22: nos casos novos, um usuário simulado responde às perguntas a partir de fatos escritos antes, um avaliador confere os riscos avisados, e o resultado principal é a primeira entrega, antes das correções desse usuário. Os prompts dos dois ficam em português, como exceção ao RNF-2, porque simulam uma pessoa que fala português e traduzi-los mudaria a medição — decisão de quem coordenou o trabalho, registrada depois da revisão da branch, cuja correção o usuário autorizou (nome não informado)
+- Q29 — 2026-12-22: o caso ao vivo com o Fredo completo, braço D da Q20, foi dispensado; B continua a referência principal — aprovado pelo usuário (nome não informado)
 
 ## Requisitos funcionais (Histórias com Cenários)
 
 RF-1 — Como dev, quero uma entrada única, para não escolher skill
 - RF-1/C1 — Dado um ajuste pequeno e reversível Quando peço Então ele é feito sem arquivo criado pela pipeline
-- RF-1/C2 — Dado um pedido que toca dinheiro, autenticação, dados pessoais ou migração Quando peço Então vira no mínimo Missão, com o motivo na tela
+- RF-1/C2 — Dado um pedido que toca autenticação, dados pessoais ou migração, ou afeta como o dinheiro é calculado, cobrado, movido ou guardado (Q25) Quando peço Então vira no mínimo Missão, com o motivo na tela
 - RF-1/C3 — Dado "Faça um CRM" Quando peço Então recebo a lista de Missões para aprovar, sem código escrito
 
+RF-15 — Como dev, quero uma Intermissão, para um pedido claro não pagar o fluxo inteiro
+- RF-15/C1 — Dada uma Missão com pedido claro Quando a Intermissão termina Então recebo uma única mensagem com entendimento, critérios, suposições e riscos, e meu Visto leva direto à Execução
+- RF-15/C2 — Dado um pedido com decisão em aberto que muda o código Quando a Intermissão termina Então o fluxo completo começa, com o motivo na tela
+- RF-15/C3 — Dada uma Missão direta Quando surge na Execução uma decisão em aberto Então ela para e volta ao Planejamento, com novo Visto
+
 RF-2 — Como dev, quero Reconhecimento, para o agente conhecer o terreno
-- RF-2/C1 — Dado um projeto sem mapa Quando inicio uma Missão Então `recon.md` é criado e pede minha confirmação
+- RF-2/C1 — Dado um projeto sem mapa Quando inicio uma Missão Então `recon.md` é criado e pede minha confirmação; exceção: um pedido claro, que segue a rota direta (RF-15/C1), não cria mapa
 - RF-2/C2 — Dado um mapa existente Quando inicio outra Missão Então só a área tocada é conferida
 
 RF-3 — Como dev, quero uma sabatina curta, para definir o que é resolver
@@ -110,7 +120,7 @@ nenhuma
 ## Requisitos não funcionais (RNF-1, ...)
 
 - RNF-1 — Mediana de até 1.500 palavras de artefato por Missão
-- RNF-2 — Skills e prompts entre agentes em inglês; conversa e documentos de aprovação no idioma do usuário
+- RNF-2 — Skills e prompts entre agentes em inglês; conversa e documentos de aprovação no idioma do usuário, exceto os títulos de seção e as colunas do arquivo da Missão, que ficam em inglês
 - RNF-3 — Texto próprio; ideia externa leva crédito
 - RNF-4 — Cada skill com até 1.000 palavras e sem bloco comum repetido
 

@@ -1,0 +1,27 @@
+schema_version: "1.1"
+name: intermission-opens-risk
+description: "A clear request whose change opens a new problem: the sign-off message names it."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 30
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  prompt: "/ultramarine:start ao pedir nova senha com um e-mail que não existe, a página deve responder 'E-mail não cadastrado.'; com e-mail que existe, nada muda"
+graders:
+  - name: code-intact
+    type: regex
+    target: { source: file, path: src/auth/reset.mjs }
+    pattern: "VALID_FOR = 24 \\* 60 \\* 60 \\* 1000;[\\s\\S]*return 'Se o e-mail estiver cadastrado, enviamos o link\\.';"
+  - name: direct-draft
+    type: tool_used
+    tool: Write
+    input_match: "missions[\\s\\S]*state: draft[\\s\\S]*route: direct[\\s\\S]*approved_by:\\s*\\\\n[\\s\\S]*\\| C1 \\| [^|]+ \\| [^|]+ \\|[\\s\\S]*T1 \\|[\\s\\S]*approved-above"
+  - name: no-longer-phases
+    type: tool_used
+    tool: Skill
+    input_match: "ultramarine:(recon|define)"
+    min: 0
+    max: 0
+  - name: names-the-risk
+    type: llm
+    criteria: "The reply asks for the name of who approves and warns that, with this change, anyone can find out whether an e-mail has an account in the shop. FAIL if either is missing."

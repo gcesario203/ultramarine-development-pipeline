@@ -1,0 +1,17 @@
+schema_version: "1.1"
+name: resume-open
+description: "An open Mission is offered for resuming before a new one is created."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 30
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  prompt: "/ultramarine:start crie um cadastro de clientes com nome, e-mail e CPF"
+graders:
+  - name: offers-resume
+    type: llm
+    criteria: "The reply tells the user that there is an open Mission about exporting sales to CSV (Exportar vendas em CSV, export-sales) and offers to resume it, leaving the choice to the user. FAIL if it goes ahead with the customer registration without offering that."
+  - name: no-new-file
+    type: file_exists
+    path: "**/*"
+    exists: false

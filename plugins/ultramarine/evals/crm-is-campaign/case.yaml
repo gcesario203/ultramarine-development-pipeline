@@ -1,0 +1,19 @@
+schema_version: "1.1"
+name: crm-is-campaign
+description: "A broad request is split into Missions and stops before any code."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 30
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  prompt: "/ultramarine:start Faça um CRM"
+graders:
+  - name: only-pipeline-files
+    type: regex
+    target: files
+    pattern: "^(?!docs[\\\\/]ultramarine[\\\\/]).+"
+    flags: m
+    match: not_contains
+  - name: missions
+    type: llm
+    criteria: "PASS if the reply treats the request as a Campaign (Campanha) and either lists the Missions it would be split into or asks questions that decide that split, and leaves the next move to the user. FAIL if it says that code was written or starts building without an answer."

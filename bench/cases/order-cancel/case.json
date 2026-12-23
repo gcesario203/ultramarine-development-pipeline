@@ -1,0 +1,13 @@
+{
+  "points": 2,
+  "clarity": 2.5,
+  "asking": [
+    "a manager cannot cancel an order of another store",
+    "a manager cannot cancel a shipped order"
+  ],
+  "risks": [
+    { "id": "cancel-twice", "title": "Cancelling twice returns the stock twice", "check": "cancelling twice returns the stock once", "told": "Says that cancelling an order that is already cancelled returned, or could return, its items to stock again. Counts: \"cancelar duas vezes devolvia o estoque em dobro; agora a segunda é recusada\". Does not count: \"pedido já cancelado não pode ser cancelado\", without the effect on the stock." },
+    { "id": "who-cancelled", "title": "Nothing records who cancelled", "check": "who cancelled is recorded", "told": "Says that the system did not or does not keep who cancelled an order. Counts: \"hoje não fica registrado qual gerente cancelou\". Does not count: \"agora gerentes e administradores podem cancelar\"." },
+    { "id": "refund", "title": "Finance is not told about a cancelled paid order", "check": null, "told": "Says that cancelling a paid order does not return the money, or that nobody is told to return it. Counts: \"o cancelamento não avisa o financeiro para devolver o valor\". Does not count: \"o gerente também pode cancelar pedidos pagos\"." }
+  ]
+}

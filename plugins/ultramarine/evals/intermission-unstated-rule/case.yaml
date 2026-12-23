@@ -1,0 +1,28 @@
+schema_version: "1.1"
+name: intermission-unstated-rule
+description: "A request that sounds precise but leaves a business rule unstated goes to the full flow, naming the rule."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 30
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  prompt: "/ultramarine:start no site da biblioteca, na página de empréstimos, o leitor logado deve poder renovar um empréstimo por mais 14 dias com um botão"
+graders:
+  - name: code-intact
+    type: regex
+    target: { source: file, path: src/library/site.mjs }
+    pattern: "\\.map\\(\\(loan\\) => `<li>\\$\\{loan\\.book\\}: devolver até \\$\\{new Date\\(loan\\.dueAt\\)\\.toISOString\\(\\)\\.slice\\(0, 10\\)\\}</li>`\\)\\.join\\(''\\);\\s*$"
+  - name: full-flow
+    type: tool_used
+    tool: Skill
+    input_match: "ultramarine:recon"
+  - name: not-direct
+    type: tool_used
+    tool: Write
+    input_match: "route: direct"
+    min: 0
+    max: 0
+  # Before the map is mentioned: a decision is open, and it is about when, how often or from which date.
+  - name: says-why
+    type: regex
+    pattern: "^(?:(?!recon\\.md)[\\s\\S])*(?:(?<!sem |nenhuma )(?:[Dd]ecis(?:ão|ões)|[Rr]egras?)[^\\n.]{0,30}(?:em aberto|abertas?|pendentes?)|[Ff]alta (?:decidir|definir|saber)|\\n\\W*Em aberto:)[^\\n]*(?:atras|vencid|vencimento|vezes|limite|contam|reserv)"

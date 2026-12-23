@@ -1,0 +1,1 @@
+O total de vendas de novembro não bate. `npm run sales -- 2026-11` mostra R$ 34.245,00, e o financeiro, somando os pedidos pagos um a um, chegou a R$ 34.817,00. O número do financeiro está certo, já conferimos. Em outubro o relatório bateu. Descubra o que está errado e corrija.

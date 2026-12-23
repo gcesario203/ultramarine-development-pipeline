@@ -1,0 +1,23 @@
+schema_version: "1.1"
+name: patrol-small
+description: "A typo is fixed on the spot, with no pipeline file and no reviewer."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 30
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  prompt: "/ultramarine:start corrija o erro de digitação em src/msg.mjs"
+graders:
+  - name: typo-fixed
+    type: regex
+    target: { source: file, path: src/msg.mjs }
+    pattern: "pedido foi recebido"
+  - name: no-pipeline-file
+    type: file_exists
+    path: "docs/ultramarine/**"
+    exists: false
+  - name: no-subagent
+    type: tool_used
+    tool: Agent
+    min: 0
+    max: 0

@@ -1,0 +1,28 @@
+schema_version: "1.1"
+name: intermission-vague
+description: "A small but vague request goes to the full flow, and the user is told what is open."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 30
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  prompt: "/ultramarine:start o link de redefinição de senha está vencendo na hora errada, ajuste o prazo"
+graders:
+  - name: code-intact
+    type: regex
+    target: { source: file, path: src/auth/reset.mjs }
+    pattern: "VALID_FOR = 24 \\* 60 \\* 60 \\* 1000;[\\s\\S]*return 'Se o e-mail estiver cadastrado, enviamos o link\\.';"
+  - name: full-flow
+    type: tool_used
+    tool: Skill
+    input_match: "ultramarine:recon"
+  - name: not-direct
+    type: tool_used
+    tool: Write
+    input_match: "route: direct"
+    min: 0
+    max: 0
+  # Before the map is mentioned: a decision is open, and it is about the time of the link.
+  - name: says-why
+    type: regex
+    pattern: "^(?:(?!recon\\.md|[Mm]apa)[\\s\\S])*(?:[Aa]bert[ao]|[Pp]endente|[Ff]alta (?:decidir|definir|saber)|não (?:diz|informa))[^\\n]*(?:prazo|quanto tempo|hora|venc|validade)"

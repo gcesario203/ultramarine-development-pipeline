@@ -162,6 +162,51 @@ export async function rejudge(file, { maxUsd, every = false, think, casesDir = C
 
 const parseLines = (text) => text.split('\n').flatMap((line) => { try { return [JSON.parse(line)]; } catch { return []; } });
 
+// The repository of the case, with one commit. Returns that commit.
+function startRepository(dir, caseDir) {
+  cpSync(join(caseDir, 'repo'), dir, { recursive: true });
+  git(dir, 'init', '-q', '-b', 'main');
+  for (const [key, value] of [['user.name', 'Bench'], ['user.email', 'bench@example.com'], ['core.autocrlf', 'false'], ['commit.gpgsign', 'false']]) git(dir, 'config', key, value);
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-qm', 'Initial version');
+  return git(dir, 'rev-parse', 'HEAD');
+}
+
+function copyPlugins(plugins, work, harness) {
+  const versions = {};
+  const pluginDirs = plugins.map((plugin) => {
+    const to = join(work, 'plugins', plugin);
+    copyPlugin(pluginRoot(plugin), to);
+    versions[plugin] = JSON.parse(readFileSync(join(to, '.claude-plugin/plugin.json'), 'utf8')).version;
+    if (plugin === 'ultramarine') versions[plugin] += ` (${harness})`;
+    return to;
+  });
+  return { pluginDirs, versions };
+}
+
+// The newest tree against the hidden tests, and the repository without any change. Writes in `exit` why the run does not count.
+async function scoreDelivery({ work, dir, base, caseDir, caseInfo, exit, complete }) {
+  const copy = join(work, 'scored');
+  const untouched = join(work, 'untouched');
+  const delivery = {};
+  try {
+    cpSync(join(caseDir, 'repo'), untouched, { recursive: true });
+    delivery.tree = takeTree(dir, copy);
+    delivery.changed = changedCode(copy, untouched);
+    if (!delivery.changed.length && complete) Object.assign(exit, { error: 'ended without changing anything but documents', reason: REASON.noChange });
+    const { words, files } = artifacts(dir, base, copy, delivery.tree.candidates);
+    Object.assign(delivery, { artifactWords: words, artifactFiles: files });
+    Object.assign(delivery, await scoreTree(copy, caseDir, caseInfo), { visible: await visibleTests(copy, caseDir) });
+    const { passed, total, tests } = await score(untouched, caseDir);
+    delivery.baseline = { passed, total, tests };
+  } catch (error) {
+    exit.error ??= `not scored: ${error.message}`; // what it cost is still known
+  }
+  // The repository of the run stays, so that a result can be looked at.
+  for (const used of [copy, untouched, join(work, 'plugins')]) rmSync(used, { recursive: true, force: true, maxRetries: 5 });
+  return delivery;
+}
+
 export async function runOne({ arm, name, n, usd: total, aside = 0, minutes }, { model, transcripts, cliVersion, send = runSession, think, casesDir = CASES }) {
   const { plugins, steps, handoff } = ARMS[arm];
   const usd = total - aside;
@@ -172,22 +217,10 @@ export async function runOne({ arm, name, n, usd: total, aside = 0, minutes }, {
   // The sessions see these names: nothing in them says that this is a benchmark.
   const work = realpathSync(mkdtempSync(join(tmpdir(), 'work-')));
   const dir = join(work, 'shop');
-  cpSync(join(caseDir, 'repo'), dir, { recursive: true });
-  git(dir, 'init', '-q', '-b', 'main');
-  for (const [key, value] of [['user.name', 'Bench'], ['user.email', 'bench@example.com'], ['core.autocrlf', 'false'], ['commit.gpgsign', 'false']]) git(dir, 'config', key, value);
-  git(dir, 'add', '-A');
-  git(dir, 'commit', '-qm', 'Initial version');
-  const base = git(dir, 'rev-parse', 'HEAD');
+  const base = startRepository(dir, caseDir);
 
   const harness = commitOfCheckout();
-  const versions = {};
-  const pluginDirs = plugins.map((plugin) => {
-    const to = join(work, 'plugins', plugin);
-    copyPlugin(pluginRoot(plugin), to);
-    versions[plugin] = JSON.parse(readFileSync(join(to, '.claude-plugin/plugin.json'), 'utf8')).version;
-    if (plugin === 'ultramarine') versions[plugin] += ` (${harness})`;
-    return to;
-  });
+  const { pluginDirs, versions } = copyPlugins(plugins, work, harness);
 
   const request = readFileSync(join(caseDir, 'request.md'), 'utf8').trim();
   const transcript = join(transcripts, `${arm}-${name}-${n}.jsonl`);
@@ -305,22 +338,7 @@ export async function runOne({ arm, name, n, usd: total, aside = 0, minutes }, {
   if (summarize(events, exit).status === 'complete' && steplog.at(-1).stillAsking) Object.assign(exit, { error: `still asking after ${MAX_REPLIES} replies`, reason: REASON.stalled });
   const seconds = Math.round((Date.now() - started - talkedMs) / 1000);
 
-  const copy = join(work, 'scored');
-  const untouched = join(work, 'untouched');
-  const delivery = {};
-  try {
-    cpSync(join(caseDir, 'repo'), untouched, { recursive: true });
-    delivery.tree = takeTree(dir, copy);
-    delivery.changed = changedCode(copy, untouched);
-    if (!delivery.changed.length && summarize(events, exit).status === 'complete') Object.assign(exit, { error: 'ended without changing anything but documents', reason: REASON.noChange });
-    const { words, files } = artifacts(dir, base, copy, delivery.tree.candidates);
-    Object.assign(delivery, { artifactWords: words, artifactFiles: files });
-    Object.assign(delivery, await scoreTree(copy, caseDir, caseInfo), { visible: await visibleTests(copy, caseDir) });
-    const { passed, total, tests } = await score(untouched, caseDir);
-    delivery.baseline = { passed, total, tests };
-  } catch (error) {
-    exit.error ??= `not scored: ${error.message}`; // what it cost is still known
-  }
+  const delivery = await scoreDelivery({ work, dir, base, caseDir, caseInfo, exit, complete: summarize(events, exit).status === 'complete' });
   if (caseInfo) {
     const { costUsd, ...judged } = await judge({ caseInfo, events, tests: delivery.riskTests, think });
     spentAside.judge = costUsd;
@@ -328,8 +346,6 @@ export async function runOne({ arm, name, n, usd: total, aside = 0, minutes }, {
   }
   const { artifactWords, ...found } = delivery;
   const summary = summarize(events, { ...exit, seconds, artifactWords });
-  // The repository of the run stays, so that a result can be looked at.
-  for (const used of [copy, untouched, join(work, 'plugins')]) rmSync(used, { recursive: true, force: true, maxRetries: 5 });
   return {
     arm, case: name, run: n, model, ceiling: { usd, minutes }, cliVersion, harness, plugins: versions, startedAt: new Date(started).toISOString(), ...summary,
     ...found, steps: steplog, dir, transcript, sawCheckout: sawFolder(events, CHECKOUT),

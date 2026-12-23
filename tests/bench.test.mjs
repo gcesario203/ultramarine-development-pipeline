@@ -713,6 +713,21 @@ test('simulated user: an empty choice is an approval, and what the chooser wrote
   assert.deepEqual(items.map(({ about }) => about), [undefined, undefined, 'Qual cor?', undefined]);
 });
 
+test('simulated user: a contradiction is checked against the whole fact, with its doubt, and only the part reaches the reply', async () => {
+  const facts = '- **Quem usa a rota?** Só a tela. Não tenho certeza.\n';
+  const found = { quote: 'o relatório usa a rota', number: 1, part: 'Só a tela' };
+  for (const how of ['read', 'answer']) {
+    const { calls, think } = scripted({
+      read: () => ({ waiting: false, contradictions: [found] }),
+      choose: () => ({ items: [{ kind: 'correction', about: '', quote: found.quote, facts: [found] }] }),
+      compose: () => ({ reply: 'x' }),
+    });
+    await simulatedUser({ request: 'x', facts, think })[how](agent('Vi que o relatório usa a rota.'), 1);
+    assert.match(calls.find(({ kind }) => kind === 'check').prompt, /Não tenho certeza/);
+    assert.doesNotMatch(calls.find(({ kind }) => kind === 'compose').prompt, /Não tenho certeza/);
+  }
+});
+
 test('simulated user: in a list of assumptions, only a fact that cannot be true together with one of them is told', async () => {
   const item = (quote, number, part) => ({ kind: 'correction', about: 'x', quote, facts: [{ number, part }] });
   const { calls, think } = scripted({

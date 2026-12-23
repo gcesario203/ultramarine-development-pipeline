@@ -4,8 +4,8 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { ASKING } from '../tests/fixtures/bench/mutations.mjs';
 import { ARMS } from './arms.mjs';
+import { ASKING } from './guesses.mjs';
 
 const HISTORY = JSON.parse(readFileSync(new URL('./fredo-history.json', import.meta.url), 'utf8'));
 

@@ -9,12 +9,13 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ARMS, PLUGINS, REPLY, finishMenu, pluginRoot } from '../bench/arms.mjs';
+import { ASKING, GUESSES } from '../bench/guesses.mjs';
 import { endLeft, leftBy, run as runInTime, stopAfter } from '../bench/in-time.mjs';
 import { report } from '../bench/report.mjs';
 import { artifacts, asks, changedCode, missingCommands, notRun, parseOptions, planRuns, rejudge, rerunCommands, riskTests, runOne, sawFolder, score, scoreText, summarize, takeTree, visibleTests } from '../bench/run.mjs';
 import { runPool, runSession } from '../bench/session.mjs';
 import { hideNames, judgeRisks, knownFacts, simulatedUser, toolNames } from '../bench/people.mjs';
-import { ASKING, GUESSES, MUTATIONS, VARIANTS } from './fixtures/bench/mutations.mjs';
+import { MUTATIONS, VARIANTS } from './fixtures/bench/mutations.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const CASES = join(ROOT, 'bench/cases');

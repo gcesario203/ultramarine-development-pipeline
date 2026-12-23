@@ -16,10 +16,10 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" list --all
 node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" gate "<file>"
 ```
 
-If the plan changed after the approval, the sign-off no longer covers the work: close and deliver nothing, and invoke `ultramarine:plan`. Only a Mission that is not `executing` may fail the gate, and only because of its state. Then read the Log after its last `sign-off:` line:
+If they say to run from the root, do so. If the plan changed after the approval, the sign-off no longer covers the work: close and deliver nothing, and invoke `ultramarine:plan`. Only a Mission that is not `executing` may fail the gate, and only because of its state. Then read the Log after its last `sign-off:` line:
 
 - **`executing`**: go on if all tasks are done, the reviews are logged and no blocker is open. Otherwise invoke `ultramarine:execute`. A review logged as impossible to run does not hold the Mission, but goes in the report.
-- **`stopped`**: go on only if the Log says that a named person accepted the remaining blocker. Otherwise deliver nothing. Say why it stopped and the way on: `ultramarine:plan` and a new sign-off or, if a blocker remained after the review, a person who gives their name accepts it as it is, which `ultramarine:execute` records.
+- **`stopped`**: go on only if the Log says that a named person accepted the remaining blocker. Otherwise deliver nothing. Say why it stopped and the way on: `ultramarine:plan` and a new sign-off or, if a blocker remained after the review, a person who gives their name accepts it, which `ultramarine:execute` records.
 - **`partial`, and the user brings the result of a pending check**: write in that row who saw what and when (ask if they did not say), and log it as below. No new sign-off is needed. If the check passed, close again. If it failed, mark the criterion `failed`, commit and invoke `ultramarine:plan`.
 - **`done` or `partial`** otherwise: if the final file is not committed yet, do the Lessons first. Then deliver, only what is missing.
 - **`approved`**: the work is not done. Invoke `ultramarine:execute`.
@@ -37,7 +37,7 @@ Run the same script with `close "<file>"`. It prints each criterion without a va
 When it exits with 0, set `state`:
 
 - `done`: every criterion is resolved.
-- `partial`: some criterion is partial or failed, and either a person accepted that or nothing more can be done within the approved scope. If more could be done, ask first: accept it as it is, or go back to `ultramarine:plan`?
+- `partial`: some criterion is partial or failed, and either a person accepted that or nothing more can be done within the approved scope. If more could be done, ask first: accept it, or go back to `ultramarine:plan`?
 
 ## Lessons
 

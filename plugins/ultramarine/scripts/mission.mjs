@@ -1,5 +1,5 @@
 // Rules of the Mission file: approval, execution gate, closing and lessons. Also finds the open Missions.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
@@ -29,9 +29,10 @@ export function parse(text) {
   return { meta, approved, rest: below.join('') };
 }
 
-export function planHash(text) {
+// Covers what the person signed: the plan and what they authorized.
+export function planHash(text, authorizes = parse(text).meta.authorizes ?? '') {
   const plan = parse(text).approved.replace(/\r\n/g, '\n').replace(/[ \t]+$/gm, '').trimEnd();
-  return createHash('sha256').update(plan).digest('hex').slice(0, 12);
+  return createHash('sha256').update(`${plan}\nauthorizes: ${authorizes.trim()}`).digest('hex').slice(0, 12);
 }
 
 function structureErrors(text) {
@@ -45,7 +46,10 @@ export function approve(text, { name, mode, authorizes, date }) {
   const broken = structureErrors(text);
   if (broken.length) throw new Error(broken.join('; '));
   if (!MODES.includes(mode)) throw new Error(`mode must be one of: ${MODES.join(', ')}`);
-  const values = { approved_by: name, approved_at: date, authorizes, mode, approved_plan: planHash(text), state: 'approved' };
+  const criteria = rows(parse(text).approved, 'C');
+  if (!criteria.length || criteria.some(([, criterion, proof]) => !criterion || !proof))
+    throw new Error('fill in the criteria first: each one needs a text and how it will be proven');
+  const values = { approved_by: name, approved_at: date, authorizes, mode, approved_plan: planHash(text, authorizes), state: 'approved' };
   for (const [key, value] of Object.entries(values)) {
     if (!value?.trim()) throw new Error(`${key} is required`);
     if (/[\r\n\u2028\u2029]/.test(value)) throw new Error(`${key} must be a single line`);
@@ -83,7 +87,7 @@ export function gate(text) {
   if (!MODES.includes(meta.mode)) errors.push(`mode must be one of: ${MODES.join(', ')}`);
   if (!OPEN_STATES.includes(meta.state)) errors.push(`state "${meta.state ?? ''}" does not allow execution`);
   if (meta.approved_plan && meta.approved_plan !== planHash(text))
-    errors.push('the plan changed after approval: approve it again');
+    errors.push('the plan or `authorizes` changed after approval: approve it again');
   return errors;
 }
 
@@ -101,8 +105,8 @@ export function closeCheck(text) {
   const { approved, rest } = parse(text);
   const declared = new Set(rows(approved, 'C').map(([id]) => id));
   if (!declared.size) return ['no criteria declared above the marker'];
-  // The last row of an ID wins.
-  const results = new Map(rows(rest, 'C').map(([id, status, evidence]) => [id, { status, evidence }]));
+  // The last row of an ID wins. The Log may quote a table, so it does not count.
+  const results = new Map(rows(rest.split(/^## Log\s*$/m)[0], 'C').map(([id, status, evidence]) => [id, { status, evidence }]));
   return [...declared].filter((id) => {
     const result = results.get(id);
     return !STATUSES.includes(result?.status?.toLowerCase()) || !result.evidence;
@@ -173,6 +177,13 @@ export function listMissions(cwd, all = false) {
   });
 }
 
+// Missions live at the root of the repository. From a subfolder, an empty list or a missing file would mislead.
+function subfolderError() {
+  const { status, stdout } = spawnSync('git', ['rev-parse', '--show-prefix', '--show-toplevel'], { encoding: 'utf8' });
+  const [prefix, root] = status === 0 ? stdout.split('\n') : [];
+  return prefix ? [`run from the root of the repository: ${root}`, 'This says nothing about which Missions exist. Go to that folder, run this again there, and read and write docs/ultramarine there.'] : [];
+}
+
 function today() {
   const now = new Date();
   const two = (n) => String(n).padStart(2, '0');
@@ -210,6 +221,8 @@ async function main(args) {
     options: { all: { type: 'boolean' } },
   });
   const [command, file, ...extra] = positionals;
+  const misplaced = subfolderError();
+  if (misplaced.length) return misplaced;
   if (command === 'list') {
     for (const line of listMissions(process.cwd(), values.all)) console.log(line);
     return [];

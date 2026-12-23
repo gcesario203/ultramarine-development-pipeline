@@ -16,9 +16,9 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" list
 node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" gate "<file>"
 ```
 
-If the gate fails or cannot run, change no code, say which sign-off is missing or stale, and point to `ultramarine:plan`; if the state is `stopped`, give the choices under "When to stop". Never repair the approval yourself.
+If they say to run from the root, do so first. If the gate fails or cannot run, change no code, say which sign-off is missing or stale, and point to `ultramarine:plan`; if the state is `stopped`, give the choices under "When to stop". Never repair the approval yourself.
 
-If the Mission has no branch yet (`working tree`), in this order and before any code:
+If the Mission has no branch yet (`working tree`, or the default branch), in this order and before any code:
 
 1. Look for uncommitted changes in the files of the tasks. They are the user's: stop and say which.
 2. Create the branch from its base: the one in the `Base:` line of the plan or, without that line, the project's default branch. The name ends with the slug (the file name without the date), after the prefix this project uses. If you cannot, stop and say so.
@@ -58,7 +58,7 @@ Log each failure: a check that does not pass once the task was considered ready,
 
 With all tasks committed, dispatch one `ultramarine:reviewer`. Add `ultramarine:security-reviewer` only if the change touches authentication, personal data, upload, an exposed endpoint, or money charged, paid, refunded, held or owed; a report that only reads amounts does not count. Give them only:
 
-- the command that shows the diff from the same base: `git diff <base>...HEAD -- . ":!docs/ultramarine"`
+- the command that shows the diff from the same base: `git diff <base>...HEAD -- ":/" ":(top,exclude)docs/ultramarine"`
 - the criteria, copied
 - the accepted decisions, copied: approach and assumptions
 

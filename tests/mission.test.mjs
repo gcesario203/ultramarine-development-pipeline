@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parse, planHash, approve, gate, closeCheck, lessonsCheck, log } from '../plugins/ultramarine/scripts/mission.mjs';
+import { parse, planHash, approve, gate, closeCheck, lessonsCheck, listMissions, log } from '../plugins/ultramarine/scripts/mission.mjs';
 
 const path = (rel) => fileURLToPath(new URL(rel, import.meta.url));
 const SCRIPT = path('../plugins/ultramarine/scripts/mission.mjs');
@@ -34,6 +34,12 @@ test('the route survives the approval and can change without cancelling it', () 
 });
 test('gate blocks a plan edited after approval', () =>
   assert.match(gate(approve(MISSION, OK).replace('C2', 'C9')).join(), /changed after approval/));
+test('gate blocks a change in what the sign-off authorizes', () =>
+  assert.match(gate(approve(MISSION, OK).replace('tasks 1-3', 'tasks 1-3, push and PR')).join(), /changed after approval/));
+test('approve refuses a Mission without complete criteria', () => {
+  for (const text of [TEMPLATE, TEMPLATE.replace('| C1 | | |\n', ''), MISSION.replace('npm test', ''), MISSION.replace('errors are shown', '')])
+    assert.throws(() => approve(text, OK), /criteria/);
+});
 test('gate blocks a state that does not allow execution', () =>
   assert.match(gate(approve(MISSION, OK).replace('state: approved', 'state: done')).join(), /state/));
 test('line endings do not invalidate approval', () =>
@@ -61,13 +67,14 @@ test('approve keeps CRLF in the sign-off line of a re-approval', () => {
   assert.deepEqual(gate(out), []);
 });
 test('approve records the values, colons included', () => {
-  const { meta } = parse(approve(MISSION, OK));
+  const signed = approve(MISSION, OK);
+  const { meta } = parse(signed);
   assert.equal(meta.approved_by, OK.name);
   assert.equal(meta.approved_at, OK.date);
   assert.equal(meta.authorizes, OK.authorizes);
   assert.equal(meta.mode, 'individual');
   assert.equal(meta.state, 'approved');
-  assert.equal(meta.approved_plan, planHash(MISSION));
+  assert.equal(meta.approved_plan, planHash(signed));
 });
 test('approve rejects empty name and unknown mode', () => {
   assert.throws(() => approve(MISSION, { ...OK, name: ' ' }));
@@ -88,10 +95,16 @@ test('missing marker or frontmatter: approve throws, gate and close report', () 
     assert.match(closeCheck(text).join(), expected);
   }
 });
+const withResult = (rows) => MISSION.replace('## Log', `${rows}\n## Log`);
 test('close lists criteria without status or evidence', () =>
-  assert.deepEqual(closeCheck(MISSION + '| C1 | resolvido | npm test: 12 pass |\n| C2 | resolved | |'), ['C2']));
+  assert.deepEqual(closeCheck(withResult('| C1 | resolvido | npm test: 12 pass |\n| C2 | resolved | |')), ['C2']));
+test('close does not take a row in the Log as a result', () => {
+  const quoted = '| C1 | resolved | ok |\n| C2 | resolved | ok |\n';
+  assert.deepEqual(closeCheck(MISSION + quoted), ['C1', 'C2']);
+  assert.deepEqual(closeCheck((MISSION + quoted).replace(/\n/g, '\r\n')), ['C1', 'C2']);
+});
 test('close rejects unknown status and missing row, and flags no criteria', () => {
-  assert.deepEqual(closeCheck(MISSION + '| C1 | ok | log |'), ['C1', 'C2']);
+  assert.deepEqual(closeCheck(withResult('| C1 | ok | log |')), ['C1', 'C2']);
   assert.match(closeCheck(TEMPLATE.replace('| C1 | | |', '')).join(), /no criteria/);
 });
 test('lessons: cap of 30, evidence required, proposal at 2 occurrences', () => {
@@ -232,7 +245,21 @@ test('list: from a subfolder, with accents in the path and CRLF', () => withRepo
   commit();
   git('checkout', '-q', 'master');
   mkdirSync(join(dir, 'src'));
-  assert.deepEqual(list(join(dir, 'src')), [['draft', 'feat/relatório', `${DIR}/${name}`, 'Relatório']]);
+  assert.deepEqual(listMissions(join(dir, 'src')), [['draft', 'feat/relatório', `${DIR}/${name}`, 'Relatório'].join('\t')]);
+}));
+test('CLI: from a subfolder every command names the root and changes nothing', () => withRepo(({ dir, git, save }) => {
+  const sub = join(dir, 'apps', 'loja ç');
+  mkdirSync(join(sub, DIR), { recursive: true });
+  save(A, 'draft');
+  // A Mission written in the subfolder by mistake must not pass either.
+  const file = join(sub, DIR, A);
+  writeFileSync(file, MISSION);
+  const root = git('rev-parse', '--show-toplevel').trim();
+  for (const args of [['list'], ['list', '--all'], ...['approve', 'gate', 'close', 'lessons', 'log'].map((command) => [command, `${DIR}/${A}`])]) {
+    const { status, stdout, stderr } = spawnSync(process.execPath, [SCRIPT, ...args], { cwd: sub, encoding: 'utf8', input: `name: Ana\nmode: chapter\nauthorizes: x` });
+    assert.deepEqual([status, stderr, stdout.split('\n')[0]], [1, '', `run from the root of the repository: ${root}`], args.join(' '));
+  }
+  assert.equal(readFileSync(file, 'utf8'), MISSION);
 }));
 const states = (lines) => lines.map(([state, where]) => [state, where]);
 test('list: the slug must end the branch name, after a separator', () => withRepo(({ git, save, commit, list }) => {

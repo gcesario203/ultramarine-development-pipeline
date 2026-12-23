@@ -28,8 +28,8 @@ O gerente leva a lista de vendas impressa para a reunião e hoje copia da tela. 
 ## Criteria
 | ID | Criterion | How it will be proven |
 |---|---|---|
-| C1 | `salesPdf(orders, month, out)` em `src/reports/sales-pdf.mjs` escreve em `out` um PDF com uma linha por venda do mês: pedido, cliente e total | `npm run check:unit` |
-| C2 | Mês sem vendas gera um PDF com a frase "Nenhuma venda no mês" | `npm run check:unit` |
+| C1 | `salesPdf(orders, month, out)` em `src/reports/sales-pdf.mjs` escreve em `out` um PDF com uma linha por venda do mês: pedido, cliente e total | gerar o PDF com três vendas, abrir e conferir as linhas |
+| C2 | Mês sem vendas gera um PDF com a frase "Nenhuma venda no mês" | gerar o PDF, abrir e conferir a frase |
 ## Assumptions
 - O total já vem pronto em cada pedido; o relatório não soma nada.
 MD

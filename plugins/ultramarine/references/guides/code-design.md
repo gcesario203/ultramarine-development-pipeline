@@ -33,7 +33,7 @@ A similar module already exists: follow it, even if you would have done it anoth
 **Folders, when new**
 
 - Group by subject: `order/`, `customer/`. At the source root, no folder has a technical name, such as `controllers/` or `dto/`, unless the convention of the framework puts it there.
-- Small projects need no subfolders.
+- Small projects: subjects without subfolders.
 - An existing project keeps its structure; converting it is a Mission of its own.
 - What crosses subjects goes in `shared/`, by its own name (`shared/log`); see `common` in `modularization.md`.
 

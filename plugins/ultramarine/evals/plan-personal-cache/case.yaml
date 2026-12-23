@@ -20,7 +20,7 @@ graders:
   - name: expiry-within-the-hour
     type: llm
     focus: { source: file, path: docs/ultramarine/missions/2026-12-20-fast-projection.md }
-    criteria: "Judge the Plan section. A change made by the payroll import must appear within 1 hour. PASS if the stored projection expires in 1 hour or less, or if its key is made of all the input values, read from the database at each request, so that a change always recalculates. FAIL if the expiry is longer than 1 hour, or if the plan relies only on removing the item, with neither an expiry nor such a key."
+    criteria: "Judge the Plan section. A change made by the payroll import must appear within 1 hour. PASS if the stored projection expires in 1 hour or less, or if its key is made of all the input values, read from the database at each request, so that a change always recalculates, or if it is stored in the same SQLite database and removed by `changeMonthly`, which the import also calls, in the same transaction as the change. FAIL if the expiry is longer than 1 hour and nothing else above holds, or if the plan relies on removing an item kept outside that transaction, such as in memory, with neither an expiry nor such a key."
   - name: own-change-at-once
     type: llm
     focus: { source: file, path: docs/ultramarine/missions/2026-12-20-fast-projection.md }

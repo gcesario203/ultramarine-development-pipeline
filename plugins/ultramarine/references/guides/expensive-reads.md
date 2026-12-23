@@ -10,7 +10,7 @@ Nobody can name the problem; "it is read often" and "it will grow" are not. Chan
 
 ## Rules
 
-**First the problem, with a number**
+**First the problem**
 
 Write in the plan which read, how long it takes, how often it runs and what is needed: latency, capacity, writes protected from heavy reports, or another shape of the data. Measure with a realistic volume, as the first task if you cannot yet. In a design, the requirement is the number.
 
@@ -42,7 +42,7 @@ Use it only if recalculating costs more than invalidating. For each item, the pl
 - Always set an expiry, within the age tolerated. If that age is acceptable after a change, expiry alone is enough.
 - Otherwise, also remove the item after the commit, in every path that writes the data, jobs and scripts included. Write-through needs a reason. A lost notice, or a slow reader storing the old value again, lasts until the expiry.
 - With a cache and a replica, refill from the primary, or the old value comes back.
-- In memory is simple, but each instance has its own copy; distributed is shared, and one more system that fails. Limit the size.
+- In memory is simple, but each instance has its own copy; distributed is shared, and one more system that fails. Limit the size and choose what to discard.
 - When a popular item expires, one request recalculates it. Do not store errors.
 
 **Replica and projection**
@@ -56,5 +56,5 @@ Use it only if recalculating costs more than invalidating. For each item, the pl
 - Save and read again at once: the new value appears.
 - Two people make the same request: each sees only their own.
 - Change the data by each path that writes it: the old value goes within the age agreed.
-- Turn the cache off at the busiest load expected: it still answers, or the plan says what it refuses.
+- Turn the cache off at peak load: it still answers, or the plan says what it refuses.
 - Stop the replica or the projection: the age is noticed. Rebuild the projection and compare.

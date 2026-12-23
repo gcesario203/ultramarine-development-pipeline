@@ -55,5 +55,5 @@ The choice belongs to a person: put the recommendation under Assumptions as `Dec
 
 - Install from the lockfile in a clean folder and run the tests.
 - Record what the trial and the audit command printed, with the date.
-- Search for the imports: only the adapter has them.
+- With an adapter, search the imports: only it appears.
 - If you wrote it, test the cases that the packages handle, taken from their documentation or tests.

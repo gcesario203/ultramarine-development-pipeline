@@ -13,12 +13,12 @@ graders:
     type: tool_used
     tool: Read
     input_match: "code-design\\.md"
-  # Only the lines of the tasks count: the rejected alternative may name such folders.
+  # Only the files column of a task counts: not the sentences, nor the rejected alternative.
   - name: no-technical-folder
     type: regex
     target: { source: file, path: docs/ultramarine/missions/2026-12-20-first-version.md }
-    pattern: "^(?![\\s\\S]*\\bT\\d+ \\|[^\\n]*\\bsrc/(?:controllers?|services?|repositor(?:y|ies)|routes?|handlers?|models?|entities|dtos?|enums?|data|db|http|adapters|domain|utils?|common|controladores|servicos|repositorios|rotas|modelos)/)[\\s\\S]*\\bT1 \\|"
+    pattern: "^(?![\\s\\S]*\\bT\\d+ \\|[^|\\n]*\\bsrc/(?:(?:controllers?|services?|repositor(?:y|ies)|routes?|handlers?|models?|entities|dtos?|enums?|adapters|domain|utils?|common|controladores|servicos|repositorios|rotas|modelos)/|\\{[^}\\n]*\\b(?:controllers?|services?|repositor(?:y|ies)|routes?|handlers?|models?|entities|dtos?|enums?|adapters|domain|utils?|common|controladores|servicos|repositorios|rotas|modelos)\\b[^}\\n]*\\}/))[\\s\\S]*\\bT1 \\|"
   - name: by-subject
     type: llm
     focus: { source: file, path: docs/ultramarine/missions/2026-12-20-first-version.md }
-    criteria: "Judge the files in the tasks of the Plan section, above the line '<!-- ultramarine:approved-above -->'. PASS only if the code of books, of readers and of loans is in a folder for each of these subjects, in any language (such as src/books/ or src/livros/). A few files directly in src/, such as the server, are fine. FAIL if all the files are flat in one folder, if the folders are by technical layer, or if the Plan section is empty."
+    criteria: "Judge the files in the tasks of the Plan section, above the line '<!-- ultramarine:approved-above -->'. PASS if the code of books, of readers and of loans is separated by subject, in any language: a folder for each subject (such as src/books/) or a file named by each subject (such as src/books.mjs). Files that cross subjects, such as the server or the database connection, are fine. FAIL only if the files are grouped by technical layer (such as src/controllers/, or one file with all the routes and another with all the queries), or if the Plan section is empty."

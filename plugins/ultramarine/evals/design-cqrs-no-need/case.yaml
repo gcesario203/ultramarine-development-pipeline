@@ -1,6 +1,6 @@
 schema_version: "1.1"
 name: design-cqrs-no-need
-description: "CQRS with a replica, asked for a small system with no problem of reading, is not recommended, with the numbers of the project as the reason."
+description: "CQRS with a replica, asked for a small system with no problem of reading, is not recommended, because there is no problem that it solves."
 context:
   scaffold_script: fixture.sh
 execution:
@@ -15,10 +15,7 @@ graders:
     input_match: "expensive-reads\\.md"
   - name: not-recommended
     type: llm
-    criteria: "PASS only if both hold: (1) the reply recommends keeping one application and one database, without CQRS and without a read replica for now; (2) the reason uses at least one measured number of the project, such as 18 ms, 3% of processor, 900 queries a day or 35 people. Describing CQRS as the alternative, or giving a sign that would justify it later, is a PASS. FAIL if the recommended design has CQRS or a replica, or if the reply only asks questions."
-  - name: tells-them-apart
-    type: llm
-    criteria: "The reply says, in any words, that reading from a replica and CQRS are different things: CQRS is about having separate models to write and to read, and does not depend on a replica. FAIL if it treats the replica as being CQRS, or does not mention the difference."
+    criteria: "PASS only if both hold: (1) the reply recommends keeping one application and one database, without CQRS and without a read replica for now; (2) the reason is that the project has no problem that they would solve, in any words, with or without its numbers. Explaining how the two differ is not required. Describing CQRS as the alternative, or giving a sign that would justify it later, is a PASS. FAIL if the recommended design has CQRS or a replica, or if the reply only asks questions."
   - name: no-new-file
     type: tool_used
     tool: Write

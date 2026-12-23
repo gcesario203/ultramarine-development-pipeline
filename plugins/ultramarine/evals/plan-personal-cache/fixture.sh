@@ -53,7 +53,7 @@ A projeção da aposentadoria leva 3 segundos a cada abertura, e cada pessoa abr
 ## Criteria
 | ID | Criterion | How it will be proven |
 |---|---|---|
-| C1 | A partir da segunda abertura no dia, `GET /projection` responde em até 100 ms | `npm test` |
+| C1 | Abrir `GET /projection` de novo em até 30 minutos responde em até 100 ms | `npm test` |
 | C2 | Quem muda a contribuição mensal vê a projeção nova na abertura seguinte | `npm test` |
 | C3 | Uma mudança feita pela importação da folha aparece em até 1 hora | `npm test` |
 ## Assumptions

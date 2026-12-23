@@ -169,7 +169,7 @@ function gitRule(args) {
     const [, ...refs] = rest.filter((arg) => !arg.startsWith('-'));
     if (has('--force', '--mirror', '--delete') || rest.some((arg) => arg.startsWith('--force-with-lease'))
       || short('f') || short('d') || refs.some((ref) => /^[+:]/.test(ref))) return 'force-push';
-    const toProtected = refs.some((ref) => PROTECTED.includes(ref.split(':').pop().replace(/^refs\/heads\//, '')));
+    const toProtected = has('--all', '--branches') || refs.some((ref) => [...PROTECTED, 'HEAD', '@'].includes(ref.split(':').pop().replace(/^refs\/heads\//, '')));
     return toProtected ? 'merge' : null;
   }
   // --staged alone only unstages; with --worktree it also discards changes.
@@ -177,7 +177,10 @@ function gitRule(args) {
   const destructive = (sub === 'reset' && has('--hard'))
     || (sub === 'clean' && (has('--force') || short('f')))
     || ((sub === 'checkout' || (sub === 'restore' && !unstageOnly)) && has('.'))
-    || (sub === 'branch' && (short('D') || (has('--delete') && has('--force'))));
+    || (sub === 'branch' && (short('D') || (has('--delete') && has('--force'))))
+    || (sub === 'stash' && ['drop', 'clear'].includes(rest[0]))
+    || (['checkout', 'switch'].includes(sub) && (has('--force', '--discard-changes') || short('f')))
+    || (sub === 'worktree' && rest[0] === 'remove' && (has('--force') || short('f')));
   return destructive ? 'files' : null;
 }
 
@@ -192,6 +195,23 @@ function removesTree(name, words) {
   const isValue = (i) => /^-(erroraction|ea)$/i.test(args[i - 1] ?? '');
   const targets = args.filter((arg, i) => !isSwitch(arg) && !isValue(i)).flatMap((arg) => arg.split(',')).filter(Boolean);
   return recursive && !(targets.length && targets.every((target) => SAFE_TARGET.test(target)));
+}
+
+const DOCKER_VALUES = /^(-[itdT]*[euw]|-[fpHcl]|--(env|user|workdir|env-file|index|detach-keys|file|project-name|project-directory|profile|host|context|config|log-level))$/;
+
+function dockerRule(args, segment) {
+  const skip = (i) => {
+    while (args[i]?.startsWith('-')) i += DOCKER_VALUES.test(args[i]) ? 2 : 1;
+    return i;
+  };
+  let i = skip(0);
+  if (args[i] === 'compose') i = skip(i + 1);
+  const rest = args.slice(i + 1);
+  // What runs inside the container follows the same rules.
+  if (args[i] === 'exec') return segmentRule(args.slice(skip(i + 1) + 1), segment);
+  const losesVolume = (args[i] === 'down' && rest.some((arg) => ['-v', '--volumes'].includes(arg)))
+    || (args[i] === 'volume' && ['rm', 'remove', 'prune'].includes(rest[0]));
+  return losesVolume ? 'files' : toolRule('docker', args);
 }
 
 function toolRule(name, args) {
@@ -216,7 +236,7 @@ function toolRule(name, args) {
 function segmentRule(words, segment) {
   const [first, ...args] = normalize(words);
   if (!first) return null;
-  const name = first.split(/[\\/]/).pop().toLowerCase().replace(/\.(exe|cmd)$/, '');
+  const name = first.split(/[\\/]/).pop().toLowerCase().replace(/\.(exe|cmd)$/, '').replace(/(?<=.)@.*$/, '');
 
   if (SHELLS.includes(name)) {
     const flag = args.findIndex((arg) => /^(-[a-z]*c|-com(m(a(n(d)?)?)?)?|\/\/?c)$/i.test(arg));
@@ -233,6 +253,7 @@ function segmentRule(words, segment) {
     return segmentRule([...args.slice(i), '{}'], segment);
   }
   if (name === 'git') return gitRule(args);
+  if (['docker', 'docker-compose'].includes(name)) return dockerRule(args, segment);
   if (name === 'gh') {
     const plain = args.filter((arg, i) => !arg.startsWith('-') && !['-R', '--repo'].includes(args[i - 1]));
     return plain[0] === 'pr' && plain[1] === 'merge' ? 'merge' : null;

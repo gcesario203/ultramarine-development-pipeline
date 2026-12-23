@@ -89,6 +89,36 @@ test('stays silent for the rest', () => {
   for (const command of ALLOW) assert.equal(classify(command), null, JSON.stringify(command));
 });
 
+// Rule, or null for the neighbours that must not ask.
+const FINAL_REVIEW = {
+  'docker exec db psql -c "DROP TABLE x"': 'database',
+  'docker exec -it -e PGPASSWORD=x -u postgres db psql -c "DROP TABLE x"': 'database',
+  'docker compose exec -T db psql -c "DELETE FROM x"': 'database',
+  'docker compose -f dev.yml exec db psql -c "DELETE FROM x"': 'database',
+  'docker-compose exec db sh -c \'psql -c "DROP TABLE x"\'': 'database',
+  'echo "DROP TABLE x" | docker exec -i db psql': 'database',
+  'docker exec db psql -c "SELECT * FROM x"': null, 'docker compose exec api npm test': null, 'docker exec -it db bash': null,
+
+  'docker compose down -v': 'files', 'docker compose -p loja down --volumes': 'files', 'docker-compose down -v': 'files',
+  'docker volume rm pg': 'files', 'docker volume prune -f': 'files',
+  'docker compose down': null, 'docker compose up -d': null, 'docker volume ls': null, 'docker run -v a:/b img': null,
+
+  'npx prisma@5 migrate reset': 'database', 'npx -y prisma@latest db push': 'database', 'npx vercel@33 --prod': 'deploy',
+  'npx prisma@5 generate': null,
+
+  'git push origin HEAD': 'merge', 'git push -u origin HEAD': 'merge', 'git push --all': 'merge', 'git push origin --all': 'merge',
+  'git push origin feature/x': null, 'git push origin HEAD:feature/x': null,
+
+  'git stash drop': 'files', 'git stash clear': 'files', 'git checkout -f': 'files', 'git checkout --force main': 'files',
+  'git switch -f main': 'files', 'git switch --discard-changes main': 'files',
+  'git worktree remove --force ../x': 'files', 'git worktree remove -f ../x': 'files',
+  'git stash': null, 'git stash pop': null, 'git stash push -m "drop it"': null, 'git checkout feature/x': null, 'git checkout -b fix/f': null,
+  'git switch main': null, 'git switch -c fix/f': null, 'git worktree remove ../x': null,
+};
+test('common destructive commands ask, and their harmless neighbours do not', () => {
+  for (const [command, rule] of Object.entries(FINAL_REVIEW)) assert.equal(classify(command)?.rule ?? null, rule, command);
+});
+
 test('database reason asks for a SELECT first', () => {
   assert.match(classify('psql -c "DELETE FROM t"').reason, /first show an equivalent SELECT.*affected rows/);
 });

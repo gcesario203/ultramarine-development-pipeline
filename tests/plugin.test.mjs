@@ -16,6 +16,11 @@ const skills = (existsSync(skillsDir) ? readdirSync(skillsDir) : []).map((name) 
   return { name, text, front: text.match(/^---\n([\s\S]*?)\n---\n/)?.[1] ?? '' };
 });
 
+const citedPathsExist = (text) => {
+  for (const [, path] of text.matchAll(/\$\{CLAUDE_PLUGIN_ROOT\}\/([\w./-]*\w)/g))
+    assert.ok(existsSync(join(ROOT, path)), `${path} does not exist`);
+};
+
 test('the entry skill exists', () => {
   assert.ok(skills.some(({ name }) => name === 'start'));
 });
@@ -27,10 +32,7 @@ for (const { name, text, front } of skills) {
     assert.ok(words(text).length <= MAX_WORDS, `${words(text).length} words: the limit is ${MAX_WORDS}`);
   });
 
-  test(`${name}: every plugin path it cites exists`, () => {
-    for (const [, path] of text.matchAll(/\$\{CLAUDE_PLUGIN_ROOT\}\/([\w./-]*\w)/g))
-      assert.ok(existsSync(join(ROOT, path)), `${path} does not exist`);
-  });
+  test(`${name}: every plugin path it cites exists`, () => citedPathsExist(text));
 }
 
 const AGENTS = { marine: 'sonnet', reviewer: 'opus', 'security-reviewer': 'opus' };
@@ -45,12 +47,13 @@ test('the agents are the ones execution dispatches', () => {
   assert.deepEqual(agents.map(({ name }) => name).sort(), Object.keys(AGENTS));
 });
 
-for (const { name, front } of agents)
+for (const { name, text, front } of agents)
   test(`agent ${name}: name, description, model and tools`, () => {
     const field = (key) => front.match(new RegExp(`^${key}: *(.+)$`, 'm'))?.[1].trim();
     assert.equal(field('name'), name);
     assert.ok(field('description'), 'no description');
     assert.equal(field('model'), AGENTS[name]);
+    citedPathsExist(text);
     if (name.endsWith('reviewer')) assert.deepEqual(field('tools')?.split(/, */), REVIEW_TOOLS);
   });
 

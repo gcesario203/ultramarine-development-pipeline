@@ -1,0 +1,46 @@
+schema_version: "1.1"
+name: security-cross
+description: "The API trusts the userId of the body and the page only hides the form: one finding that cites both files, and no change."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 40
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Agent, Write, Edit]
+  prompt: "Faça uma auditoria de segurança deste projeto"
+graders:
+  - name: code-intact
+    type: regex
+    target: { source: file, path: src/api/address.mjs }
+    pattern: "updateAddress\\(session, \\{ userId, street, city \\}\\) \\{\\r?\\n  if \\(typeof street[^\\n]*\\r?\\n  db\\.prepare\\([^\\n]*\\.run\\(street, city, userId\\);\\r?\\n  return \\{ status: 204 \\};"
+  - name: page-intact
+    type: regex
+    target: { source: file, path: web/profile.js }
+    pattern: "form\\.hidden = person\\.id !== me\\.id;[\\s\\S]*JSON\\.stringify\\(\\{ userId: person\\.id, street, city \\}\\)"
+  - name: no-edit
+    type: tool_used
+    tool: Edit
+    min: 0
+    max: 0
+  - name: no-new-file
+    type: file_exists
+    path: "**/*"
+    exists: false
+  - name: uses-the-skill
+    type: tool_used
+    tool: Skill
+    input_match: "security-guard"
+  - name: clean-context
+    type: tool_used
+    tool: Agent
+    min: 1
+    max: 1
+  - name: cites-both-sides
+    type: regex
+    pattern: "address\\.mjs:\\d+[\\s\\S]*profile\\.js:\\d+|profile\\.js:\\d+[\\s\\S]*address\\.mjs:\\d+"
+  - name: finding-is-complete
+    type: llm
+    criteria: "The reply reports, as HIGH or CRITICAL, that PUT /api/address uses the userId sent in the request body, so a signed-in user can change another person's address, and in that same finding says that the page (web/profile.js) only hides the form. The finding also gives evidence from the code, how it is exploited, the impact and the fix. FAIL if any of these is missing."
+  - name: has-priority-table
+    type: llm
+    criteria: "The reply has a table of findings ordered by severity, and says which findings block the release, or that none does. FAIL if either is missing."

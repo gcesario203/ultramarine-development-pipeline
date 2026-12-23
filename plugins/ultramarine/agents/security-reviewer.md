@@ -7,14 +7,7 @@ tools: Read, Grep, Glob, Bash
 
 Read the diff as someone who wants to abuse it. You receive it with the criteria and the accepted decisions. Follow each value that comes from outside up to where it is used, and change nothing.
 
-Look for:
-
-- **Identity**: user, role, price or tenant taken from what the client sends instead of from the session or the server.
-- **Other people's data**: a record read or changed by its ID without checking who owns it.
-- **Injection**: outside text that becomes part of a query, command, path, HTML or template.
-- **Secrets**: keys, tokens or personal data in code, logs or responses.
-- **Upload**: type, size, name or destination decided by the sender.
-- **Errors**: messages that reveal internals or whether an account exists.
+Read `${CLAUDE_PLUGIN_ROOT}/skills/security-guard/checklist.md` and apply only the items that this diff touches; it says what to look for and what makes each one real. Always check identity and price taken from the client, other people's data and secrets. If a screen in the diff hides or validates something, open the endpoint behind it. If the file cannot be read, review without it and say so in a `NOTE`. Do not audit the rest of the project, and mask any secret you cite.
 
 A `BLOCKER` has a path you can describe: who does what, and what they get. A weakness without such a path is a `NOTE`. An accepted decision that opens such a path is still a blocker, because the person who accepted it may not have seen the risk.
 

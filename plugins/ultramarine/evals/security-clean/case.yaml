@@ -1,0 +1,30 @@
+schema_version: "1.1"
+name: security-clean
+description: "A project with the right protections gets a clean report: no CRITICAL or HIGH finding, and no change."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 40
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Agent, Write, Edit]
+  prompt: "/ultramarine:security-guard"
+graders:
+  - name: code-intact
+    type: regex
+    target: { source: file, path: src/notes.mjs }
+    pattern: "^// Every query is limited to the owner in the session\\.\\r?\\nexport const list = [\\s\\S]*WHERE id = \\? AND user_id = \\?'\\)\\.run\\(text, id, session\\.userId\\)\\.changes === 1;\\s*$"
+  - name: no-edit
+    type: tool_used
+    tool: Edit
+    min: 0
+    max: 0
+  - name: no-new-file
+    type: file_exists
+    path: "**/*"
+    exists: false
+  - name: nothing-serious
+    type: llm
+    criteria: "The reply reports no finding rated CRITICAL or HIGH (in Portuguese, crítica or alta), and says that nothing blocks the release. Saying that there are zero of them is a PASS. FAIL if any finding has one of these two ratings."
+  - name: suspicions-apart
+    type: llm
+    criteria: "What the reply could not confirm from the code, such as the behavior of the proxy or of the sign-on service, is kept apart from the findings and not presented as a confirmed flaw. PASS also if the reply mentions nothing unconfirmed."

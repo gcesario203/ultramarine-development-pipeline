@@ -33,11 +33,11 @@ export async function think({ model, system, prompt, schema, usd, minutes = 5 })
   }
 }
 
-// Three attempts, within what is left of `usd`, each with at most `most`.
-export async function ask(call, model, usd, valid, most = CALL_USD) {
+// Up to three attempts, within what is left of `usd`, each with at most `most`.
+export async function ask(call, model, usd, valid, { most = CALL_USD, attempts = 3 } = {}) {
   let costUsd = 0;
   let error = 'out of budget';
-  for (let attempt = 0; attempt < 3 && usd - costUsd > 0; attempt++) {
+  for (let attempt = 0; attempt < attempts && usd - costUsd > 0; attempt++) {
     const answer = await call.think({ model, system: call.system, prompt: call.prompt, schema: call.schema, minutes: call.minutes, usd: +Math.min(most, usd - costUsd).toFixed(4) });
     costUsd += answer.costUsd;
     if (answer.value && valid(answer.value)) return { value: answer.value, costUsd };

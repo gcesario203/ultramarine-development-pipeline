@@ -110,7 +110,7 @@ const COLUMNS = {
 // What the untouched repository and each reasonable guess pass of the tests that need asking, to compare with.
 const compared = (known) => (known ? ` [${[['sem mudança', known.untouched], ...Object.entries(known.guesses).map(([guess, passed]) => [`palpite "${guess}"`, passed])].map(([title, passed]) => `${title} ${passed}/${known.total}`).join('; ')}]` : '');
 
-const CUTS = { 'lock file': 'arquivo de versões', generated: 'gerado', database: 'banco de dados', 'ignored by git': 'ignorado pelo git', binary: 'binário', 'only the beginning': 'só o começo', 'over the limit': 'não coube' };
+const CUTS = { 'lock file': 'arquivo de versões', generated: 'gerado', database: 'banco de dados', 'ignored by git': 'ignorado pelo git', binary: 'binário', 'only the beginning': 'só o começo', 'over the limit': 'não coube', 'process document that nothing links to': 'documento de processo que nem o README nem outro documento aponta' };
 
 export function report(results, asking = ASKING) {
   const armOf = ({ arm, label }) => (label ? `${arm} (${label})` : arm);
@@ -192,7 +192,7 @@ export function report(results, asking = ASKING) {
       '- Nos outros casos toda pergunta recebe a mesma resposta fixa.',
     ] : ['- Toda pergunta recebe a mesma resposta fixa, em todos os braços.']),
     ...(results.some(hasQuality) ? [
-      '- Qualidade de engenharia: um modelo lê os arquivos entregues, sem saber o braço, em duas leituras independentes com os arquivos em ordem inversa, e dá 0, 1 ou 2 a cada item da rubrica do caso. Vale a média das duas; ≠ marca um item em que elas deram 0 e 2. Cada nota acima de 0 tem um trecho que existe no arquivo. Avalia as escolhas e as razões, não a quantidade de técnicas.',
+      '- Qualidade de engenharia: um modelo lê os arquivos entregues, sem saber o braço, em duas leituras independentes com os arquivos em ordem inversa, e dá 0, 1 ou 2 a cada item da rubrica do caso. Vale a média das duas; ≠ marca um item em que elas deram 0 e 2. Cada nota acima de 0 tem um trecho que existe no arquivo. Avalia as escolhas e as razões, não a quantidade de técnicas. Planos, missões e requisitos de um fluxo só são lidos se o README ou outro documento aponta para eles, sem os registros de testes e de revisões.',
       '- O avaliador de qualidade pode reconhecer um braço pela quantidade e pela forma dos documentos de processo, mesmo sem os nomes.',
     ] : []),
     '- Só o braço B tem exceções, em que a etapa seguinte já é a resposta: a escolha do modo de execução quando o plano já existe, o menu final de merge, PR ou manter a branch, e a oferta de corrigir depois que os revisores rodaram. Sem isso ele pagaria duas vezes pelo mesmo trabalho.',

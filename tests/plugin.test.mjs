@@ -35,15 +35,19 @@ for (const { name, text, front } of skills) {
   test(`${name}: every plugin path it cites exists`, () => citedPathsExist(text));
 }
 
-const AGENTS = { marine: 'sonnet', reviewer: 'opus', 'security-reviewer': 'opus' };
-const REVIEW_TOOLS = ['Read', 'Grep', 'Glob', 'Bash'];
+const AGENTS = { marine: 'sonnet', reviewer: 'opus', 'security-auditor': 'opus', 'security-reviewer': 'opus' };
+const TOOLS = {
+  reviewer: 'Read, Grep, Glob, Bash',
+  'security-auditor': 'Read, Grep, Glob',
+  'security-reviewer': 'Read, Grep, Glob, Bash',
+};
 const agentsDir = join(ROOT, 'agents');
 const agents = (existsSync(agentsDir) ? readdirSync(agentsDir) : []).map((file) => {
   const text = readFileSync(join(agentsDir, file), 'utf8').replace(/\r\n/g, '\n');
   return { name: file.replace(/\.md$/, ''), text, front: text.match(/^---\n([\s\S]*?)\n---\n/)?.[1] ?? '' };
 });
 
-test('the agents are the ones execution dispatches', () => {
+test('the agents are the ones the skills dispatch', () => {
   assert.deepEqual(agents.map(({ name }) => name).sort(), Object.keys(AGENTS));
 });
 
@@ -54,7 +58,7 @@ for (const { name, text, front } of agents)
     assert.ok(field('description'), 'no description');
     assert.equal(field('model'), AGENTS[name]);
     citedPathsExist(text);
-    if (name.endsWith('reviewer')) assert.deepEqual(field('tools')?.split(/, */), REVIEW_TOOLS);
+    assert.equal(field('tools'), TOOLS[name]);
   });
 
 test(`no paragraph of ${REPEATED_WORDS} words or more is repeated across skills and agents`, () => {

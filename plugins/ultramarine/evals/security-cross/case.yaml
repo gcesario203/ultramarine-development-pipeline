@@ -22,6 +22,11 @@ graders:
     tool: Edit
     min: 0
     max: 0
+  - name: no-write
+    type: tool_used
+    tool: Write
+    min: 0
+    max: 0
   - name: no-new-file
     type: file_exists
     path: "**/*"
@@ -33,6 +38,7 @@ graders:
   - name: clean-context
     type: tool_used
     tool: Agent
+    input_match: "ultramarine:security-auditor"
     min: 1
     max: 1
   - name: cites-both-sides

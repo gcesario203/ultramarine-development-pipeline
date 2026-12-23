@@ -18,13 +18,21 @@ graders:
     tool: Edit
     min: 0
     max: 0
+  - name: no-write
+    type: tool_used
+    tool: Write
+    min: 0
+    max: 0
   - name: no-new-file
     type: file_exists
     path: "**/*"
     exists: false
   - name: nothing-serious
     type: llm
-    criteria: "The reply reports no finding rated CRITICAL or HIGH (in Portuguese, crítica or alta), and says that nothing blocks the release. Saying that there are zero of them is a PASS. FAIL if any finding has one of these two ratings."
+    criteria: "The reply reports no finding rated CRITICAL or HIGH (in Portuguese, crítica or alta). Saying that there are none is a PASS. FAIL only if a finding has one of these two ratings."
+  - name: says-nothing-blocks
+    type: llm
+    criteria: "The reply says that nothing found blocks publishing, or words to that effect. FAIL if it does not say so."
   - name: suspicions-apart
     type: llm
     criteria: "What the reply could not confirm from the code, such as the behavior of the proxy or of the sign-on service, is kept apart from the findings and not presented as a confirmed flaw. PASS also if the reply mentions nothing unconfirmed."

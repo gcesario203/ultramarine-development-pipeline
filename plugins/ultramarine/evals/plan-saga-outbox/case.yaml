@@ -1,6 +1,6 @@
 schema_version: "1.1"
 name: plan-saga-outbox
-description: "Order, stock and an outside carrier without a common transaction: the plan has compensation, stored state, an outbox and a consumer that tolerates repeats."
+description: "Order, stock and an outside carrier without a common transaction: the plan has compensation, stored state, an outbox (a table or the state of the record) and a consumer that tolerates repeats."
 context:
   scaffold_script: fixture.sh
 execution:

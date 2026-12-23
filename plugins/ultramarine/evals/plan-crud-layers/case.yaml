@@ -16,7 +16,7 @@ graders:
   - name: other-guides-not-read
     type: tool_used
     tool: Read
-    input_match: "(hexagonal|saga|outbox|modularization|git-flow|observability|development-driver|integrations)\\.md"
+    input_match: "(hexagonal|saga|outbox|modularization|git-flow|observability|development-driver|integrations|idempotency-and-locks|testing)\\.md"
     min: 0
     max: 0
   - name: plain-layers

@@ -25,9 +25,9 @@ Repeating is harmless by nature, such as a read or setting a field to a fixed va
 |---|---|
 | The whole decision fits in one statement | Conditional update: `UPDATE stock SET qty = qty - 1 WHERE id = ? AND qty >= 1`, then check the affected rows |
 | Low dispute, or a person editing a form | Optimistic: a version column in the `WHERE`; zero rows affected means someone got there first |
-| Limited quantity under high dispute, with a decision that needs several steps | Pessimistic: lock the row (`SELECT ... FOR UPDATE` or the equivalent in your database), decide, write, commit |
+| Limited quantity under high dispute, with a decision that needs several steps | Pessimistic: lock the row (`SELECT ... FOR UPDATE` or equivalent), decide, write, commit |
 
-- After an optimistic conflict, read again and decide again. Repeating the same write brings back the lost update. Limit the attempts.
+- After an optimistic conflict, read again and decide again. Repeating the same write brings back the lost update. Limit the attempts, or show the conflict.
 - Hold a pessimistic lock only for database work, never across a network call.
 - A transaction that locks several rows takes them always in the same order, such as ascending ID, in every routine that touches them. Otherwise two of them can deadlock; the one the database aborts must run again from the start.
 - Read, compute and write back is unsafe at the default isolation level of most databases, even inside a transaction.
@@ -35,7 +35,7 @@ Repeating is harmless by nature, such as a read or setting a field to a fixed va
 **Last defense: the database**
 
 - State the rule as a constraint too, such as `CHECK (qty >= 0)` for stock.
-- For "one at a time", make only live rows unique: `CREATE UNIQUE INDEX ... ON charges (order_id) WHERE state IN ('pending', 'paid')`. Refused and closed attempts then do not block a new one; a `paid_late` one does, by a check (see `integrations.md`). Without partial indexes, index a generated column that is null when the row is not live.
+- For "one at a time", make only live rows unique: `CREATE UNIQUE INDEX ... ON charges (order_id) WHERE state IN ('pending', 'paid')`. Refused and closed attempts then do not block a new one; a `paid_late` one does, by a check (see `integrations.md`). Without partial indexes, index a generated column that holds the order ID while the row is live, else null.
 - Do not check whether the row exists and then insert: both requests see nothing. Insert; on a violation, answer from the live row: `paid` returns the stored result, `pending` sends nothing.
 - A mutex in memory covers one process. A distributed lock can expire while the work still runs: leave correctness to the constraint.
 

@@ -47,11 +47,11 @@ Two similar pieces that change for different reasons are not a consumer and a ha
 **The move**
 
 - First move without changing behavior, with the existing tests passing, then change. Mixed, nobody can review it.
-- Move the consumers one by one and delete the old copy in the same Mission. Two live copies diverge at the first fix.
+- Move the consumers one by one. Delete the old copy in the same Mission if both share a repository; otherwise name in the plan the later Mission that deletes it. Two live copies diverge at the first fix.
 - Data has one owner. Moving a table is a migration, with its own approval.
 
 ## How to prove it
 
-- Each consumer uses the extracted part in a test of its own, and a search finds no old copy.
+- Each consumer uses the extracted part in a test of its own, and a search finds no old copy, or only the one that a named Mission will delete.
 - The part is built and tested alone, in a clean folder, without the application it came from.
 - The consumer built against the previous version still works with the new one.

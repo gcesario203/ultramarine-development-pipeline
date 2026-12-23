@@ -6,7 +6,7 @@ Choosing the proof takes thought: how money is calculated or moved, permissions,
 
 ## Do not use when
 
-The change is text, style or configuration, the module is a plain register, new code only reads, adds or formats values, or a similar test sits next to the code and following it is enough.
+The change is text, style or configuration, the module is a plain register, new code only reads, stores or formats values, or a similar test sits next to the code and following it is enough.
 
 ## Rules
 

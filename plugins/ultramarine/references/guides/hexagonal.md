@@ -41,7 +41,7 @@ Keep the names that the project already uses.
 
 - Call only the public face. Do not read, join or write tables of another module, even in the same database.
 - Refer to a record of another module by its ID, and copy what must not change later, such as the price at the time of the sale.
-- Modules in the same process and database need no broker, saga or outbox between them. If two must commit together, the caller passes the open transaction through the public face, as something opaque; if that happens often, they are one module.
+- Modules in the same process and database need no broker, saga or outbox between them. If two must commit together, a port such as `inTransaction(fn)` supplies the transaction, which the caller passes through the public faces as something opaque. If that happens often, they are one module.
 
 **Wiring**: build the adapters and hand them to the module in one place, at start-up. A container of dependencies is not required.
 

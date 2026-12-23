@@ -15,7 +15,7 @@ A change in this database must also be announced by a message to a broker or ano
 **Write**
 
 - Insert the message in an `outbox` table in the same transaction as the data. Publishing before the commit announces what may be undone; publishing after it loses the message in a crash.
-- If the state of the record already says what must be sent, such as an order in `reserving`, that row is the outbox: a routine sends again until the answer arrives, and a second table adds nothing. Use the table when there is a message per change, or more than one reader.
+- If the state of the record already says what must be sent, such as an order in `reserving`, that row is the outbox: a routine sends again, to an idempotent receiver, until the answer arrives, and a second table adds nothing. Use the table when there is a message per change, or more than one reader.
 - Give the message an ID when it is written, the same on every delivery. Include the type, the ID and version of the record, and the time.
 - Carry what the consumer needs and no more. Personal data in a message is copied to places that nobody cleans.
 
@@ -31,7 +31,7 @@ A change in this database must also be announced by a message to a broker or ano
 
 **Receive**
 
-- Delivery is at least once: a crash between publishing and marking sends again. So the consumer is always idempotent: it stores the message ID under a unique constraint, in the same transaction as the effect, and acknowledges only after the commit. The rest is in `idempotency-and-locks.md`.
+- Delivery is at least once: a crash between publishing and marking sends again. So the consumer is always idempotent: it stores the message ID under a unique constraint, in the same transaction as the effect, unless the effect is harmless to repeat, such as a write conditional on the version. It acknowledges only after the commit. The rest is in `idempotency-and-locks.md`.
 - Do not count on order. If the message carries the state, ignore a version older than the one you have. If each message counts, such as an entry and an exit of stock, make the effect independent of the order.
 - If the effect generates another message, the consumer has its own outbox.
 

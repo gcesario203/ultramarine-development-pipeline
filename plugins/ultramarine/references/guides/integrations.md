@@ -18,7 +18,7 @@ The other side ships together with this code, or only what happens after the res
 **Boundary**
 
 - The rest of the code depends on an abstraction named in the project's own terms (`chargeOrder`, not `postV2Charges`). Provider types and errors stop there.
-- Set timeouts explicitly; many clients have none.
+- Set timeouts explicitly.
 - Look for retries already in the SDK, HTTP client, proxy or queue: they repeat writes unasked, and layers multiply.
 
 **Reads**: retry a few times with backoff and jitter, within one total deadline. Respect `Retry-After`.
@@ -32,15 +32,15 @@ After a timeout, a dropped connection, a 5xx or a crash the outcome of an attemp
   1. Before the call, commit a `pending` record with the time and a reference unique to this attempt (`order-42-2`), which also goes to the provider. Keep no database transaction open during the call.
   2. Every change of state is conditional (`... WHERE id = ? AND state = 'pending'`), so a late answer and the routine cannot overwrite each other.
   3. A clear answer settles the record. If no send of this attempt ever left, it is `failed` at once, not `pending`, and a new attempt may start. A routine settles what stays `pending`, crashes included, by querying the status; it skips records young enough to have a call still in flight.
-  4. "Not found" is not proof that nothing happened: a late write can still land. After the documented delay, or a set time without one, the record stays `pending` and a person is alerted.
+  4. "Not found" is not proof that nothing happened: a late write can still land. After the documented delay, or a set time without one or without a status query, the record stays `pending` and a person is alerted.
 - Closing it as `not_found` allows a new attempt, which may charge twice. Who may close it, and when, is a business decision: put it to the user in the plan, with that risk. Until they choose, a person checks with the provider first.
-- Keep querying attempts closed as `not_found` for a set period. If one turns out paid, by query or late answer, record it as `paid_late`, not `paid`: a newer attempt may hold the only live place, and the unique index would reject the write and lose the alert. The alert reads that state until a person resolves it by the refund path in the plan. Meanwhile allow no further attempt for that order, even if a newer one is refused.
+- Keep querying attempts closed as `not_found` for a set period. If one turns out paid, by query or late answer, record it as `paid_late` (from `not_found`), not `paid`: a newer attempt may hold the only live place, and the unique index would reject the write and lose the alert. The alert reads that state until a person resolves it by the refund path in the plan. Meanwhile allow no further attempt for that order, even if a newer one is refused.
 
 To stop two attempts at once: `idempotency-and-locks.md`.
 
 **Circuit breaker**
 
-- After repeated failures, stop calling and fail fast for a while.
+- After repeated failures, stop calling and fail fast.
 - Count timeouts and 5xx, not refusals such as a declined card.
 - Test recovery with a read; a write used as a probe is a real write.
 
@@ -51,7 +51,7 @@ To stop two attempts at once: `idempotency-and-locks.md`.
 
 ## How to prove it
 
-Put a local HTTP server in place of the provider and count what it receives:
+Replace the provider with a local HTTP server and count what it receives:
 
 - It processes the write and answers after the timeout: one write received, the record is `pending`, and the routine settles it.
 - It answers while the routine is running: one final state, not overwritten.

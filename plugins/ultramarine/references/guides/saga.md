@@ -34,7 +34,7 @@ Every step has a compensation or, if it cannot be undone, a reconciliation that 
 
 **Steps**
 
-- The key of each step is the saga ID plus the step, the same on every resend. Participants follow `idempotency-and-locks.md`.
+- The key is the saga ID, the step, the action (do or undo) and the attempt, the same on every resend. Without the action, a compensation is dropped as a duplicate of its step. Participants follow `idempotency-and-locks.md`.
 - No answer is not a refusal. Do not compensate because of a timeout: settle the step first, as in Writes of `integrations.md`. That holds for your own services too, unless their step and its compensation are both idempotent; then resending is how you settle it.
 - A step confirmed after the saga gave up must be undone, not ignored.
 
@@ -48,7 +48,7 @@ Every step has a compensation or, if it cannot be undone, a reconciliation that 
 **What others see meanwhile**
 
 - There is no isolation. Mark the record as in progress (`confirming`), and make the other operations respect that mark, cancellation by the customer included.
-- A reservation that expires on its own must outlive the longest saga, or the step after it must check that it still holds.
+- A reservation that expires on its own must be confirmed or extended, by a conditional change, before the step that cannot be undone.
 
 ## How to prove it
 

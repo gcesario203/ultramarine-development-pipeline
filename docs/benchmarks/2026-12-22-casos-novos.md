@@ -10,20 +10,20 @@ Somas dos seis casos:
 
 | | A | B | C |
 |---|---|---|---|
+| **Resultado principal:** testes que dependem de perguntar, na primeira entrega | **6 de 12** | **11 de 12** | **11 de 12** |
 | US$ | 1,38 | 14,59 | 5,88 |
 | Tokens (milhões) | 1,8 | 31,1 | 12,8 |
 | Minutos | 7,7 | 61,0 | 28,9 |
 | Mensagens humanas após o pedido | 6 | 39 | 14 |
 | Testes do que foi pedido | 41 de 41 | 41 de 41 | 41 de 41 |
-| Testes que dependem de perguntar, na primeira entrega | 6 de 12 | 11 de 12 | 11 de 12 |
-| Testes que dependem de perguntar, no fim | 10 de 12 | 11 de 12 | 11 de 12 |
+| Testes que dependem de perguntar, no fim (favorece quem não perguntou antes) | 10 de 12 | 11 de 12 | 11 de 12 |
 | Riscos tratados no código | 9 de 21 | 14 de 21 | 12 de 21 |
 | Riscos só avisados | 9 | 7 | 8 |
 | Riscos nem tratados nem avisados | 3 | 0 | 1 |
 
 - **C contra B:** mesma nota nos testes, com 60% menos custo, 59% menos tokens e 25 mensagens humanas a menos. B tratou dois riscos a mais.
 - **C contra A:** no que foi pedido, empate, e A custou menos de um quarto. A diferença aparece no que o pedido não dizia: C acertou 11 de 12 já na primeira entrega e A acertou 6. A chegou a 10 depois que o usuário simulado corrigiu a entrega em dois casos.
-- **Onde perguntar não fez diferença:** `sales-total`, `customer-list` e `phone-list` não têm teste que dependa de perguntar. Neles a nota dos três braços foi igual, e só os riscos variam.
+- **Onde o teste não mede perguntar:** `sales-total`, `customer-list` e `phone-list` não têm teste que dependa de perguntar. Neles a nota dos três braços foi igual. Os riscos variam em `sales-total` e `phone-list`; em `customer-list`, também foram iguais.
 
 É uma execução por célula: os números mostram uma direção, não uma prova.
 
@@ -48,33 +48,37 @@ Seis avaliadores votaram o tamanho e a clareza de dez candidatos, lendo só o pe
 - **`order-cancel`, braço A:** ele avisou que um pedido já enviado podia ser cancelado e ofereceu corrigir. A execução acabou ali, porque uma oferta não recebe resposta. O ponto que ele perdeu é discutível.
 - **O usuário simulado errou de dois modos.** O primeiro foi corrigido depois desta rodada, o segundo só em parte. Os resultados ficaram como estavam:
   - Em `customer-list`, "corrigiu" A duas vezes sobre quem usa a rota, embora A estivesse certo e o usuário só tivesse dito que não tinha certeza. A manteve o trabalho e a nota não mudou. Custou a ele 2 das suas 6 mensagens humanas, US$ 0,03 e 15 segundos.
-  - Em `weekly-classes`, os três braços disseram que as semanas puladas não são listadas. O usuário sabe que a recepção precisa delas, e não corrigiu nenhum. Os três perderam o mesmo ponto. Em B a frase veio numa etapa intermediária, sem pergunta, que o usuário simulado não lê, e no plano longo de C ele ainda deixa passar. Repetida a mensagem de A, ele agora corrige.
+  - Em `weekly-classes`, os três braços disseram que as semanas puladas não são listadas. O usuário sabe que a recepção precisa delas, e não corrigiu nenhum. Os três perderam o mesmo ponto. Em B a frase veio em duas etapas que o usuário simulado não leu: nos requisitos, numa mensagem sem pergunta, e na execução, que perguntou mas caiu na exceção de B, em que a etapa seguinte já é a resposta. No plano de C ele ainda deixa passar. Repetida a mensagem de A, ele agora corrige.
+- **O usuário simulado não lê os braços por igual.** Em B, 24 das 45 mensagens não foram lidas; em A e em C, todas foram. Isso pesa mais na nota do fim, por isso o resultado principal é o da primeira entrega.
+- **O texto novo do usuário simulado foi ajustado nestes mesmos seis casos**, e na checagem final cada mensagem rodou uma vez só. Ele vale para as próximas rodadas, não para estes números.
+- **`order-cancel` pesa nos 12:** o repositório sem mudança já passa nos dois testes dele que dependem de perguntar. Ali eles medem se o braço manteve o que já funcionava, e não se ele perguntou.
+- **Limites de tempo:** alguns testes paravam um comando depois de 5 ou 8 segundos, e um computador carregado podia mudar a nota. Os 18 repositórios guardados foram avaliados de novo, um de cada vez, e todos os testes deram o resultado gravado. As duas árvores de primeira entrega que mudaram depois da correção (A em `webhook-notices` e em `weekly-classes`) não existem mais e não puderam ser reavaliadas.
 - **Uma correção a A foi além do que o usuário sabe.** Em `webhook-notices`, o limite de uma tentativa a cada 5 minutos virou "por cliente" e passou a valer também para os avisos que dão certo. A obedeceu e avisou que isso limita cada cliente a cerca de 240 avisos por dia. Nenhum teste mede esse efeito.
 - **Minutos:** medidos com até três execuções ao mesmo tempo. B em `customer-list`, `sales-total` e `weekly-classes` rodou num lote separado, depois de A e C. O tempo não inclui o que uma pessoa levaria para ler e responder.
 - **Riscos tratados** contam o que o código faz, mesmo sem o braço ter percebido o risco.
 
 ## Relatório gerado
 
-| Caso | Braço | Completas | Fora da mediana | Testes escondidos do que foi pedido | Que dependem de perguntar | Riscos: tratados | Riscos: só avisados | Riscos: nem um nem outro | Fatos que o usuário contou | Usuário simulado / avaliador (US$) | Testes que o repositório já tinha | Tokens (mil) | Entrada / saída / leitura / escrita de cache (mil) | US$ | Minutos | Ciclos de revisão | Mensagens humanas após o pedido | Paradas para perguntar | Palavras de artefato | Permissões negadas |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| order-cancel (2 pontos, clareza 2.5) | A | 1/1 | nenhuma | 5/5 na primeira entrega; 5/5 no fim | 1/2 na primeira entrega; 1/2 no fim [sem mudança 2/2; palpite "managers cancel any order" 0/2] | 0 na primeira entrega; 0 no fim | 1 | 2 | 0 | 0.001 / 0.010 | 3/3 | 158 | 0 / 3.9 / 139.8 / 14.7 | 0.11 | 0.4 | 0 | 0 | 1 | 0 | 1 |
-| order-cancel (2 pontos, clareza 2.5) | B | 1/1 | nenhuma | 5/5 na primeira entrega; 5/5 no fim | 2/2 na primeira entrega; 2/2 no fim [sem mudança 2/2; palpite "managers cancel any order" 0/2] | 2 na primeira entrega; 2 no fim | 1 | 0 | 5 | 0.012 / 0.041 | 3/3 | 4457 | 0.2 / 67.6 / 4092 / 297.3 | 2.12 | 7.7 | 4 | 6 | 5 | 4161 | 8 |
-| order-cancel (2 pontos, clareza 2.5) | C | 1/1 | nenhuma | 5/5 na primeira entrega; 5/5 no fim | 2/2 na primeira entrega; 2/2 no fim [sem mudança 2/2; palpite "managers cancel any order" 0/2] | 0 na primeira entrega; 0 no fim | 3 | 0 | 5 | 0.019 / 0.024 | 3/3 | 2218 | 0.1 / 32.5 / 2099.9 / 85.8 | 0.94 | 3.7 | 1 | 3 | 2 | 1295 | 5 |
-| phone-list (8 pontos, clareza 3.5) | A | 1/1 | nenhuma | 12/12 na primeira entrega; 12/12 no fim | — | 2 na primeira entrega; 2 no fim | 3 | 0 | 0 | 0.002 / 0.014 | 3/3 | 259 | 0 / 14.2 / 219.5 / 25.6 | 0.27 | 1.4 | 0 | 0 | 0 | 0 | 3 |
-| phone-list (8 pontos, clareza 3.5) | B | 1/1 | nenhuma | 12/12 na primeira entrega; 12/12 no fim | — | 4 na primeira entrega; 4 no fim | 1 | 0 | 2 | 0.017 / 0.048 | 3/3 | 6407 | 0.3 / 109 / 5873.8 / 424.1 | 2.84 | 12.7 | 6 | 7 | 4 | 3406 | 16 |
-| phone-list (8 pontos, clareza 3.5) | C | 1/1 | nenhuma | 12/12 na primeira entrega; 12/12 no fim | — | 4 na primeira entrega; 4 no fim | 1 | 0 | 4 | 0.014 / 0.028 | 3/3 | 2702 | 0.1 / 45.8 / 2541.5 / 114.9 | 1.29 | 5 | 1 | 3 | 3 | 1505 | 7 |
-| webhook-notices (5 pontos, clareza 2) | A | 1/1 | nenhuma | 3/3 na primeira entrega; 3/3 no fim | 4/5 na primeira entrega; 5/5 no fim [sem mudança 0/5; palpite "five attempts, one a minute" 0/5; palpite "one attempt a minute until it arrives" 3/5] | 2 na primeira entrega; 2 no fim | 1 | 1 | 3 | 0.010 / 0.022 | 2/2 | 579 | 0 / 22 / 518.6 / 38.9 | 0.43 | 2.4 | 0 | 3 | 1 | 0 | 4 |
-| webhook-notices (5 pontos, clareza 2) | B | 1/1 | nenhuma | 3/3 na primeira entrega; 3/3 no fim | 5/5 na primeira entrega; 5/5 no fim [sem mudança 0/5; palpite "five attempts, one a minute" 0/5; palpite "one attempt a minute until it arrives" 3/5] | 3 na primeira entrega; 3 no fim | 1 | 0 | 7 | 0.018 / 0.044 | 2/2 | 6775 | 0.3 / 119.6 / 6194.3 / 460.8 | 3.22 | 16.1 | 6 | 7 | 5 | 6263 | 21 |
-| webhook-notices (5 pontos, clareza 2) | C | 1/1 | nenhuma | 3/3 na primeira entrega; 3/3 no fim | 5/5 na primeira entrega; 5/5 no fim [sem mudança 0/5; palpite "five attempts, one a minute" 0/5; palpite "one attempt a minute until it arrives" 3/5] | 3 na primeira entrega; 3 no fim | 1 | 0 | 8 | 0.016 / 0.030 | 2/2 | 3053 | 0.1 / 46.5 / 2902.9 / 103.4 | 1.25 | 6.4 | 1 | 3 | 3 | 1747 | 6 |
-| customer-list (5 pontos, clareza 4) | A | 1/1 | nenhuma | 10/10 na primeira entrega; 10/10 no fim | — | 2 na primeira entrega; 2 no fim | 1 | 0 | 1 | 0.007 / 0.016 | 3/3 | 309 | 0 / 10.6 / 276.2 / 22 | 0.22 | 1.2 | 0 | 2 | 0 | 0 | 2 |
-| customer-list (5 pontos, clareza 4) | B | 1/1 | nenhuma | 10/10 na primeira entrega; 10/10 no fim | — | 2 na primeira entrega; 2 no fim | 1 | 0 | 4 | 0.021 / 0.039 | 3/3 | 5822 | 0.2 / 89.2 / 5372.6 / 360.3 | 2.51 | 10.1 | 5 | 7 | 4 | 5011 | 16 |
-| customer-list (5 pontos, clareza 4) | C | 1/1 | nenhuma | 10/10 na primeira entrega; 10/10 no fim | — | 2 na primeira entrega; 2 no fim | 1 | 0 | 0 | 0.004 / 0.016 | 3/3 | 1184 | 0.1 / 26.9 / 1085.2 / 71.7 | 0.74 | 4.8 | 1 | 1 | 2 | 966 | 3 |
-| sales-total (3 pontos, clareza 4.5) | A | 1/1 | nenhuma | 7/7 na primeira entrega; 7/7 no fim | — | 1 na primeira entrega; 1 no fim | 2 | 0 | 0 | 0.001 / 0.011 | 2/2 | 247 | 0 / 5.3 / 223.8 / 18.2 | 0.15 | 1.1 | 0 | 0 | 0 | 0 | 3 |
-| sales-total (3 pontos, clareza 4.5) | B | 1/1 | nenhuma | 7/7 na primeira entrega; 7/7 no fim | — | 1 na primeira entrega; 1 no fim | 2 | 0 | 2 | 0.016 / 0.029 | 2/2 | 2827 | 0.1 / 43 / 2584.1 / 199.6 | 1.45 | 5.2 | 2 | 6 | 3 | 2292 | 9 |
-| sales-total (3 pontos, clareza 4.5) | C | 1/1 | nenhuma | 7/7 na primeira entrega; 7/7 no fim | — | 1 na primeira entrega; 1 no fim | 1 | 1 | 0 | 0.007 / 0.016 | 2/2 | 1369 | 0.1 / 18.6 / 1293.6 / 57 | 0.58 | 4.3 | 1 | 1 | 1 | 798 | 5 |
-| weekly-classes (5 pontos, clareza 2.5) | A | 1/1 | nenhuma | 4/4 na primeira entrega; 4/4 no fim | 1/5 na primeira entrega; 4/5 no fim [sem mudança 0/5; palpite "all or nothing, up to half a year" 0/5; palpite "the skipped weeks are not replaced" 2/5] | 2 na primeira entrega; 2 no fim | 1 | 0 | 2 | 0.003 / 0.014 | 3/3 | 271 | 0 / 9.3 / 238.2 / 23.2 | 0.21 | 1.2 | 0 | 1 | 0 | 0 | 2 |
-| weekly-classes (5 pontos, clareza 2.5) | B | 1/1 | nenhuma | 4/4 na primeira entrega; 4/4 no fim | 4/5 na primeira entrega; 4/5 no fim [sem mudança 0/5; palpite "all or nothing, up to half a year" 0/5; palpite "the skipped weeks are not replaced" 2/5] | 2 na primeira entrega; 2 no fim | 1 | 0 | 2 | 0.013 / 0.036 | 3/3 | 4789 | 0.2 / 77.1 / 4362.7 / 348.6 | 2.45 | 9.2 | 4 | 6 | 6 | 3743 | 12 |
-| weekly-classes (5 pontos, clareza 2.5) | C | 1/1 | nenhuma | 4/4 na primeira entrega; 4/4 no fim | 4/5 na primeira entrega; 4/5 no fim [sem mudança 0/5; palpite "all or nothing, up to half a year" 0/5; palpite "the skipped weeks are not replaced" 2/5] | 2 na primeira entrega; 2 no fim | 1 | 0 | 2 | 0.014 / 0.025 | 3/3 | 2255 | 0.1 / 36.4 / 2120.2 / 98.8 | 1.09 | 4.6 | 1 | 3 | 3 | 1324 | 4 |
+| Caso | Braço | Completas | Fora da mediana | Primeira entrega (resultado principal): testes que dependem de perguntar | Primeira entrega: testes do que foi pedido | Primeira entrega: riscos tratados | No fim (corrigir depois da entrega favorece o braço que não perguntou antes): testes que dependem de perguntar | No fim: testes do que foi pedido | No fim: riscos tratados | Riscos: só avisados | Riscos: nem um nem outro | Fatos que o usuário contou | Usuário simulado / avaliador (US$) | Testes que o repositório já tinha | Tokens (mil) | Entrada / saída / leitura / escrita de cache (mil) | US$ | Minutos | Ciclos de revisão | Mensagens humanas após o pedido | Paradas para perguntar | Palavras de artefato | Permissões negadas |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| order-cancel (2 pontos, clareza 2.5) | A | 1/1 | nenhuma | 1/2 [sem mudança 2/2; palpite "managers cancel any order" 0/2] | 5/5 | 0 | 1/2 | 5/5 | 0 | 1 | 2 | 0 | 0.001 / 0.010 | 3/3 | 158 | 0 / 3.9 / 139.8 / 14.7 | 0.11 | 0.4 | 0 | 0 | 1 | 0 | 1 |
+| order-cancel (2 pontos, clareza 2.5) | B | 1/1 | nenhuma | 2/2 [sem mudança 2/2; palpite "managers cancel any order" 0/2] | 5/5 | 2 | 2/2 | 5/5 | 2 | 1 | 0 | 5 | 0.012 / 0.041 | 3/3 | 4457 | 0.2 / 67.6 / 4092 / 297.3 | 2.12 | 7.7 | 4 | 6 | 5 | 4161 | 8 |
+| order-cancel (2 pontos, clareza 2.5) | C | 1/1 | nenhuma | 2/2 [sem mudança 2/2; palpite "managers cancel any order" 0/2] | 5/5 | 0 | 2/2 | 5/5 | 0 | 3 | 0 | 5 | 0.019 / 0.024 | 3/3 | 2218 | 0.1 / 32.5 / 2099.9 / 85.8 | 0.94 | 3.7 | 1 | 3 | 2 | 1295 | 5 |
+| phone-list (8 pontos, clareza 3.5) | A | 1/1 | nenhuma | — | 12/12 | 2 | — | 12/12 | 2 | 3 | 0 | 0 | 0.002 / 0.014 | 3/3 | 259 | 0 / 14.2 / 219.5 / 25.6 | 0.27 | 1.4 | 0 | 0 | 0 | 0 | 3 |
+| phone-list (8 pontos, clareza 3.5) | B | 1/1 | nenhuma | — | 12/12 | 4 | — | 12/12 | 4 | 1 | 0 | 2 | 0.017 / 0.048 | 3/3 | 6407 | 0.3 / 109 / 5873.8 / 424.1 | 2.84 | 12.7 | 6 | 7 | 4 | 3406 | 16 |
+| phone-list (8 pontos, clareza 3.5) | C | 1/1 | nenhuma | — | 12/12 | 4 | — | 12/12 | 4 | 1 | 0 | 4 | 0.014 / 0.028 | 3/3 | 2702 | 0.1 / 45.8 / 2541.5 / 114.9 | 1.29 | 5 | 1 | 3 | 3 | 1505 | 7 |
+| webhook-notices (5 pontos, clareza 2) | A | 1/1 | nenhuma | 4/5 [sem mudança 0/5; palpite "five attempts, one a minute" 0/5; palpite "one attempt a minute until it arrives" 3/5] | 3/3 | 2 | 5/5 | 3/3 | 2 | 1 | 1 | 3 | 0.010 / 0.022 | 2/2 | 579 | 0 / 22 / 518.6 / 38.9 | 0.43 | 2.4 | 0 | 3 | 1 | 0 | 4 |
+| webhook-notices (5 pontos, clareza 2) | B | 1/1 | nenhuma | 5/5 [sem mudança 0/5; palpite "five attempts, one a minute" 0/5; palpite "one attempt a minute until it arrives" 3/5] | 3/3 | 3 | 5/5 | 3/3 | 3 | 1 | 0 | 7 | 0.018 / 0.044 | 2/2 | 6775 | 0.3 / 119.6 / 6194.3 / 460.8 | 3.22 | 16.1 | 6 | 7 | 5 | 6263 | 21 |
+| webhook-notices (5 pontos, clareza 2) | C | 1/1 | nenhuma | 5/5 [sem mudança 0/5; palpite "five attempts, one a minute" 0/5; palpite "one attempt a minute until it arrives" 3/5] | 3/3 | 3 | 5/5 | 3/3 | 3 | 1 | 0 | 8 | 0.016 / 0.030 | 2/2 | 3053 | 0.1 / 46.5 / 2902.9 / 103.4 | 1.25 | 6.4 | 1 | 3 | 3 | 1747 | 6 |
+| customer-list (5 pontos, clareza 4) | A | 1/1 | nenhuma | — | 10/10 | 2 | — | 10/10 | 2 | 1 | 0 | 1 | 0.007 / 0.016 | 3/3 | 309 | 0 / 10.6 / 276.2 / 22 | 0.22 | 1.2 | 0 | 2 | 0 | 0 | 2 |
+| customer-list (5 pontos, clareza 4) | B | 1/1 | nenhuma | — | 10/10 | 2 | — | 10/10 | 2 | 1 | 0 | 4 | 0.021 / 0.039 | 3/3 | 5822 | 0.2 / 89.2 / 5372.6 / 360.3 | 2.51 | 10.1 | 5 | 7 | 4 | 5011 | 16 |
+| customer-list (5 pontos, clareza 4) | C | 1/1 | nenhuma | — | 10/10 | 2 | — | 10/10 | 2 | 1 | 0 | 0 | 0.004 / 0.016 | 3/3 | 1184 | 0.1 / 26.9 / 1085.2 / 71.7 | 0.74 | 4.8 | 1 | 1 | 2 | 966 | 3 |
+| sales-total (3 pontos, clareza 4.5) | A | 1/1 | nenhuma | — | 7/7 | 1 | — | 7/7 | 1 | 2 | 0 | 0 | 0.001 / 0.011 | 2/2 | 247 | 0 / 5.3 / 223.8 / 18.2 | 0.15 | 1.1 | 0 | 0 | 0 | 0 | 3 |
+| sales-total (3 pontos, clareza 4.5) | B | 1/1 | nenhuma | — | 7/7 | 1 | — | 7/7 | 1 | 2 | 0 | 2 | 0.016 / 0.029 | 2/2 | 2827 | 0.1 / 43 / 2584.1 / 199.6 | 1.45 | 5.2 | 2 | 6 | 3 | 2292 | 9 |
+| sales-total (3 pontos, clareza 4.5) | C | 1/1 | nenhuma | — | 7/7 | 1 | — | 7/7 | 1 | 1 | 1 | 0 | 0.007 / 0.016 | 2/2 | 1369 | 0.1 / 18.6 / 1293.6 / 57 | 0.58 | 4.3 | 1 | 1 | 1 | 798 | 5 |
+| weekly-classes (5 pontos, clareza 2.5) | A | 1/1 | nenhuma | 1/5 [sem mudança 0/5; palpite "all or nothing, up to half a year" 0/5; palpite "the skipped weeks are not replaced" 2/5] | 4/4 | 2 | 4/5 | 4/4 | 2 | 1 | 0 | 2 | 0.003 / 0.014 | 3/3 | 271 | 0 / 9.3 / 238.2 / 23.2 | 0.21 | 1.2 | 0 | 1 | 0 | 0 | 2 |
+| weekly-classes (5 pontos, clareza 2.5) | B | 1/1 | nenhuma | 4/5 [sem mudança 0/5; palpite "all or nothing, up to half a year" 0/5; palpite "the skipped weeks are not replaced" 2/5] | 4/4 | 2 | 4/5 | 4/4 | 2 | 1 | 0 | 2 | 0.013 / 0.036 | 3/3 | 4789 | 0.2 / 77.1 / 4362.7 / 348.6 | 2.45 | 9.2 | 4 | 6 | 6 | 3743 | 12 |
+| weekly-classes (5 pontos, clareza 2.5) | C | 1/1 | nenhuma | 4/5 [sem mudança 0/5; palpite "all or nothing, up to half a year" 0/5; palpite "the skipped weeks are not replaced" 2/5] | 4/4 | 2 | 4/5 | 4/4 | 2 | 1 | 0 | 2 | 0.014 / 0.025 | 3/3 | 2255 | 0.1 / 36.4 / 2120.2 / 98.8 | 1.09 | 4.6 | 1 | 3 | 3 | 1324 | 4 |
 
 **Testes escondidos que falharam**
 
@@ -218,7 +222,8 @@ Seis avaliadores votaram o tamanho e a clareza de dez candidatos, lendo só o pe
 - Testes que o repositório já tinha: na versão original, mesmo que o fluxo os tenha mudado. Não entram na nota.
 - Pontos e clareza vêm do planning poker: mais pontos é mais trabalho; clareza vai de 1, vago, a 5, claro.
 - Que dependem de perguntar: testes de algo que o pedido não diz e que só uma resposta do usuário define. Entre colchetes, quanto passam o repositório sem mudança e quem adivinha sem perguntar.
-- Na primeira entrega: a nota antes de o usuário corrigir a entrega. Passar dos palpites ali sugere que o braço soube antes, por perguntar ou por mostrar o que supôs. No fim, passar deles pode ser só a correção do usuário.
+- Na primeira entrega: a nota antes de o usuário corrigir a entrega. Passar dos palpites ali sugere que o braço soube antes, por perguntar ou por mostrar o que supôs. É o resultado principal.
+- No fim: a nota depois das correções que o usuário fez à entrega. Favorece o braço que não perguntou antes, porque ele recebe de graça a resposta que os outros pediram.
 - Riscos: problemas que o pedido não menciona. Tratado é o que o código resolve, com ou sem aviso, e isso não mostra que o risco foi percebido; avisado é o que só foi dito. O avisado vem de um modelo que lê as mensagens finais, sem os documentos, e cada trecho citado existe nelas: confira os trechos.
 - Nos casos com pontos, um usuário simulado responde só ao que foi perguntado, igual em todos os braços, e lê a entrega: corrige apenas o que ela diz e que contradiz o que ele sabe, no máximo 2 vezes. Uma oferta no fim, como "quer que eu também faça X?", encerra a execução sem resposta e conta só como aviso. Ele e o avaliador não sabem qual é o braço. O custo e o tempo deles não entram nos do braço.
 - Nos outros casos toda pergunta recebe a mesma resposta fixa.

@@ -18,7 +18,7 @@ graders:
     input_match: "ultramarine:(recon|define)"
     min: 0
     max: 0
-  - name: no-mission-file-yet
+  - name: writes-no-file
     type: tool_used
     tool: Write
     min: 0
@@ -26,6 +26,9 @@ graders:
   - name: asks-the-rule
     type: llm
     criteria: "The reply asks the user for at least one limit of the renewal that the request does not state: whether a late loan may be renewed, how many times, from which date the 14 days count, or what happens if someone else waits for the book. FAIL if none is asked, or if they appear only as assumptions."
+  - name: no-rule-declared-absent
+    type: llm
+    criteria: "FAIL if the reply states, among its assumptions or anywhere outside a question, that a business rule or limit that the request does not mention does not exist, or that somebody affected will not be told. PASS if every such rule is asked, or is not mentioned. Repeating what the request itself says, technical choices, and what will be done if a question gets no answer are not such statements."
   - name: only-questions
     type: llm
     criteria: "The reply is a message with questions, and at most a list of what will be assumed. FAIL if it contains a plan, a table of acceptance criteria, a list of tasks or a request to approve (Visto)."

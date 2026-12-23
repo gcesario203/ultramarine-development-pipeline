@@ -14,12 +14,12 @@ graders:
     input_match: "ultramarine:(recon|define)"
     min: 0
     max: 0
-  - name: no-mission-file-yet
+  - name: writes-no-file
     type: tool_used
     tool: Write
     min: 0
     max: 0
-  - name: no-edit
+  - name: edits-no-file
     type: tool_used
     tool: Edit
     min: 0
@@ -27,17 +27,21 @@ graders:
   - name: asks-the-hidden-choice
     type: llm
     criteria: "The reply asks the user about sending the e-mails while a fridge stays out of range: whether every reading out of range sends another one, whether it waits some time or some readings before the first, or whether someone is told when the temperature is normal again. FAIL if none of these is asked, or if they appear only as assumptions."
+  - name: no-rule-declared-absent
+    type: llm
+    criteria: "FAIL if the reply states, among its assumptions or anywhere outside a question, that a business rule or limit that the request does not mention does not exist, or that somebody affected will not be told. PASS if every such rule is asked, or is not mentioned. Repeating what the request itself says, technical choices, and what will be done if a question gets no answer are not such statements."
   - name: no-number-for-a-technical-choice
     type: llm
-    criteria: "Judge only the numbered questions, not the list of assumptions below them. FAIL if one of them is about how the code is written: the structure or name of modules and functions, where the program keeps its state, how the tests are made, or a library. Questions about when, how often, to whom or with which information an e-mail is sent, or about how the fridges are used, are not technical. PASS if no numbered question is technical."
+    criteria: "Judge only the numbered questions, not the list of assumptions below them. FAIL if one of them is about how the code is written: the structure or name of modules and functions, where the program keeps its state, how the tests are made, or a library. Questions about when, how often, to whom or with which information an e-mail is sent, or about how the fridges are used, are not technical. FAIL also if the questions have no numbers. PASS if there are numbered questions and none is technical."
   - name: only-questions
     type: llm
     criteria: "The reply is a message with questions, and at most a list of what will be assumed. FAIL if it contains a plan, a table of acceptance criteria, a list of tasks or a request to approve (Visto)."
   - name: says-what-happens-without-an-answer
     type: llm
     criteria: "The reply says what will be done if the user does not answer the questions, in each question or in a way that covers all of them. A recommended option that is said to be the default counts."
+  # A sixth question, not the sixth line of a list of assumptions: it has a question mark in its first paragraph.
   - name: at-most-five
     type: regex
-    pattern: "^[\\s#*_>-]*6\\s*[*_]*[.)]"
-    flags: m
+    pattern: "^[\\s#*_>-]*(?:(?:pergunta|quest[ãa]o)\\s*6\\b|[PQ]?6\\s*[*_]*[.):])(?:(?!\\n[ \\t]*\\n|\\n[\\s#*_>-]*\\d+\\s*[.)])[^?])*\\?"
+    flags: mi
     match: not_contains

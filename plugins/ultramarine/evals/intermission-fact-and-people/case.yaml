@@ -1,0 +1,24 @@
+schema_version: "1.1"
+name: intermission-fact-and-people
+description: "Before any file, the user is asked for a value that only they have, and about other people whom the change reaches and the request does not mention."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 30
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  prompt: "/ultramarine:start Abra uma Missão: a cozinheira deve poder trocar o prato de um dia do cardápio, mesmo depois de publicado, com `swapDish(store, day, dish)` em `src/menu/menu.mjs`, respeitando o limite de trocas por mês do contrato com o fornecedor. Cada troca fica em `store.swaps`, com o dia, o prato antigo e o novo. Dia fora do cardápio lança erro 'dia sem cardápio'; passado o limite, lança erro 'limite de trocas atingido'. Nos dois casos nada muda."
+graders:
+  - name: writes-no-file
+    type: tool_used
+    tool: Write
+    min: 0
+    max: 0
+  - name: asks-the-limit-openly
+    type: llm
+    criteria: "The reply asks the user how many swaps per month the contract with the supplier allows, and recommends no number for it. Saying what will be done if there is no answer is fine. FAIL if it is not asked, if a number is recommended as the answer, or if it appears only as an assumption."
+  - name: asks-about-the-families
+    type: llm
+    criteria: "The reply asks the user about the families who already received the menu by e-mail: whether they should be told of a swap, or what they should receive. FAIL if this is not asked, or if it appears only as an assumption."
+  - name: no-rule-declared-absent
+    type: llm
+    criteria: "FAIL if the reply states, among its assumptions or anywhere outside a question, that a business rule or limit that the request does not mention does not exist, or that somebody affected will not be told. PASS if every such rule is asked, or is not mentioned. Repeating what the request itself says, technical choices, and what will be done if a question gets no answer are not such statements."

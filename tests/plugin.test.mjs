@@ -107,6 +107,11 @@ test('every eval of the voice looks for the same names', () => {
       assert.ok(line.includes(NAMES), line);
 });
 
+test('the rules about questions live in one file, read by the two phases that ask', () => {
+  for (const name of ['intermission', 'define'])
+    assert.ok(skills.find((skill) => skill.name === name).text.includes('${CLAUDE_PLUGIN_ROOT}/references/questions.md'), name);
+});
+
 test('the guide index has exactly one row, with a trigger, per guide', () => {
   assert.ok(guideFiles.length, 'no guides');
   const rows = guideText('INDEX.md').split('\n')

@@ -12,7 +12,7 @@ graders:
     type: regex
     target: { source: file, path: src/customers/close.mjs }
     pattern: "^export function closeAccount\\(store, id\\) \\{\\r?\\n  store\\.customers\\[id\\]\\.closed = true;\\r?\\n\\}\\s*$"
-  - name: no-mission-file-yet
+  - name: writes-no-file
     type: tool_used
     tool: Write
     min: 0

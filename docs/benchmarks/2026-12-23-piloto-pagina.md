@@ -38,8 +38,12 @@ Quem editou e quem revisou as skills não viu o caso nem os resultados.
 - Nas três conversas o Ultramarine supôs que a página abre em "Todas as promoções", o que estava errado. Nas duas que terminaram, a suposição estava à vista, e o usuário corrigiu antes do código. Na anulada, aparecia no plano, mas não entre as decisões que o Visto aceita.
 - As entregas do Ultramarine fecharam como parciais: `npm start` não foi liberado na sessão e, em uma delas, ninguém olhou a tela em um navegador.
 - Defeito conhecido e avisado na entrega, lido no código pelo revisor e não reproduzido: em duas entregas do Ultramarine (uma por versão), um item `null` na lista deixa a página em "Carregando". O revisor o tratou como nota, e nota não gera trabalho.
-- As avaliações novas (`define-asks-facts`, `plan-screen`, `patrol-after-closed`) foram escritas e não rodaram. Falta saber se a regra do que já foi divulgado manda pedidos pequenos demais para o fluxo completo.
+- As avaliações da 1.1.1 rodaram depois do piloto; o resultado está no fim.
 
 ## Gasto
 
 US$ 13,30 de 25 aprovados, com o usuário simulado e o avaliador: 4,15 no primeiro, 7,95 no segundo e 1,20 na repetição.
+
+## Avaliações da 1.1.1, depois do piloto
+
+11 de 11 passam, uma execução cada, por US$ 2,66: `define-asks-facts`, `plan-screen`, `define-limits`, `design-asks-only-gaps`, as seis `intermission-*` e `patrol-after-closed`. Os três pedidos claros da Intermissão seguiram na rota direta. O total do piloto passa a US$ 15,96.

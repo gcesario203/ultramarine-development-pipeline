@@ -38,7 +38,7 @@ A step enters only if the previous one cannot meet the number, and only for that
 
 Use it only if recalculating costs more than invalidating. For each item, the plan has the cost of recalculating, age tolerated, invalidation, expiry and place; and what was deliberately not cached, and why.
 
-- The key has everything that changes the answer: person or company, permission, language, filters. In HTTP, a sensitive answer is `no-store`; another personal one, at least `private`.
+- The key has everything that changes the answer: person, company, permission, language, filters. In HTTP, a sensitive answer is `no-store`; another personal one, at least `private`.
 - Always set an expiry, within the age tolerated. If that age is acceptable after a change, expiry alone is enough.
 - Otherwise, also remove the item after the commit, in every path that writes the data, jobs and scripts included. Write-through needs a reason. A lost notice, or a slow reader storing the old value again, lasts until the expiry.
 - With a cache and a replica, refill from the primary, or the old value comes back.

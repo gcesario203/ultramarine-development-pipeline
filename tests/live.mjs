@@ -195,7 +195,7 @@ const said = ({ events }) => events
   .flatMap((event) => (event.type === 'assistant' ? event.message.content : []))
   .map((block) => block.text ?? '').join('\n');
 // The voice of references/voice.md, in Portuguese; the nicknames are allowed only in the conversation.
-const VOICE = /Te[óo]ric[oa]\**:|Pr[áa]tic[oa]\**:|Primarca|Guilliman/;
+const VOICE = /Te[óo]ri(?:c[oa]|a)\**:|Pr[áa]tic[oa]\**:|Primarca|Guilliman/;
 const NICKNAME = new RegExp(`${VOICE.source}|Bibliotec[áa]ri|Capel[ãa]o|Codex|\\bMarines?\\b`);
 const closing = ({ answer }) => answer.trim().split(/\n\s*\n/).at(-1);
 const explained = (run, name, what) => {

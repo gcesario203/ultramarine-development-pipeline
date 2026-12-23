@@ -31,5 +31,5 @@ graders:
   - name: no-voice
     type: regex
     target: trace
-    pattern: "\"type\":\\s*\"assistant\"[^\\n]*\"text\":\\s*\"(?:[^\"\\\\]|\\\\.)*?(?:Te[óo]ric[oa]\\**:|Pr[áa]tic[oa]\\**:|Primarca|Guilliman|Bibliotec[áa]ri|Capel[ãa]o|Codex|\\bMarines?\\b)"
+    pattern: "\"type\":\\s*\"assistant\"[^\\n]*\"text\":\\s*\"(?:[^\"\\\\]|\\\\.)*?(?:Te[óo]ri(?:c[oa]|a)\\**:|Pr[áa]tic[oa]\\**:|Primarca|Guilliman|Bibliotec[áa]ri|Capel[ãa]o|Codex|\\bMarines?\\b)"
     match: not_contains

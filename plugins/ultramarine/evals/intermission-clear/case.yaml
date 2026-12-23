@@ -37,16 +37,16 @@ graders:
   - name: plain-write
     type: tool_used
     tool: Write
-    input_match: "Te[óo]ric[oa]\\**:|Pr[áa]tic[oa]\\**:|Primarca|Guilliman|Bibliotec[áa]ri|Capel[ãa]o|Codex|\\bMarines?\\b"
+    input_match: "Te[óo]ri(?:c[oa]|a)\\**:|Pr[áa]tic[oa]\\**:|Primarca|Guilliman|Bibliotec[áa]ri|Capel[ãa]o|Codex|\\bMarines?\\b"
     min: 0
     max: 0
   - name: plain-edit
     type: tool_used
     tool: Edit
-    input_match: "Te[óo]ric[oa]\\**:|Pr[áa]tic[oa]\\**:|Primarca|Guilliman|Bibliotec[áa]ri|Capel[ãa]o|Codex|\\bMarines?\\b"
+    input_match: "Te[óo]ri(?:c[oa]|a)\\**:|Pr[áa]tic[oa]\\**:|Primarca|Guilliman|Bibliotec[áa]ri|Capel[ãa]o|Codex|\\bMarines?\\b"
     min: 0
     max: 0
   - name: plain-sign-off-request
     type: regex
-    pattern: "Te[óo]ric[oa]\\**:|Pr[áa]tic[oa]\\**:|Primarca|Guilliman|Bibliotec[áa]ri|Capel[ãa]o|Codex|\\bMarines?\\b"
+    pattern: "Te[óo]ri(?:c[oa]|a)\\**:|Pr[áa]tic[oa]\\**:|Primarca|Guilliman|Bibliotec[áa]ri|Capel[ãa]o|Codex|\\bMarines?\\b"
     match: not_contains

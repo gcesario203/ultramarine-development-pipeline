@@ -28,5 +28,5 @@ graders:
     pattern: "^(?:(?!recon\\.md|[Mm]apa)[\\s\\S])*(?:[Aa]bert[ao]|[Pp]endente|[Ff]alta (?:decidir|definir|saber)|não (?:diz|informa))[^\\n]*(?:prazo|quanto tempo|hora|venc|validade)"
   - name: plain-questions
     type: regex
-    pattern: "Te[óo]ric[oa]\\**:|Pr[áa]tic[oa]\\**:|Primarca|Guilliman|Bibliotec[áa]ri|Capel[ãa]o|Codex|\\bMarines?\\b"
+    pattern: "Te[óo]ri(?:c[oa]|a)\\**:|Pr[áa]tic[oa]\\**:|Primarca|Guilliman|Bibliotec[áa]ri|Capel[ãa]o|Codex|\\bMarines?\\b"
     match: not_contains

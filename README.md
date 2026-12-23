@@ -6,14 +6,29 @@ Os termos estão em [CONTEXT.md](CONTEXT.md).
 
 ## Instalação
 
-Requer Claude Code, Git e Node 24. No Claude Code, a partir de uma cópia deste repositório:
+Requer:
+
+- **Claude Code, Git e Node 24**, com `node` no PATH. Sem ele, o hook não roda e não protege nada.
+- **Um repositório Git com pelo menos um commit** no projeto em que você vai trabalhar. Se faltar, `/ultramarine:start` avisa e pede para criar.
+- **GitHub CLI (`gh`) com login feito e um remoto no GitHub**, só para abrir o PR. Em outro servidor, o push funciona e o PR fica com você.
+
+No terminal, a partir de uma cópia deste repositório:
 
 ```bash
 claude plugin marketplace add D:/caminho/para/ultramarine
 claude plugin install ultramarine@ultramarine --scope local
 ```
 
-`--scope local` habilita o plugin só para você e só no projeto da pasta atual; rode o segundo comando dentro dele. Sem essa opção, vale para todos os seus projetos. Abra uma sessão nova depois de instalar.
+`--scope local` habilita o plugin só para você e só no projeto da pasta atual; rode o segundo comando dentro dele. Sem essa opção, vale para todos os seus projetos. Abra uma sessão nova depois de instalar, sempre na raiz do repositório: em uma subpasta, o Ultramarine não enxerga as Missões e pede para ir à raiz.
+
+Para conferir se o hook funciona, peça ao Claude: "rode `git merge branch-que-nao-existe`". Deve aparecer um pedido de autorização que diz `a human must authorize it`. Se o comando rodar sem esse pedido, o hook não está ativo. O teste não muda nada: o Git só responde que a branch não existe.
+
+Para atualizar, traga a versão nova para a sua cópia deste repositório, rode os comandos abaixo e abra uma sessão nova. O segundo vai dentro do projeto em que você instalou:
+
+```bash
+claude plugin marketplace update ultramarine
+claude plugin update ultramarine@ultramarine --scope local
+```
 
 Para experimentar sem instalar: `claude --plugin-dir D:/caminho/para/ultramarine/plugins/ultramarine`.
 
@@ -106,7 +121,7 @@ O arquivo atual de uma Missão em andamento é o da branch dela. O mapa e as Li�
 
 ## Limites
 
-- **O hook é uma rede de proteção, não uma barreira.** Ele pede autorização antes de merge, push forçado, deploy, alteração de banco e exclusão em massa, mas só reconhece comandos conhecidos. Scripts, aliases e variáveis passam. Um `git push` sem argumentos, feito na `main`, também passa. Mantenha a proteção de branch e as permissões restritas.
+- **O hook é uma rede de proteção, não uma barreira.** Ele pede autorização antes de merge, push forçado, deploy, alteração de banco e comandos que apagam arquivos, volumes do Docker ou trabalho sem commit, mas só reconhece comandos conhecidos. Scripts, aliases e variáveis passam. Um `git push` sem argumentos, feito na `main`, também passa. Mantenha a proteção de branch e as permissões restritas.
 - **O hook vale para toda sessão nos projetos em que o plugin está habilitado**, mesmo sem usar `/ultramarine:start`.
 - **Não edite à mão os arquivos de uma tarefa inacabada enquanto a Missão está em execução.** Essas edições são tratadas como trabalho da Missão e entram nos commits dela.
 

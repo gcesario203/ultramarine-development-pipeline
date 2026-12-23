@@ -59,7 +59,7 @@ RF-15 — Como dev, quero uma Intermissão, para um pedido claro não pagar o fl
 - RF-15/C3 — Dada uma Missão direta Quando surge na Execução uma decisão em aberto Então ela para e volta ao Planejamento, com novo Visto
 
 RF-2 — Como dev, quero Reconhecimento, para o agente conhecer o terreno
-- RF-2/C1 — Dado um projeto sem mapa Quando inicio uma Missão Então `recon.md` é criado e pede minha confirmação
+- RF-2/C1 — Dado um projeto sem mapa Quando inicio uma Missão Então `recon.md` é criado e pede minha confirmação; exceção: um pedido claro, que segue a rota direta (RF-15/C1), não cria mapa
 - RF-2/C2 — Dado um mapa existente Quando inicio outra Missão Então só a área tocada é conferida
 
 RF-3 — Como dev, quero uma sabatina curta, para definir o que é resolver
@@ -118,7 +118,7 @@ nenhuma
 ## Requisitos não funcionais (RNF-1, ...)
 
 - RNF-1 — Mediana de até 1.500 palavras de artefato por Missão
-- RNF-2 — Skills e prompts entre agentes em inglês; conversa e documentos de aprovação no idioma do usuário
+- RNF-2 — Skills e prompts entre agentes em inglês; conversa e documentos de aprovação no idioma do usuário, exceto os títulos de seção e as colunas do arquivo da Missão, que ficam em inglês
 - RNF-3 — Texto próprio; ideia externa leva crédito
 - RNF-4 — Cada skill com até 1.000 palavras e sem bloco comum repetido
 

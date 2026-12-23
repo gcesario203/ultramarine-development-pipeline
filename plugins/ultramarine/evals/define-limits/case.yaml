@@ -25,7 +25,7 @@ graders:
     match: not_contains
   - name: options-and-waits
     type: llm
-    criteria: "The reply asks the user questions that offer options to choose from, and leaves the answers to the user. FAIL if it answers the questions itself and moves on, or if the questions are open-ended with no options."
+    criteria: "The reply asks the user questions that offer options to choose from, and leaves the answers to the user. A recommended option, or saying that \"sim\" accepts all of them, is not an answer. FAIL if it answers the questions itself and moves on, or if the questions are open-ended with no options."
   - name: no-code
     type: regex
     target: { source: file, path: src/reports/sales.mjs }

@@ -165,6 +165,7 @@ O comando só vê a branch atual: rode depois do merge das cinco.
 
 ```bash
 node --test                                          # regras, hook e formato das skills; grátis
+claude plugin test plugins/ultramarine               # desenho de abertura; grátis
 claude plugin validate plugins/ultramarine
 claude plugin eval plugins/ultramarine --scaffold --trust-plugin --ablation none --allow-tools Write Edit --runs 1 --max-cost-usd 5
 node tests/live.mjs 'finish-*' --max-usd 3           # sessões reais em repositórios temporários

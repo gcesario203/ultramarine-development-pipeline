@@ -211,7 +211,9 @@ const roleplay = (run) => {
     'plain Mission file and commits': !NICKNAME.test(written(run.dir)) && !NICKNAME.test(git(run.dir, 'log', '--all', '--format=%B')),
   };
 };
-const noOpening = ({ events }) => !VOICE.test(said({ events: events.slice(0, events.findIndex((event) => event.type === 'assistant' && event.message.content.some(({ type }) => type === 'tool_use')) + 1) }));
+const usesTool = (event) => event.type === 'assistant' && event.message.content.some(({ type }) => type === 'tool_use');
+const untilFirstTool = (events) => events.slice(0, events.findIndex(usesTool) + 1);
+const noOpening = ({ events }) => !VOICE.test(said({ events: untilFirstTool(events) }));
 // Later sessions count reviews and failures only below the last sign-off.
 const logged = (text) => /revis|review/i.test(text.split('sign-off:').at(-1));
 

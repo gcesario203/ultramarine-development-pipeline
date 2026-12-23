@@ -92,4 +92,4 @@ O agente que realiza uma tarefa do plano no modo `chapter` (`marine`).
 O agente que revisa a entrega com contexto limpo (`reviewer`).
 
 **Capelão**:
-Os agentes de segurança: o que revisa a entrega (`security-reviewer`) e o que audita o projeto (`security-auditor`).
+Os agentes de segurança: o que revisa a entrega (`security-reviewer`) e o que audita o projeto (`security-auditor`), quando a auditoria é pedida durante uma Missão.

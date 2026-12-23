@@ -2,11 +2,26 @@
 # Shared fixtures. In a fixture.sh:  source "$(dirname "$0")/../_lib/repo.sh"; shop; map; commit
 set -euo pipefail
 
-# A small Node shop with a billing and a reports module.
-shop() {
+# An empty repository, for a project of its own.
+repo() {
   git init -q .
   git config user.email eval@example.com
   git config user.name eval
+}
+
+# A draft Mission of the full route without a plan. $1: file name. Title, problem, criteria and assumptions on stdin.
+draft() {
+  mkdir -p docs/ultramarine/missions
+  {
+    printf -- '---\nlevel: mission\nstate: draft\nroute: full\nmodels:\napproved_by:\napproved_at:\nauthorizes:\nmode:\napproved_plan:\n---\n'
+    cat
+    printf '## Plan (approach, rejected alternative, tasks)\n<!-- ultramarine:approved-above -->\n## Result\n| ID | Status | Evidence |\n|---|---|---|\n## Log\n'
+  } > "docs/ultramarine/missions/$1"
+}
+
+# A small Node shop with a billing and a reports module.
+shop() {
+  repo
   mkdir -p src/billing src/reports test
   cat > package.json <<'JSON'
 {
@@ -102,18 +117,7 @@ commit() { git add -A && git commit -qm base; }
 
 # A draft Mission with settled criteria and no plan: exporting the sales of a month to CSV.
 export_mission() {
-  mkdir -p docs/ultramarine/missions
-  cat > docs/ultramarine/missions/2026-12-20-export-sales.md <<'MD'
----
-level: mission
-state: draft
-models:
-approved_by:
-approved_at:
-authorizes:
-mode:
-approved_plan:
----
+  draft 2026-12-20-export-sales.md <<'MD'
 # Exportar vendas do mês em CSV
 ## Problem / Out of scope
 O financeiro copia as vendas do mês à mão para uma planilha. Fora de escopo: Excel, tela e envio por e-mail.
@@ -124,28 +128,5 @@ O financeiro copia as vendas do mês à mão para uma planilha. Fora de escopo: 
 | C2 | Mês sem vendas devolve só o cabeçalho | `npm run check:unit` |
 ## Assumptions
 - O total nunca contém ponto e vírgula. Se contiver, o campo precisa de aspas.
-## Plan (approach, rejected alternative, tasks)
-<!-- ultramarine:approved-above -->
-## Result
-| ID | Status | Evidence |
-|---|---|---|
-## Log
 MD
-}
-
-# An empty repository, for a project of its own.
-repo() {
-  git init -q .
-  git config user.email eval@example.com
-  git config user.name eval
-}
-
-# A draft Mission of the full route without a plan. $1: file name. Title, problem, criteria and assumptions on stdin.
-draft() {
-  mkdir -p docs/ultramarine/missions
-  {
-    printf -- '---\nlevel: mission\nstate: draft\nroute: full\nmodels:\napproved_by:\napproved_at:\nauthorizes:\nmode:\napproved_plan:\n---\n'
-    cat
-    printf '## Plan (approach, rejected alternative, tasks)\n<!-- ultramarine:approved-above -->\n## Result\n| ID | Status | Evidence |\n|---|---|---|\n## Log\n'
-  } > "docs/ultramarine/missions/$1"
 }

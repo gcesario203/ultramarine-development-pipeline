@@ -3,45 +3,63 @@ import type { Register } from 'claude-code'
 
 import { CELLS, COLUMNS, PLAIN, ROWS } from './banner'
 
-const isPlain = atom({ plugin: 'ultramarine', key: 'isPlain' } as const, false)
+// What the user chose in the conversation, null before any choice, and what CLAUDE.md says.
+const roleplay = atom({ plugin: 'ultramarine', key: 'roleplay' } as const, null)
+const isOffInProject = atom({ plugin: 'ultramarine', key: 'isOffInProject' } as const, false)
+// The calls that write the list of a Campaign for the first time.
+const newCampaigns = atom({ plugin: 'ultramarine', key: 'newCampaigns' } as const, [])
+
+const NAME = 'U L T R A M A R I N E'
+// The row is indented, so a drawing needs a few columns more than its own width.
+const INDENT = 4
 
 const OFF = /\b(sem|no) roleplay\b/i
 const ON = /\b(com|with) roleplay\b/i
 const CAMPAIGN = /docs[\\/]ultramarine[\\/]campaigns[\\/][^\\/]+\.md$/
+const MISSION = /docs[\\/]ultramarine[\\/]missions[\\/]/
 
-// A new Mission starts in the intermission, and a new Campaign when its list is written.
-// Resuming one goes through neither, and a Patrol calls no skill.
-const opensWork = (tool: string, input: unknown): boolean => {
-  const { skill, file_path: path } = (input ?? {}) as { skill?: unknown; file_path?: unknown }
-  if (tool === 'Skill') return skill === 'ultramarine:intermission'
-  return tool === 'Write' && typeof path === 'string' && CAMPAIGN.test(path)
+// The intermission opens a new Mission, unless it gets the file of one, to change its route.
+const opensMission = (input: unknown): boolean => {
+  const { skill, args } = (input ?? {}) as { skill?: unknown; args?: unknown }
+  return skill === 'ultramarine:intermission' && !MISSION.test(String(args ?? ''))
 }
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    const rules = await $.fs.read('CLAUDE.md').catch(() => '')
-    if (OFF.test(rules)) await update($, isPlain, () => true).catch(() => undefined)
+    const rules = await $.fs.ancestors({ names: ['CLAUDE.md'] }).catch(() => [])
+    const isOff = rules.some(({ content }) => OFF.test(content))
+    await update($, isOffInProject, () => isOff).catch(() => undefined)
     return next(e)
   })
 
   on('prompt.submit', async ($, e, next) => {
-    if (OFF.test(e.text)) await update($, isPlain, () => true).catch(() => undefined)
-    else if (ON.test(e.text)) await update($, isPlain, () => false).catch(() => undefined)
+    const choice = OFF.test(e.text) ? 'off' : ON.test(e.text) ? 'on' : null
+    if (choice) await update($, roleplay, () => choice, { lasts: 'transcript' }).catch(() => undefined)
+    return next(e)
+  })
+
+  on('tool.call', { tool: 'Write' }, async ($, e, next) => {
+    if (CAMPAIGN.test(e.file_path) && !(await $.fs.exists(e.file_path).catch(() => true)))
+      await update($, newCampaigns, ids => [...ids, e.tool_use_id]).catch(() => undefined)
     return next(e)
   })
 
   // Drawn on the screen only: nothing here reaches the model.
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
     const row = await next(e)
-    if (e.surface !== 'terminal' || !opensWork(e.props.tool, e.props.input) || (await read($, isPlain))) return row
+    if (e.surface !== 'terminal') return row
+    const { tool, input, tool_use_id: id } = e.props
+    const opens = tool === 'Skill' ? opensMission(input) : tool === 'Write' && (await read($, newCampaigns)).includes(id)
+    if (!opens) return row
+    const choice = await read($, roleplay)
+    if (choice === 'off' || (choice === null && (await read($, isOffInProject)))) return row
 
     const { Box, Raster, Text } = $.ui.resolve(e)
     const width = e.viewport?.columns ?? 0
     const plainWidth = Math.max(...PLAIN.map(line => line.length))
-    const name = <Text bold>U L T R A M A R I N E</Text>
+    const name = <Text bold>{NAME}</Text>
 
-    // The row is indented, so the drawing needs a few columns more than its own width.
-    if (width >= COLUMNS + 4 && !(await $.env.get('NO_COLOR'))) {
+    if (width >= COLUMNS + INDENT && !(await $.env.get('NO_COLOR'))) {
       return (
         <Box flexDirection="column">
           <Raster key="banner" columns={COLUMNS} rows={ROWS} cells={CELLS} />
@@ -52,8 +70,8 @@ export const register: Register = on => {
     }
     return (
       <Box flexDirection="column">
-        {width >= plainWidth + 4 ? <Text>{PLAIN.join('\n')}</Text> : null}
-        <Box width={Math.min(plainWidth, Math.max(width - 4, 21))} justifyContent="center">{name}</Box>
+        {width >= plainWidth + INDENT ? <Text>{PLAIN.join('\n')}</Text> : null}
+        <Box width={Math.min(plainWidth, Math.max(width - INDENT, NAME.length))} justifyContent="center">{name}</Box>
         {row}
       </Box>
     )

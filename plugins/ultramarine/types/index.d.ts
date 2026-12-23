@@ -1,7 +1,10 @@
 declare module 'claude-code' {
   interface PluginState {
-    // True after the user asks for no roleplay: the banner goes with the voice.
-    ultramarine: { isPlain: boolean }
+    ultramarine: {
+      // The user's last "sem roleplay" or "com roleplay"; the drawing goes with the voice.
+      roleplay: 'on' | 'off' | null
+      isOffInProject: boolean
+      newCampaigns: readonly string[]
+    }
   }
 }
-

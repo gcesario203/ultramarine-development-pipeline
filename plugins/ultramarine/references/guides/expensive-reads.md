@@ -2,7 +2,7 @@
 
 ## Use when
 
-A read is slow or overloads the database, by a number or a complaint, or someone proposes a cache, a read replica or CQRS.
+A read is slow or overloads the database, by a number or a complaint, or someone proposes a cache, a read replica or CQRS, or a design has a number that a read must meet.
 
 ## Do not use when
 
@@ -31,7 +31,7 @@ A step enters only if the previous one cannot meet the number, and only for that
 
 - Seconds, minutes or hours is a business decision, for each read.
 - Whoever saves must see what was saved: for that person, read from the primary, or answer with the value just written, until the copy catches up.
-- Never decide from a copy. Balance, stock and any value read to be written again come from the primary, as in `idempotency-and-locks.md`; a copy only displays them.
+- Never decide from a copy. Balance, stock and any value read to be written again come from the primary, as in `idempotency-and-locks.md`.
 - A permission kept in a copy still works after it was revoked. Read it from the source, or let a person accept the delay.
 
 **Cache**
@@ -57,4 +57,4 @@ Use it only if recalculating costs more than invalidating. For each item, the pl
 - Two people make the same request: each sees only their own.
 - Change the data by each path that writes it: the old value goes within the age agreed.
 - Turn the cache off at peak load: it still answers, or the plan says what it refuses.
-- Stop the replica or the projection: the age is noticed. Rebuild the projection and compare.
+- Stop the replica or the projection: the age is noticed.

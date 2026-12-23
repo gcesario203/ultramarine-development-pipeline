@@ -67,7 +67,7 @@ Then wait. The answer may be:
 - **A yes without a name**: not a sign-off yet. Ask only for the name. A name from git, the system, an e-mail or the confirmation of the map does not count.
 - **A change**: edit the plan, show what changed and ask again.
 - **Another mode**: the choice is theirs. Record it.
-- **The other route**: invoke `ultramarine:intermission`, which changes it.
+- **The other route**: invoke `ultramarine:intermission` with `<file>` as argument, which changes it.
 
 With the name, record the approval in the Bash tool, keeping `EOF` quoted:
 

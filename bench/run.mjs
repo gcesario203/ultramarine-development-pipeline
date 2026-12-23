@@ -10,7 +10,7 @@ import { join, matchesGlob, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { ARMS, REPLY, pluginRoot } from './arms.mjs';
-import { endLeft } from './in-time.mjs';
+import { stopAfter } from './in-time.mjs';
 import { behaviours } from './report.mjs';
 import { JUDGE_USD, USER_USD, judgeRisks, simulatedUser, toolNames } from './people.mjs';
 import { CLAUDE, copyPlugin, runPool, runSession, sessionArgs } from './session.mjs';
@@ -293,7 +293,7 @@ async function check(tree, from, to, only, named, limit = COMMAND_LIMIT) {
     // No test was seen: when the files alone, with no test of theirs, are late too, the delivery blocks them, and that was the second time of every test.
     const blocked = cut && !names.some((name) => seen.has(name)) && (await again(limit, '^$')).cut;
     for (const name of names.filter((one) => tests[one] === null)) {
-      const second = blocked ? { cut: true, seen: new Map() } : await again(10 * limit, alone(name));
+      const second = blocked ? { cut: true, seen: new Map() } : await again(2 * limit, alone(name));
       if (second.seen.has(name) ? second.seen.get(name) === null : second.cut) late.push(name);
       tests[name] = second.seen.get(name) === true;
     }
@@ -308,15 +308,11 @@ async function check(tree, from, to, only, named, limit = COMMAND_LIMIT) {
     let killed = false;
     // Not a synchronous call, which would stop the clock of the other runs. A failing test is an error here, with its output.
     const stdout = await new Promise((resolve) => {
-      const start = Date.now();
+      const from = Date.now();
       const child = execFile(process.execPath, ['--test', '--test-reporter=tap', '--test-force-exit', `--test-timeout=${whole}`, ...(pattern ? [`--test-name-pattern=${pattern}`] : []), ...files.map((file) => `${to}/${file}`)], { cwd, env, encoding: 'utf8', maxBuffer: 2 ** 26 }, (error, out) => { clearTimeout(timer); resolve(out ?? ''); });
-      const timer = setTimeout(() => {
-        killed = true;
-        if (process.platform === 'win32') endLeft({ id: child.pid, from: start, to: Date.now() }, () => child.kill());
-        else child.kill();
-      }, whole + (limit < COMMAND_LIMIT ? limit : 30_000));
+      const timer = stopAfter(child, { from, ms: whole + (limit < COMMAND_LIMIT ? limit : 30_000) }, () => { killed = true; });
     });
-    for (const line of stdout.match(/left running, not surely ours: .*/g) ?? []) console.log(line);
+    for (const line of stdout.match(/(left running, not surely ours|not known to have ended|could not list, may have left something under).*/g) ?? []) console.log(line);
     // Each result with the details that follow it.
     const slow = /stopped by its time limit|test timed out after/;
     const results = [...stdout.matchAll(/^\s*(not )?ok \d+ - (.+?)\r?$([^]*?)(?=^\s*(?:not )?ok \d+ - |(?![^]))/gm)];

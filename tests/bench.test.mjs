@@ -3,12 +3,13 @@ import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ARMS, PLUGINS, REPLY, finishMenu, pluginRoot } from '../bench/arms.mjs';
-import { leftBy } from '../bench/in-time.mjs';
+import { endLeft, leftBy, stopAfter } from '../bench/in-time.mjs';
 import { report } from '../bench/report.mjs';
 import { artifacts, asks, changedCode, missingCommands, notRun, parseOptions, planRuns, rejudge, rerunCommands, riskTests, runOne, sawFolder, score, scoreText, summarize, takeTree, visibleTests } from '../bench/run.mjs';
 import { runPool, runSession } from '../bench/session.mjs';
@@ -455,7 +456,7 @@ test('a solution that never ends does not hold the score', async (t) => {
 });
 
 test('only what a command started is ended: a number that Windows gave again proves nothing', () => {
-  const one = (id, parent, created) => ({ id, parent, created, command: `p${id}` });
+  const one = (id, parent, created) => ({ id, parent, created, name: `p${id}` });
   const list = [
     one(10, 7, 150), one(11, 10, 160), one(12, 11, 160), // ours, down to the third level, also with equal dates
     one(20, 7, 20), one(21, 20, 170), // an old program of the user under our number, with a new child
@@ -470,6 +471,44 @@ test('only what a command started is ended: a number that Windows gave again pro
   // Processes that name each other as parent do not hold it.
   assert.deepEqual(leftBy([one(10, 7, 150), one(11, 10, 150), one(10, 11, 150)], { id: 7, from: 100, to: 200 }).end.map(({ id }) => id), [10, 11]);
   assert.deepEqual(leftBy([], { id: 7, from: 1, to: 2 }), { end: [], doubt: [] });
+  // Session 500 ran from 1000 to 2000. Then Windows gave 500 to a program of the user, which started 600 and 601.
+  const reused = leftBy([one(501, 500, 1500), one(500, 1, 5000), one(600, 500, 5100), one(601, 500, 5200)], { id: 500, from: 1000, to: 2000 });
+  assert.deepEqual([reused.end, reused.doubt].map((some) => some.map(({ id }) => id)), [[501], [600, 601]]);
+});
+
+test('the time in which a program could start others ends when it exits, not at the time limit', async () => {
+  const at = async (exits) => {
+    const child = Object.assign(new EventEmitter(), { pid: 500, kill() {} });
+    const from = Date.now();
+    if (exits) setTimeout(() => child.emit('exit'), 20);
+    const command = await new Promise((resolve) => stopAfter(child, { from, ms: 300, clean: resolve, stop() {} }, () => {}));
+    return command.to - from;
+  };
+  assert.ok(await at(true) < 200);
+  assert.ok(await at(false) >= 290);
+  for (const file of ['run', 'session']) assert.match(read(ROOT, `bench/${file}.mjs`), /stopAfter\(child/);
+});
+
+test('ending leftovers: the program itself is always stopped, and what is not known to have ended is said, without command lines', (t) => {
+  const lines = [];
+  t.mock.method(console, 'log', (line) => lines.push(line));
+  const command = { id: 7, from: 100, to: 200 };
+  const tryWith = (ask) => { let stops = 0; const asked = []; lines.length = 0; endLeft(command, () => stops++, (script) => { asked.push(script); return ask(asked.length, script); }); return { stops, asked, lines: [...lines] }; };
+  for (const answer of [{ error: new Error('ETIMEDOUT'), stdout: '[{"id":10,"parent":7,"created":150,"name":"a"}]' }, { stdout: '' }, { stdout: '[]' }, { stdout: '[{"id":10' }]) {
+    const { stops, asked, lines: said } = tryWith(() => answer);
+    assert.deepEqual([stops, asked.length, said], [1, 1, ['could not list, may have left something under 7']]);
+  }
+  assert.throws(() => endLeft(command, () => lines.push('stopped'), () => { throw new Error('x'); }));
+  assert.equal(lines.at(-1), 'stopped');
+  const list = [...[10, 11, 12].map((id) => ({ id, parent: 7, created: 150, name: 'node.exe' })), { id: 20, parent: 7, created: 900, name: 'editor.exe' }];
+  const some = tryWith((n) => ({ stdout: n === 1 ? JSON.stringify(list) : 'ended 10\r\ngone 11\r\n' }));
+  assert.deepEqual([some.stops, some.lines], [1, ['left running, not surely ours: 20 editor.exe', 'not known to have ended: 12 node.exe']]);
+  // The command line is not even asked for: it can hold keys.
+  assert.doesNotMatch(some.asked[0], /CommandLine/);
+  // Windows takes at most 32767 characters.
+  const many = tryWith((n, script) => ({ stdout: n === 1 ? JSON.stringify(Array.from({ length: 3000 }, (_, i) => ({ id: 4_000_000 + i, parent: 7, created: 150, name: 'x' }))) : [...script.matchAll(/@\((\d+),/g)].map(([, id]) => `ended ${id}`).join('\n') }));
+  assert.deepEqual(many.lines, []);
+  assert.ok(many.asked.length > 2 && many.asked.every(({ length }) => length < 30_000));
 });
 
 test('nothing ends processes by number and family', () => {

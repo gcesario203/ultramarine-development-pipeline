@@ -3,12 +3,13 @@
 import { spawnSync } from 'node:child_process';
 
 const LIMIT = Number(process.env.CHECK_LIMIT_MS ?? 60_000);
-const powershell = (script) => spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8', maxBuffer: 2 ** 26, windowsHide: true }).stdout ?? '';
+const powershell = (script) => spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8', timeout: 30_000, maxBuffer: 2 ** 26, windowsHide: true });
 
-// Every process now: { id, parent, created, command }, with `created` in milliseconds.
-export function processes() {
-  const out = powershell(`ConvertTo-Json -Compress @(Get-CimInstance Win32_Process | Where-Object { $_.CreationDate } | ForEach-Object { [pscustomobject]@{ id = $_.ProcessId; parent = $_.ParentProcessId; created = ([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds(); command = "$($_.Name) $($_.CommandLine)" } })`);
-  try { return JSON.parse(out); } catch { return []; } // nothing known, nothing ended
+// Every process now: { id, parent, created, name }, with `created` in milliseconds, or nothing when Windows did not say. No command lines: they can hold keys.
+export function processes(ask = powershell) {
+  const { error, stdout } = ask(`ConvertTo-Json -Compress @(Get-CimInstance Win32_Process | Where-Object { $_.CreationDate } | ForEach-Object { [pscustomobject]@{ id = $_.ProcessId; parent = $_.ParentProcessId; created = ([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds(); name = $_.Name } })`);
+  if (error) return undefined;
+  try { const list = JSON.parse(stdout); return list.length ? list : undefined; } catch { return undefined; }
 }
 
 // What a command left, given its number and the time just before and just after it ran. Windows gives the number of a process that ended to another one and
@@ -27,16 +28,37 @@ export function leftBy(list, { id, from, to }) {
   return left;
 }
 
-// Ends exactly these. An open handle keeps the number from going to another process between the last look at the date and the end.
-function end(list) {
-  if (!list.length) return [];
-  const out = powershell(list.map(({ id, created }) => `try { $p = [Diagnostics.Process]::GetProcessById(${Number(id)}); $null = $p.Handle; if (([DateTimeOffset]$p.StartTime).ToUnixTimeMilliseconds() -eq ${Number(created)}) { $p.Kill() } else { 'other ${Number(id)}' } } catch [ArgumentException] { } catch { 'other ${Number(id)}' }`).join('\n'));
-  return list.filter(({ id }) => new RegExp(`^other ${id}\\r?$`, 'm').test(out));
+// Ends exactly these, and returns the ones not known to have ended. An open handle keeps the number from going to another process between the last look at
+// the date and the end. In parts, because Windows limits the length of a command.
+function end(list, ask) {
+  const missing = [];
+  for (let i = 0; i < list.length; i += 500) {
+    const part = list.slice(i, i + 500);
+    const { stdout } = ask(`foreach ($one in @(${part.map(({ id, created }) => `@(${Number(id)},${Number(created)})`).join()}${part.length === 1 ? ',$null' : ''})) { if (-not $one) { continue }; $id = $one[0]; try { $p = [Diagnostics.Process]::GetProcessById($id); $null = $p.Handle; if (([DateTimeOffset]$p.StartTime).ToUnixTimeMilliseconds() -eq $one[1]) { $p.Kill(); "ended $id" } } catch [ArgumentException] { "gone $id" } catch { } }`);
+    const done = new Set([...(stdout ?? '').matchAll(/^(?:ended|gone) (\d+)\r?$/gm)].map(([, id]) => Number(id)));
+    missing.push(...part.filter(({ id }) => !done.has(id)));
+  }
+  return missing;
 }
-export function endLeft(command, stop = () => {}) {
-  const { end: ours, doubt } = leftBy(processes(), command);
-  stop();
-  for (const { id, command: text } of [...doubt, ...end(ours)]) console.log(`left running, not surely ours: ${id} ${text.replace(/\s+/g, ' ').slice(0, 200)}`);
+// `stop` ends the command itself, after the list, which still shows who started whom, and also without a list.
+export function endLeft(command, stop = () => {}, ask = powershell) {
+  let list;
+  try { list = processes(ask); } finally { stop(); }
+  if (!list) return console.log(`could not list, may have left something under ${command.id}`);
+  const { end: ours, doubt } = leftBy(list, command);
+  for (const { id, name } of doubt) console.log(`left running, not surely ours: ${id} ${name}`);
+  for (const { id, name } of end(ours, ask)) console.log(`not known to have ended: ${id} ${name}`);
+}
+// The time limit of a program started at `from`. One that exited can have its output held open by something it started, while its number is already free.
+export function stopAfter(child, { from, ms, stop = () => child.kill(), clean = endLeft }, late) {
+  let ended;
+  child.on('exit', () => { ended = Date.now(); });
+  // After a pause of this process the timer comes before the news of an exit, which `setImmediate` lets in.
+  return setTimeout(() => setImmediate(() => {
+    if (process.platform === 'win32') clean({ id: child.pid, from, to: ended ?? Date.now() }, stop);
+    else stop();
+    late();
+  }), ms);
 }
 
 // A text runs in a shell; a list is a program and its arguments. A command stopped by its limit measured nothing yet: the runner knows this message.
@@ -47,6 +69,7 @@ export function run(command, options) {
   const to = Date.now();
   if (result.error?.code !== 'ETIMEDOUT') return result;
   // On Windows only the program itself was stopped, such as the shell, and what it started goes on.
-  if (process.platform === 'win32') endLeft({ id: result.pid, from, to });
+  // One that had exited by itself did so at a time nobody noted, so nothing under its number is surely ours.
+  if (process.platform === 'win32') endLeft({ id: result.pid, from, to: result.signal ? to : from - 1 });
   throw new Error('stopped by its time limit');
 }

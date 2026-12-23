@@ -2,14 +2,14 @@ import test, { describe } from 'node:test';
 import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ARMS, PLUGINS, REPLY, finishMenu, pluginRoot } from '../bench/arms.mjs';
-import { endLeft, leftBy, stopAfter } from '../bench/in-time.mjs';
+import { endLeft, leftBy, run as runInTime, stopAfter } from '../bench/in-time.mjs';
 import { report } from '../bench/report.mjs';
 import { artifacts, asks, changedCode, missingCommands, notRun, parseOptions, planRuns, rejudge, rerunCommands, riskTests, runOne, sawFolder, score, scoreText, summarize, takeTree, visibleTests } from '../bench/run.mjs';
 import { runPool, runSession } from '../bench/session.mjs';
@@ -487,6 +487,27 @@ test('the time in which a program could start others ends when it exits, not at 
   assert.ok(await at(true) < 200);
   assert.ok(await at(false) >= 290);
   for (const file of ['run', 'session']) assert.match(read(ROOT, `bench/${file}.mjs`), /stopAfter\(child/);
+});
+
+// A program that ends at once and leaves another one holding its output for 9 s, which then ends by itself.
+const HOLDS = ['-e', "require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 9000)'], { stdio: 'inherit', detached: true }).unref()"];
+test('an output that a leftover holds open does not block who waits for the program', async () => {
+  const from = Date.now();
+  let timer;
+  await new Promise((resolve) => {
+    const child = execFile(process.execPath, HOLDS, resolve);
+    timer = stopAfter(child, { from, ms: 1000, clean: (_, stop) => stop(), stop() {} }, () => {});
+  });
+  clearTimeout(timer);
+  assert.ok(Date.now() - from < 8000, String(Date.now() - from));
+});
+
+test('a program that exited while its output was held open is said, also when nothing else is found', (t) => {
+  const lines = [];
+  t.mock.method(console, 'log', (line) => lines.push(line));
+  assert.throws(() => runInTime([process.execPath, ...HOLDS], { timeout: 1500 }), /stopped by its time limit/);
+  assert.match(lines[0], /^exited, but its output was held open: may have left something under \d+$/);
+  assert.match(read(ROOT, 'bench/run.mjs'), /stdout\.match\(.*exited, but its output was held open/);
 });
 
 test('ending leftovers: the program itself is always stopped, and what is not known to have ended is said, without command lines', (t) => {

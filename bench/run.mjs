@@ -312,7 +312,7 @@ async function check(tree, from, to, only, named, limit = COMMAND_LIMIT) {
       const child = execFile(process.execPath, ['--test', '--test-reporter=tap', '--test-force-exit', `--test-timeout=${whole}`, ...(pattern ? [`--test-name-pattern=${pattern}`] : []), ...files.map((file) => `${to}/${file}`)], { cwd, env, encoding: 'utf8', maxBuffer: 2 ** 26 }, (error, out) => { clearTimeout(timer); resolve(out ?? ''); });
       const timer = stopAfter(child, { from, ms: whole + (limit < COMMAND_LIMIT ? limit : 30_000) }, () => { killed = true; });
     });
-    for (const line of stdout.match(/(left running, not surely ours|not known to have ended|could not list, may have left something under).*/g) ?? []) console.log(line);
+    for (const line of stdout.match(/(left running, not surely ours|not known to have ended|could not list, may have left something under|exited, but its output was held open).*/g) ?? []) console.log(line);
     // Each result with the details that follow it.
     const slow = /stopped by its time limit|test timed out after/;
     const results = [...stdout.matchAll(/^\s*(not )?ok \d+ - (.+?)\r?$([^]*?)(?=^\s*(?:not )?ok \d+ - |(?![^]))/gm)];

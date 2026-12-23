@@ -53,11 +53,14 @@ export function endLeft(command, stop = () => {}, ask = powershell) {
 export function stopAfter(child, { from, ms, stop = () => child.kill(), clean = endLeft }, late) {
   let ended;
   child.on('exit', () => { ended = Date.now(); });
-  // After a pause of this process the timer comes before the news of an exit, which `setImmediate` lets in.
+  // An exit noted late does no harm: Windows does not give the number again while Node holds the handle, and Node notes the exit in the step that releases it.
+  // `setImmediate` only lets in the news of an exit that came during a pause of this process.
   return setTimeout(() => setImmediate(() => {
     if (process.platform === 'win32') clean({ id: child.pid, from, to: ended ?? Date.now() }, stop);
     else stop();
     late();
+    // Something that was left running may hold the output open, and the program would never count as closed.
+    setTimeout(() => { child.stdout?.destroy(); child.stderr?.destroy(); }, 5000).unref();
   }), ms);
 }
 
@@ -70,6 +73,7 @@ export function run(command, options) {
   if (result.error?.code !== 'ETIMEDOUT') return result;
   // On Windows only the program itself was stopped, such as the shell, and what it started goes on.
   // One that had exited by itself did so at a time nobody noted, so nothing under its number is surely ours.
+  if (!result.signal) console.log(`exited, but its output was held open: may have left something under ${result.pid}`);
   if (process.platform === 'win32') endLeft({ id: result.pid, from, to: result.signal ? to : from - 1 });
   throw new Error('stopped by its time limit');
 }

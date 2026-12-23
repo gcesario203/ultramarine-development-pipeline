@@ -32,11 +32,7 @@ export function runSession({ args, prompt, cwd, minutes, command = CLAUDE }) {
     let stderr = '';
     let timedOut = false;
     const stop = () => (process.platform === 'win32' ? child.kill() : process.kill(-child.pid, 'SIGKILL'));
-    const timer = stopAfter(child, { from, ms: minutes * 60_000, stop }, () => {
-      timedOut = true;
-      // Something that was left running may hold the output open.
-      setTimeout(() => { child.stdout.destroy(); child.stderr.destroy(); }, 5000).unref();
-    });
+    const timer = stopAfter(child, { from, ms: minutes * 60_000, stop }, () => { timedOut = true; });
     child.stdout.setEncoding('utf8').on('data', (data) => { stdout += data; });
     child.stderr.setEncoding('utf8').on('data', (data) => { stderr += data; });
     child.stdin.on('error', () => {}); // the session ended before it read the prompt

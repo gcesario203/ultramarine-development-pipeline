@@ -1,6 +1,6 @@
 ---
 name: execute
-description: Execution phase of Ultramarine. Use when the user asks to execute, implement or continue a planned Mission. Does the approved tasks, has them reviewed and records the evidence.
+description: Execution phase of Ultramarine. Use when the user asks to execute, implement or continue a planned Mission. Does the approved tasks, has them reviewed and records evidence.
 ---
 
 # Execute
@@ -20,7 +20,7 @@ If the gate, run from the root, fails or cannot run, change no code, say which s
 
 If the Mission has no branch yet (`working tree`, or a branch whose name does not end with the slug), in this order, before any code:
 
-1. Uncommitted changes in the files of the tasks are the user's: stop and say which.
+1. Look for uncommitted changes in the files of the tasks. They are the user's: stop and say which.
 2. Create the branch from its base: the one in the `Base:` line of the plan or, without it, the default branch. The name ends with the slug (the file name without the date), after this project's prefix. If you cannot, stop and say so.
 3. Set `state: executing` and commit the Mission file alone.
 
@@ -58,7 +58,7 @@ Log each failure: a check that does not pass once the task was considered ready,
 
 With all tasks committed, dispatch one `ultramarine:reviewer`. Add `ultramarine:security-reviewer` only if the change touches authentication, personal data, upload or an exposed endpoint, or affects how money is calculated, charged, moved or stored; only displaying amounts does not count. Pass them the `strong` model. Give them only:
 
-- the command that shows the diff from the same base: `git diff <base>...HEAD -- ":/" ":(top,exclude)docs/ultramarine"`
+- the diff command, from the same base: `git diff <base>...HEAD -- ":/" ":(top,exclude)docs/ultramarine"`
 - the criteria, copied
 - the accepted decisions, copied: approach and assumptions
 

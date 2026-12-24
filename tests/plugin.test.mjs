@@ -125,7 +125,7 @@ test('outside a Mission, questions.md gives only how to ask: plan, rounds and Mi
   const titles = [...questionsText.matchAll(/^## (.+)$/gm)].map(([, title]) => title);
   assert.equal(titles[0], 'How to ask');
   for (const title of titles.slice(1)) assert.match(title, /\(Mission\)$/, title);
-  assert.doesNotMatch(section(questionsText, '## How to ask'), /plan|round|Mission file/i);
+  assert.doesNotMatch(section(questionsText, '## How to ask'), /\bplan\b|\brounds?\b|Mission file/i);
 });
 
 test('a business question lets the user say what they know before any recommendation, and a bare yes settles it not', () => {

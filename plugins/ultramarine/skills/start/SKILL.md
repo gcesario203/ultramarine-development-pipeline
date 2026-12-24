@@ -1,6 +1,6 @@
 ---
 name: start
-description: Entry point of the Ultramarine pipeline. Use when the user asks for a change, fix, feature or whole system through Ultramarine, or wants to resume an open Mission.
+description: Entry point of Ultramarine. Use when the user asks for a change, fix, feature or whole system through Ultramarine, or wants to resume an open Mission.
 ---
 
 # Start
@@ -21,7 +21,7 @@ If the message resumes a Mission or Campaign, or brings the result of a pending 
 
 Start low; go up only for a reason you can name. The one floor: a change that touches authentication, personal data or a migration, or affects how money is calculated, charged, moved or stored, is at least a Mission, whatever its size.
 
-Changing only an amount's display does not count, unless the number itself changes (rounding, currency conversion, hiding or summing amounts). Check: if the displayed value feeds a calculation or is stored, the floor applies; if the code cannot tell, as with a file another system reads, ask.
+Changing only an amount's display does not count, unless the number itself changes (rounding, currency conversion, hiding or summing amounts). First check who uses the displayed value: if it feeds a calculation or is stored, the floor applies; if the code cannot tell, as with a file another system reads, ask.
 
 Before a Mission or Campaign, if `git log -1` fails, ask to create the repository, a `.gitignore` and a commit, and wait for a yes before anything else.
 
@@ -47,15 +47,15 @@ Each line has state, branch or `working tree`, path and title of the current cop
 
 - **Result of a pending check** (`partial`): invoke `ultramarine:finish`.
 - **Unfinished delivery**: a closed Mission marked `uncommitted`, or `not pushed` when its `authorizes` includes push. Say so, invoke `ultramarine:finish` and go on.
-- **Open Mission** (`draft`, `approved`, `executing`, `stopped`): tell the user its title and state, offer to resume, and wait.
+- **Open Mission** (`draft`, `approved`, `executing`, `stopped`): give its title and state, offer to resume, and wait.
 
 To resume:
 
 - `draft`: `ultramarine:define` if the criteria are incomplete or `route: full` has no plan, otherwise `ultramarine:plan`
 - `approved` or `executing`: `ultramarine:execute`, even if every criterion has a result
-- `stopped`: `ultramarine:finish` if the Log says a named person accepted the blocker. Otherwise say why it stopped, then `ultramarine:plan` and a new sign-off or, if a blocker remained after the review, `ultramarine:execute`, which records who accepts it
+- `stopped`: `ultramarine:finish` if the Log says a named person accepted the blocker. Otherwise say why it stopped, then `ultramarine:plan` and a new sign-off or, if a blocker remained after the review, `ultramarine:execute`, which records a named person's acceptance
 
-If the newest Mission is `done` or `partial` and no Log says whether defects appeared after it, ask once, outside the question limit, in the new Mission's first message with questions. Log the answer in the new file once it exists, never the old one:
+If the newest Mission is `done` or `partial` and no Log says whether defects appeared after it, ask once, outside the question limit, in the new Mission's first message that asks something. Log the answer in the new file once it exists, never the old one:
 
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" log "<new file>" <<'EOF'
@@ -80,7 +80,7 @@ Code changes only in `execute`, after the sign-off.
 A Campaign only divides the work, without code.
 
 1. If the repository has code, invoke `ultramarine:recon`.
-2. Show a first list of Missions with the questions that could change it, up to 3 rounds, asked as *How to ask* in `${CLAUDE_PLUGIN_ROOT}/references/questions.md` says. Then wait.
+2. Show a first list of Missions with the questions that could change it, up to 3 rounds, asked as *How to ask* in `${CLAUDE_PLUGIN_ROOT}/references/questions.md` says.
 3. Write `docs/ultramarine/campaigns/<YYYY-MM-DD>-<slug>.md`: the goal, what stays out, assumptions and a table `| Mission | Slug | Depends on |`. Each Mission must fit one cycle of the phases.
 4. Ask for approval, the approver's name and whether to commit this index on the default branch. A plain yes approves the list; do not ask the name again. Write in it the date and name, or that none was given. Commit it alone, only with a yes to that, and stop.
 

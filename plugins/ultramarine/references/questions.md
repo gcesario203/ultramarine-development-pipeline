@@ -4,7 +4,7 @@ For every skill that asks the user something. Outside a Mission (a Patrol, a Cam
 
 ## How to ask
 
-Send the questions in one message, numbered, at most 5; related ones that one answer settles share a number. Each says in a few words why it matters and what you will do without an answer. After them, say what stays open and what you will assume. Then wait.
+Send the questions in one message, numbered, at most 5; related ones that one answer settles share a number. Each says in a few words why it matters and what you will do without an answer. After them, say what stays open and what you will assume. Outside a Mission, wait for the answer; inside one, the phase says when.
 
 - **Business choice or fact**: first ask openly what the user knows or wants, in their words, so that nothing they know hides behind your option. Then, for a choice only, what you recommend if they do not know, and why, and the other options you see. A fact gets no value; a number, duration or limit that the user can tell is a fact, even when it is a business rule.
 - **Technical choice**, only where a skill makes it the user's: the options, and the one you recommend and why.
@@ -65,7 +65,7 @@ Whoever writes the Mission file after a round adds a line for each round at the 
 
 ## How it enters the Mission file (Mission)
 
-- **Decision answered** with what the user knows or wants: settled. The criteria carry it.
+- **Decision answered** with what the user knows or wants, or a technical choice answered by "yes" or "follow your defaults": settled. The criteria carry it, and Assumptions says which ones took your default.
 - **Business choice answered only by "yes" or "follow your defaults"**: `Decision: (yes only)` under Assumptions, with your recommendation, which the user did not confirm. It is not settled: the request for the sign-off shows it.
 - **Decision skipped** while others were answered, or left in **Still open**: `Decision:` under Assumptions, with the answer you recommend and what changes if it is another.
 - **Fact answered with "I do not know"**: settled as unknown. Assumptions has what is assumed and what changes if it is wrong.

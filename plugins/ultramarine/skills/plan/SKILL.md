@@ -7,7 +7,7 @@ description: Planning phase of Ultramarine. Use when a Mission has its criteria 
 
 No code changes in this phase.
 
-Find the Mission: `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" list --all` prints them. Failing that, look in `docs/ultramarine/missions/`. If more than one fits, ask. If it is on another branch, switch before editing; if uncommitted changes block that, stop and say which.
+Find the Mission: `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" list --all` prints them. If it cannot run, look in `docs/ultramarine/missions/`. If more than one fits, ask. If it is on another branch, switch before editing; if uncommitted changes block that, stop and say which.
 
 - **`draft` without a plan**: start here.
 - **`draft` with the plan written**: start at "Gaps the change opens".

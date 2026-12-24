@@ -9,7 +9,7 @@ Carry out the approved plan and answer each criterion with evidence. Work to the
 
 ## Sign-off and branch
 
-Find the Mission, asking if more than one fits. If it has a branch, switch to it; if uncommitted changes block the switch, stop and say which. Then run the gate, also when resuming:
+Find the Mission; if more than one fits, ask. If it has a branch, switch to it; if uncommitted changes block the switch, stop and say which. Then run the gate, also when resuming:
 
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" list
@@ -58,11 +58,11 @@ Log each failure: a check that does not pass once the task was considered ready,
 
 With all tasks committed, dispatch one `ultramarine:reviewer`. Add `ultramarine:security-reviewer` only if the change touches authentication, personal data, upload or an exposed endpoint, or affects how money is calculated, charged, moved or stored; only displaying amounts does not count. Pass them the `strong` model. Give them only:
 
-- the diff command, from the same base: `git diff <base>...HEAD -- ":/" ":(top,exclude)docs/ultramarine"`
+- the command that shows the diff from the same base: `git diff <base>...HEAD -- ":/" ":(top,exclude)docs/ultramarine"`
 - the criteria, copied
 - the accepted decisions, copied: approach and assumptions
 
-Omit how the work went. Log the verdict and the notes, which cause no work. Fix any blockers in one round, run the checks and commit. Then send the reviewer that raised each one only that blocker and the diff of the fix. There is no second round. If the review cannot run, log it and tell the user.
+Leave out how the work went. Log the verdict and the notes, which cause no work. Fix any blockers in one round, run the checks and commit. Then send the reviewer that raised each one only that blocker and the diff of the fix. There is no second round. If the review cannot run, log that and tell the user.
 
 ## Result
 

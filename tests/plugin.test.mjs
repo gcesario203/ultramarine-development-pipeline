@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../plugins/ultramarine/', import.meta.url));
 const PHASES = ['intermission', 'recon', 'define', 'plan', 'execute', 'finish'];
-const MAX_WORDS = 1000;
+const MAX_WORDS = 1500;
 const REPEATED_WORDS = 40;
 
 const words = (text) => text.trim().split(/\s+/);

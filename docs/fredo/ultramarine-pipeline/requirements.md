@@ -51,7 +51,7 @@ O Ultramarine substitui esse fluxo por skills próprias, guiadas pela doutrina T
 - Q31 — 2026-12-23, versão 1.1.0: personagens só na conversa: Guilliman é a voz da sessão principal, `reviewer` é o Bibliotecário, os agentes de segurança são o Capelão e os Guias são o Codex; o Visto continua só do usuário, documentos seguem em linguagem normal e "sem roleplay" desliga — aprovado pelo usuário (nome não informado)
 - Q32 — 2026-12-23, versão 1.1.0: Missão ou Campanha nova abre com o desenho do arquivo enviado pelo usuário e o nome ULTRAMARINE; Patrulha e retomada não mostram — aprovado pelo usuário (nome não informado)
 - Q33 — 2026-12-23, versão 1.1.1: um fato que só o usuário sabe não recebe valor recomendado nem é respondido pelo "sim" a tudo; a sabatina pergunta o que já foi combinado ou enviado fora do repositório; o plano de uma tela nova usa as decisões do `ui-ux-handler`; uma correção pequena que muda um critério de uma Missão fechada entra no Log dela — correções pedidas pelo usuário (nome não informado); texto de RF-3/C1 redigido pelo agente, a confirmar pelo usuário
-- Q34 — 2026-12-23, versão 1.1.2: a Intermissão pergunta o que está em aberto antes de escrever o plano e, com as respostas, segue pela rota direta; o fluxo completo fica para pedidos vagos — aprovado pelo usuário (nome não informado); texto de RF-15/C1, C2, C4 e C5, de RF-2/C1 e da contagem de rodadas em RF-3/C1 redigido pelo agente, a confirmar pelo usuário
+- Q34 — 2026-12-23, versão 1.1.2: a Intermissão pergunta o que está em aberto antes de escrever o plano e, com as respostas, segue pela rota direta; o fluxo completo fica para quando não dá para saber o resultado ou cabe mais de uma área; um pedido pequeno e claro, em que tudo tem padrão seguro, não é interrompido: as escolhas vêm no topo do pedido de Visto — aprovado pelo usuário (nome não informado); texto de RF-15/C1, C2, C4 e C5, de RF-2/C1 e da contagem de rodadas em RF-3/C1 redigido pelo agente, a confirmar pelo usuário
 
 ## Requisitos funcionais (Histórias com Cenários)
 
@@ -61,14 +61,14 @@ RF-1 — Como dev, quero uma entrada única, para não escolher skill
 - RF-1/C3 — Dado "Faça um CRM" Quando peço Então recebo a lista de Missões para aprovar, sem código escrito
 
 RF-15 — Como dev, quero uma Intermissão, para um pedido claro não pagar o fluxo inteiro
-- RF-15/C1 — Dada uma Missão com pedido claro, ou com as perguntas da Intermissão já respondidas, Quando ela termina Então recebo uma única mensagem com entendimento, critérios, suposições e riscos, e meu Visto leva direto à Execução
-- RF-15/C2 — Dado um pedido vago, ou em que cabe mais de um resultado ou área, Quando a Intermissão termina Então o fluxo completo começa, com o motivo na tela
+- RF-15/C1 — Dada uma Missão com pedido claro, ou com as perguntas da Intermissão já respondidas, Quando ela termina Então recebo uma única mensagem com entendimento, critérios, suposições e riscos, com as escolhas de padrão seguro de um pedido pequeno no topo, marcadas como novas, e meu Visto leva direto à Execução
+- RF-15/C2 — Dado um pedido cujo resultado não dá para saber, ou em que cabe mais de uma área, Quando a Intermissão termina Então o fluxo completo começa, com o motivo na tela
 - RF-15/C3 — Dada uma Missão direta Quando surge na Execução uma decisão em aberto Então ela para e volta ao Planejamento, com novo Visto
-- RF-15/C4 — Dado um pedido com resultado definido e escolhas em aberto Quando a Intermissão lê o pedido Então recebo uma única mensagem curta com até 5 perguntas, na ordem: regras e limites de negócio que ninguém disse, fatos que só eu tenho, quem mais é afetado; com o que será feito sem resposta e, à parte, as escolhas técnicas e o que será suposto, antes de existir plano ou arquivo da Missão
+- RF-15/C4 — Dado um pedido, mesmo vago, em uma única área conhecida, com algo em aberto sem padrão seguro Quando a Intermissão lê o pedido Então recebo uma única mensagem curta com até 5 perguntas, na ordem: regras e limites de negócio que ninguém disse, fatos que só eu tenho, quem mais é afetado; com o que será feito sem resposta e, à parte, as escolhas técnicas e o que será suposto, antes de existir plano ou arquivo da Missão
 - RF-15/C5 — Dada uma escolha de negócio descoberta só no planejamento Quando recebo o pedido de Visto Então ela aparece no topo, marcada como nova
 
 RF-2 — Como dev, quero Reconhecimento, para o agente conhecer o terreno
-- RF-2/C1 — Dado um projeto sem mapa Quando inicio uma Missão Então `recon.md` é criado e pede minha confirmação; exceção: a rota direta (RF-15/C1), de um pedido claro ou com as perguntas da Intermissão já respondidas, não cria mapa
+- RF-2/C1 — Dado um projeto sem mapa Quando inicio uma Missão Então `recon.md` é criado e pede minha confirmação; exceção: a rota direta (RF-15/C1), de um pedido claro ou, mesmo vago, com as perguntas da Intermissão já respondidas, não cria mapa
 - RF-2/C2 — Dado um mapa existente Quando inicio outra Missão Então só a área tocada é conferida
 
 RF-3 — Como dev, quero uma sabatina curta, para definir o que é resolver

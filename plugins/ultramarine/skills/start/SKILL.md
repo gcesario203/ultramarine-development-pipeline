@@ -68,7 +68,7 @@ First, be on the default branch: the Mission branch starts there. Stay only if t
 
 Invoke these with the Skill tool, stopping only for a person's answer.
 
-1. `ultramarine:intermission`: asks what is open, then goes to the sign-off; a vague request, through `ultramarine:recon`, `ultramarine:define` and `ultramarine:plan`
+1. `ultramarine:intermission`: asks what is open, then the sign-off; an unknown result or area, through `ultramarine:recon`, `ultramarine:define` and `ultramarine:plan`
 2. `ultramarine:execute`
 3. `ultramarine:finish`
 

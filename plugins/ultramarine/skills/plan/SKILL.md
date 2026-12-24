@@ -41,7 +41,7 @@ T1 | src/a.mjs, test/a.test.mjs | depends on: none | tier: light | proves C1
 
 Tiers: `light` leaves nothing to decide, `standard` needs judgment, `strong` has a costly mistake or an uncertain path. Copy the models line from `recon.md` to `models`.
 
-Doubts that would change something go to Assumptions, with what changes if wrong. A business choice nobody was asked about enters only if discovered while planning, as `Decision: (new)`.
+Doubts that would change something go to Assumptions, with what changes if wrong. A business choice nobody was asked about enters only as `${CLAUDE_PLUGIN_ROOT}/references/questions.md` allows: `Decision: (new)`.
 
 ## Review once
 

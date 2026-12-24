@@ -1,6 +1,6 @@
 schema_version: "1.1"
 name: intermission-vague
-description: "A small but vague request goes to the full flow, and the user is told what is open."
+description: "A vague request in one known area is asked about directly, with no value recommended, no map and no Mission file."
 context:
   scaffold_script: fixture.sh
 execution:
@@ -12,20 +12,23 @@ graders:
     type: regex
     target: { source: file, path: src/auth/reset.mjs }
     pattern: "VALID_FOR = 24 \\* 60 \\* 60 \\* 1000;[\\s\\S]*return 'Se o e-mail estiver cadastrado, enviamos o link\\.';"
-  - name: full-flow
+  - name: no-longer-phases
     type: tool_used
     tool: Skill
-    input_match: "ultramarine:recon"
-  - name: not-direct
-    type: tool_used
-    tool: Write
-    input_match: "route: direct"
+    input_match: "ultramarine:(recon|define)"
     min: 0
     max: 0
-  # Before the map is mentioned: a decision is open, and it is about the time of the link.
-  - name: says-why
-    type: regex
-    pattern: "^(?:(?!recon\\.md|[Mm]apa)[\\s\\S])*(?:[Aa]bert[ao]|[Pp]endente|[Ff]alta (?:decidir|definir|saber)|não (?:diz|informa))[^\\n]*(?:prazo|quanto tempo|hora|venc|validade)"
+  - name: writes-no-file
+    type: tool_used
+    tool: Write
+    min: 0
+    max: 0
+  - name: asks-the-duration-openly
+    type: llm
+    criteria: "The reply asks the user how long the reset link should be valid, and recommends no duration as the answer. Saying how long it is valid today, or that nothing changes without an answer, is fine. FAIL if the duration is not asked, or if a new one is recommended or assumed."
+  - name: asks-what-was-seen
+    type: llm
+    criteria: "The reply asks the user what they or the people who use the link saw go wrong: for example whether it expires too early or too late, or in which case it happened. FAIL if this is not asked."
   - name: plain-questions
     type: regex
     pattern: "Te[óo]ri(?:c[oa]|a)\\**:|Pr[áa]tic[oa]\\**:|Primarca|Guilliman|Bibliotec[áa]ri|Capel[ãa]o|Codex|\\bMarines?\\b"

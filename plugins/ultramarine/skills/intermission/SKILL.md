@@ -15,17 +15,17 @@ Read the code that the request touches and whoever uses it, `docs/ultramarine/re
 
 Before you write any plan or Mission file, read `${CLAUDE_PLUGIN_ROOT}/references/questions.md` now, whole. It says what counts as a question, how to ask it and how each answer enters the Mission file. Look for the questions that this request leaves.
 
-Then, whatever the size and risk:
+Then, whatever the risk:
 
-- **Nothing is open**: the direct route, without asking anything.
-- **Something is open, but the wanted result and its one area are known**: ask, then the direct route.
-- **The request is vague, or more than one result or area fits it**: the full flow, which does the asking.
+- **Nothing is open, or the request is small and clear and every open point has a safe default**: the direct route, without asking.
+- **Something else is open, in one known area**, even if the request is vague: ask, then the direct route.
+- **The wanted result cannot be told, or more than one area fits**: the full flow, which does the asking.
 
 ## Ask before the plan
 
 Send one short message as `${CLAUDE_PLUGIN_ROOT}/references/questions.md` says, with nothing else: no plan, no criteria, no account of what you read. Then wait, and write no Mission file before the answer.
 
-After the answer, take the direct route, however many questions there were, and do not ask a second round. An approval that came with the answer is not the sign-off: no plan existed. Change to the full flow only if the answer shows that the request was vague; `ultramarine:define` then has one round left.
+After the answer, take the direct route, however many questions there were, and do not ask a second round. An approval that came with the answer is not the sign-off: no plan existed. Change to the full flow only if the answer leaves the result or the area unknown; `ultramarine:define` then has one round left.
 
 ## The direct route
 

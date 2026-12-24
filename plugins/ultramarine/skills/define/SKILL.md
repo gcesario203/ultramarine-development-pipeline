@@ -13,11 +13,11 @@ Read `docs/ultramarine/recon.md` (invoke `ultramarine:recon` first if it is miss
 
 Read `${CLAUDE_PLUGIN_ROOT}/references/questions.md` now, whole, unless you read it in this conversation. It says what counts as a question, how to ask it, how many rounds there are and how each answer enters the Mission file.
 
-Look for gaps in five places: actors, data, artifacts (screens, files, endpoints), non-functional requirements, and out of scope. When the plan can close a gap that this change opens, write the criterion and say so instead of asking.
+Look for gaps in five places: actors, data, artifacts (screens, files, endpoints), non-functional requirements, and out of scope.
 
 If `ultramarine:recon` left a map to confirm, the message with the questions carries it, even with no questions to send, in this order: a first line with the level and the decision still open (a gap that the plan closes is not one), before any account of what you did; the map with its request for a name; the questions, those about the terrain included in the 5.
 
-Wait for the answer. If `ultramarine:intermission` already sent questions in this Mission, that was the first round: only one is left. After the last round ask nothing more: what is still unknown enters as unanswered, and a business choice that you first see then is a `Decision: (new)`. If a "yes" to everything leaves a fact without an answer, your next message to the user says that it is still open and what will be assumed.
+Wait for the answer. This conversation and the Log of the draft, if any, tell how many rounds were used. After the last one ask nothing more: what is still open, or that you first see then, enters as `questions.md` says. If a "yes" to everything leaves a fact without an answer, your next message to the user says that it is still open and what will be assumed.
 
 ## Write
 
@@ -28,5 +28,6 @@ Fill only these parts; the later phases fill the rest, and `state` stays `draft`
 - **Title and Problem / Out of scope**: who has the problem, what happens today, and what this Mission will not do.
 - **Criteria**: one observable behavior per row, `C1`, `C2` and so on, including the error cases that matter. Every row says how it will be proven: a test, a command or an observation that would fail if the behavior were missing. If you cannot name the proof, the criterion is still vague; rewrite it.
 - **Assumptions**: each remaining doubt, recorded as `questions.md` says, with what you assumed and what changes if it is wrong. The user accepts them at the sign-off, so none may stay only in the conversation.
+- **Log**: the rounds of questions, as `questions.md` says.
 
 Finish by showing the criteria and the assumptions in a few lines. Inside a Mission that `ultramarine:start` is conducting, go straight on and invoke `ultramarine:plan`. If the user called this skill directly, stop here and say that the next step is `ultramarine:plan`.

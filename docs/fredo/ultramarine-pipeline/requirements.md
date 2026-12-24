@@ -51,7 +51,7 @@ O Ultramarine substitui esse fluxo por skills próprias, guiadas pela doutrina T
 - Q31 — 2026-12-23, versão 1.1.0: personagens só na conversa: Guilliman é a voz da sessão principal, `reviewer` é o Bibliotecário, os agentes de segurança são o Capelão e os Guias são o Codex; o Visto continua só do usuário, documentos seguem em linguagem normal e "sem roleplay" desliga — aprovado pelo usuário (nome não informado)
 - Q32 — 2026-12-23, versão 1.1.0: Missão ou Campanha nova abre com o desenho do arquivo enviado pelo usuário e o nome ULTRAMARINE; Patrulha e retomada não mostram — aprovado pelo usuário (nome não informado)
 - Q33 — 2026-12-23, versão 1.1.1: um fato que só o usuário sabe não recebe valor recomendado nem é respondido pelo "sim" a tudo; a sabatina pergunta o que já foi combinado ou enviado fora do repositório; o plano de uma tela nova usa as decisões do `ui-ux-handler`; uma correção pequena que muda um critério de uma Missão fechada entra no Log dela — correções pedidas pelo usuário (nome não informado); texto de RF-3/C1 redigido pelo agente, a confirmar pelo usuário
-- Q34 — 2026-12-23, versão 1.1.2: a Intermissão pergunta o que está em aberto antes de escrever o plano e, com as respostas, segue pela rota direta; o fluxo completo fica para quando não dá para saber o resultado ou cabe mais de uma área; um pedido pequeno e claro, em que tudo tem padrão seguro, não é interrompido: as escolhas vêm no topo do pedido de Visto — aprovado pelo usuário (nome não informado); texto de RF-15/C1, C2, C4 e C5, de RF-2/C1 e da contagem de rodadas em RF-3/C1 redigido pelo agente, a confirmar pelo usuário
+- Q34 — 2026-12-23, versão 1.1.2: a Intermissão pergunta o que está em aberto antes de escrever o plano e, com as respostas, segue pela rota direta; o fluxo completo fica para quando não dá para saber o resultado ou cabe mais de uma área; um pedido pequeno e claro, em que tudo tem padrão seguro, não é interrompido: as escolhas vêm no topo do pedido de Visto — aprovado pelo usuário (nome não informado); texto de RF-15/C1, C2, C4 e C5, de RF-2/C1, de RF-4/C3 e da contagem de rodadas em RF-3/C1 redigido pelo agente, a confirmar pelo usuário
 
 ## Requisitos funcionais (Histórias com Cenários)
 
@@ -72,12 +72,13 @@ RF-2 — Como dev, quero Reconhecimento, para o agente conhecer o terreno
 - RF-2/C2 — Dado um mapa existente Quando inicio outra Missão Então só a área tocada é conferida
 
 RF-3 — Como dev, quero uma sabatina curta, para definir o que é resolver
-- RF-3/C1 — Dada uma Missão Quando a sabatina ocorre Então há no máximo 2 rodadas de 5 perguntas, contando a da Intermissão, com opções e recomendação; exceção: um fato que só o usuário sabe é perguntado aberto, sem valor recomendado, e o "sim" a tudo não o responde
+- RF-3/C1 — Dada uma Missão Quando a sabatina ocorre Então há no máximo 2 rodadas de 5 perguntas, contando a da Intermissão e sem contar a confirmação do mapa, com opções e recomendação; exceção: um fato que só o usuário sabe é perguntado aberto, sem valor recomendado, e o "sim" a tudo não o responde
 - RF-3/C2 — Dada uma dúvida restante Quando o limite acaba Então ela aparece como suposição no Visto
 
 RF-4 — Como responsável, quero aprovar o plano, para nada ser executado sem Visto
 - RF-4/C1 — Dado um plano sem Visto Quando peço a execução Então ela não começa
 - RF-4/C2 — Dado um plano aprovado Quando a Execução inicia Então o arquivo mostra nome, data, autorização e modo (individual ou Chapter)
+- RF-4/C3 — Dado um plano bom com um Visto que não vale Quando a Execução o recusa Então o Planejamento mostra o plano como está, conta o código já escrito, se houver, e pede um novo Visto
 
 RF-5 — Como dev, quero Execução autônoma e limitada, para não haver loop
 - RF-5/C1 — Dadas duas falhas seguidas na tarefa Quando a única nova rota também falha Então a pipeline para e mostra o que tentou

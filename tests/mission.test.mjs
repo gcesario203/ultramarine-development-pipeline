@@ -62,6 +62,15 @@ test('approve logs each sign-off at the end, and the gate still passes', () => {
   assert.equal(parse(second).rest, `${parse(worked).rest}\n- 2026-12-23 sign-off: Other Person, chapter\n`);
   assert.deepEqual(gate(second), []);
 });
+test('a new sign-off works from every state, and the rounds of questions stay in the Log', () => {
+  const signed = approve(`${MISSION}- 2026-12-21 questions: round 1\n`, OK);
+  for (const state of ['draft', 'approved', 'executing', 'stopped', 'partial']) {
+    const again = approve(signed.replace('state: approved', `state: ${state}`), { ...OK, date: '2026-12-23' });
+    assert.deepEqual(gate(again), [], state);
+    assert.equal(parse(again).approved, parse(signed).approved);
+    assert.match(again, /questions: round 1\n- 2026-12-22 sign-off: .*\n- 2026-12-23 sign-off: .*\n$/);
+  }
+});
 test('approve keeps CRLF in the sign-off line of a re-approval', () => {
   const out = approve(`${approve(MISSION.replace(/\n/g, '\r\n'), OK)}- T1: failed`, OK);
   assert.doesNotMatch(out, /(?<!\r)\n/);

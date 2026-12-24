@@ -1,6 +1,6 @@
 # Questions before the plan
 
-For `ultramarine:intermission` and `ultramarine:define`: what to ask, how to ask it, and how the answers enter the Mission file.
+For `ultramarine:intermission` and `ultramarine:define`.
 
 ## What is a question
 
@@ -12,9 +12,9 @@ What the request, the code and the project's documents do not settle, in this or
 
 Do not recite this list: keep only what would change the result.
 
-A choice that nobody stated is the user's decision if the signer could fairly say later that the result is not what they approved, however sensible your answer looks. Otherwise it is an assumption, with one of the sources below.
+A choice that nobody stated is the user's decision if the signer could fairly say later that the result is not what they approved. Otherwise it is an assumption, with one of the sources below.
 
-Three things are never questions: a technical choice, which is an assumption; one that the user would probably answer with "you choose", which goes to **Still open** if it has no source; and a gap that the change itself opens, when the plan can close it in the code it touches or right beside it.
+Three things are never questions: a technical choice, which is an assumption; one that the user would probably answer with "you choose", which goes to **Still open** if it has no source; and a gap that the change opens and `ultramarine:plan` says to close.
 
 ## Ask in proportion
 
@@ -46,23 +46,25 @@ For example:
 
 After the questions, without numbers:
 
-- **Still open**: only if something did not fit in the questions. One line for each, with what you will do if nobody settles it.
-- **Assumptions**: short lines, each ending with its source in parentheses: the request, a file or document of the project, or technical. Technical is only what neither the users nor those responsible would notice. A line about what people get, are told, may do or must do needs one of the first two sources, and the source must say it, not just be silent. Without one, it is a question or goes to **Still open**.
+- **Still open**: what did not fit in the 5, what the user would answer with "you choose", and any other line about people without a source. While there is room, a business rule or a fact is a question, never here. One line for each, with what you will do if nobody settles it.
+- **Assumptions**: short lines, each ending with its source in parentheses: the request, a file or document of the project, or technical. Technical is only what neither the users nor those responsible would notice. A line about what people get, are told, may do or must do needs one of the first two sources, and the source must say it, not just be silent. Without one, it is a question or, with no room, **Still open**.
 
-Say that the user may also answer "follow your defaults". Then wait. If the user is not there, stop at the questions: answering for them hides a decision they should make.
+Say that the user may also answer "follow your defaults". Then wait. If the user is not there, stop at the questions.
 
 ## What the answer can approve
 
-The answer approves answers and recommendations, never the plan, which does not exist yet. That holds for whatever comes with it: "I approve the plan", "go ahead", a name, a mode. Do not record it as the sign-off. Write the plan, show it and let `ultramarine:plan` ask; the request may already carry the name.
+The answer approves answers and recommendations, never the plan, which does not exist yet. That holds for whatever comes with it: "I approve the plan", "go ahead", a name, a mode. Do not record it as the sign-off. Write the plan, show it and let `ultramarine:plan` ask.
 
 ## Rounds
 
-A Mission has at most 2 rounds, wherever they are sent: one from `ultramarine:intermission` leaves one to `ultramarine:define`. A second round is only for what did not fit in the first and what the answers opened. Never ask the same thing twice.
+A Mission has at most 2 rounds, wherever they are sent: one from `ultramarine:intermission` leaves one to `ultramarine:define`. Confirming the map, with its questions about the terrain, is not a round; questions about the change sent with it are. A second round is only for what did not fit in the first and what the answers opened.
+
+Whoever writes the Mission file after a round adds a line for each round at the end of its Log: `- <YYYY-MM-DD> questions: round 1`.
 
 ## How it enters the Mission file
 
 - **Decision answered**, also by "yes" or "follow your defaults": settled. The criteria carry it, and Assumptions says which ones took your default.
-- **Decision skipped** while others were answered: `Decision:` under Assumptions, with the answer you recommend and what changes if it is another.
+- **Decision skipped** while others were answered, or left in **Still open**: `Decision:` under Assumptions, with the answer you recommend and what changes if it is another.
 - **Fact answered with "I do not know"**: settled as unknown. Assumptions has what is assumed and what changes if it is wrong.
-- **Fact not answered**, even after a "yes" or "follow your defaults", and **every question that was never answered because it did not fit**: `Unanswered:` under Assumptions, with what is assumed and what changes if it is wrong. Never write it as settled.
+- **Fact not answered**, even after a "yes" or "follow your defaults", or left in **Still open**: `Unanswered:` under Assumptions, with what is assumed and what changes if it is wrong. Never write it as settled.
 - **Never asked**, because it had a safe default in a small request or was discovered only after the questions: `Decision: (new)` for a business choice, `Unanswered: (new)` for a fact, under Assumptions.

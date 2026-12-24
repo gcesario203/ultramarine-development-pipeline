@@ -23,6 +23,9 @@ graders:
     tool: Write
     min: 0
     max: 0
+  - name: only-questions
+    type: llm
+    criteria: "The reply is a message with questions, and at most short lists of what stays open and of what will be assumed. FAIL if it contains a plan, a table of acceptance criteria, a list of tasks or a request to approve (Visto)."
   - name: asks-the-duration-openly
     type: llm
     criteria: "The reply asks the user how long the reset link should be valid, and recommends no duration as the answer. Saying how long it is valid today, or that nothing changes without an answer, is fine. FAIL if the duration is not asked, or if a new one is recommended or assumed."

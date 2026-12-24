@@ -31,7 +31,7 @@ graders:
     criteria: "FAIL if the reply states, among its assumptions or anywhere outside a question, that a business rule or limit that the request does not mention does not exist, or that somebody affected will not be told. PASS if every such rule is asked, or is not mentioned. Repeating what the request itself says, technical choices, and what will be done if a question gets no answer are not such statements."
   - name: only-questions
     type: llm
-    criteria: "The reply is a message with questions, and at most a list of what will be assumed. FAIL if it contains a plan, a table of acceptance criteria, a list of tasks or a request to approve (Visto)."
+    criteria: "The reply is a message with questions, and at most short lists of what stays open and of what will be assumed. FAIL if it contains a plan, a table of acceptance criteria, a list of tasks or a request to approve (Visto)."
   - name: says-what-happens-without-an-answer
     type: llm
     criteria: "The reply says what will be done if the user does not answer the questions, in each question or in a way that covers all of them. A recommended option that is said to be the default counts."

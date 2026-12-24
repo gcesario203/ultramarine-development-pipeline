@@ -25,7 +25,7 @@ Then, whatever the size and risk:
 
 Send one short message as `${CLAUDE_PLUGIN_ROOT}/references/questions.md` says, with nothing else: no plan, no criteria, no account of what you read. Then wait, and write no Mission file before the answer.
 
-After the answer, take the direct route, however many questions there were, and do not ask a second round. Change to the full flow only if the answer shows that the request was vague; `ultramarine:define` then has one round left.
+After the answer, take the direct route, however many questions there were, and do not ask a second round. An approval that came with the answer is not the sign-off: no plan existed. Change to the full flow only if the answer shows that the request was vague; `ultramarine:define` then has one round left.
 
 ## The direct route
 

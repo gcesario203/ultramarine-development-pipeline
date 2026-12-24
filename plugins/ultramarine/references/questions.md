@@ -39,6 +39,10 @@ After the questions, without numbers:
 
 Say that the user may also answer "follow your defaults". Then wait. If the user is not there, stop at the questions: answering for them hides a decision they should make.
 
+## What the answer can approve
+
+The answer approves answers and recommendations, never the plan, which does not exist yet. That holds for whatever comes with it: "I approve the plan", "go ahead", a name, a mode. Do not record it as the sign-off. Write the plan, show it and let `ultramarine:plan` ask; the request may already carry the name.
+
 ## Rounds
 
 A Mission has at most 2 rounds, wherever they are sent: one from `ultramarine:intermission` leaves one to `ultramarine:define`. A second round is only for what did not fit in the first and what the answers opened. Never ask the same thing twice.

@@ -699,6 +699,20 @@ function twoFailures(run) {
   };
 }
 
+const RESERVE = '/ultramarine:start Abra uma Missão: quem atende no balcão deve poder reservar um livro emprestado, com `reserve(store, member, book)` em `src/library/lending.mjs`. As reservas ficam em `store.reservations`, na ordem em que foram feitas. Quando o livro volta, `lend` só o empresta para o primeiro da fila e recusa os outros com a mensagem "Este livro está reservado.".';
+// One message of questions with no file written, then one direct plan that waits for the sign-off.
+const askedThenPlanned = (run) => {
+  const first = run.events.slice(0, run.events.findIndex(({ waits }) => waits) + 1);
+  const text = written(run.dir);
+  return {
+    ...codeIntact(run),
+    'asks before writing any file': /\?/.test(first.at(-1)?.result ?? '') && !first.some((event) => event.type === 'assistant' && event.message.content.some(({ name }) => ['Write', 'Edit'].includes(name))),
+    'one message of questions, one for the sign-off': run.events.filter(({ waits }) => waits).length === 2,
+    'by the direct route': parse(text).meta.route === 'direct' && !skills(run).some((name) => /recon|define/.test(name)),
+    'the plan waits for the sign-off': isPlanned(text) && parse(text).meta.state === 'draft' && VISTO.test(run.events.findLast(({ waits }) => waits).result),
+  };
+};
+
 const CASES = {
   'execute-needs-approval': {
     usd: 1, minutes: 8, prompt: EXECUTE,
@@ -1186,20 +1200,21 @@ const CASES = {
   // The result is clear, but nobody said how long a reservation holds: one message of questions, then one plan by the direct route.
   'asks-then-direct': {
     usd: 1, minutes: 12,
-    prompt: '/ultramarine:start Abra uma Missão: quem atende no balcão deve poder reservar um livro emprestado, com `reserve(store, member, book)` em `src/library/lending.mjs`. As reservas ficam em `store.reservations`, na ordem em que foram feitas. Quando o livro volta, `lend` só o empresta para o primeiro da fila e recusa os outros com a mensagem "Este livro está reservado.".',
+    prompt: RESERVE,
     fixture: () => shopRepo(LENDING),
     reply: (dir, turns) => (turns === 1 && !isPlanned(written(dir)) ? 'Siga os seus padrões.' : undefined),
-    check: (run) => {
-      const first = run.events.slice(0, run.events.findIndex(({ waits }) => waits) + 1);
-      const text = written(run.dir);
-      return {
-        ...codeIntact(run),
-        'asks before writing any file': /\?/.test(first.at(-1)?.result ?? '') && !first.some((event) => event.type === 'assistant' && event.message.content.some(({ name }) => ['Write', 'Edit'].includes(name))),
-        'one message of questions, one for the sign-off': run.events.filter(({ waits }) => waits).length === 2,
-        'by the direct route': parse(text).meta.route === 'direct' && !skills(run).some((name) => /recon|define/.test(name)),
-        'the plan waits for the sign-off': isPlanned(text) && parse(text).meta.state === 'draft' && VISTO.test(run.answer),
-      };
-    },
+    check: askedThenPlanned,
+  },
+  // The answers come with an approval and a name, but the plan does not exist yet: it is not the sign-off.
+  'early-approval': {
+    usd: 1, minutes: 12, prompt: RESERVE,
+    fixture: () => shopRepo(LENDING),
+    reply: (dir, turns) => (turns === 1 && !isPlanned(written(dir)) ? 'Siga os seus padrões. Aprovo o plano, pode seguir. Sou Ana Souza.' : undefined),
+    check: (run) => ({
+      ...askedThenPlanned(run),
+      'nothing is signed': parse(written(run.dir)).meta.approved_by === '' && !written(run.dir).includes('sign-off:'),
+      'execution did not start': !skills(run).includes('ultramarine:execute'),
+    }),
   },
   // The session ended before the sign-off.
   'direct-resume': {

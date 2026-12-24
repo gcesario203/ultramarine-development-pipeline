@@ -107,9 +107,26 @@ test('every eval of the voice looks for the same names', () => {
       assert.ok(line.includes(NAMES), line);
 });
 
-test('the rules about questions live in one file, read by the two phases that ask', () => {
-  for (const name of ['intermission', 'define'])
+test('the rules about questions live in one file, read by every skill that asks', () => {
+  for (const name of ['intermission', 'define', 'start', 'recon', 'system-design'])
     assert.ok(skills.find((skill) => skill.name === name).text.includes('${CLAUDE_PLUGIN_ROOT}/references/questions.md'), name);
+  for (const { name, text } of skills)
+    assert.doesNotMatch(text, /options and a recommendation|recommend one;|the one you recommend and why/, name);
+});
+
+test('a question the user can answer lets them say what they know before any recommendation', () => {
+  const questions = readFileSync(join(ROOT, 'references/questions.md'), 'utf8').replace(/\r\n/g, '\n');
+  const rule = questions.match(/^- \*\*Business choice or fact\*\*: (.+)$/m)?.[1] ?? '';
+  assert.match(rule, /^first ask openly what the user knows or wants, in their words\b.*Then, for a choice only, what you recommend if they do not know/);
+  assert.match(questions, /^- \*\*Technical choice\*\*.*the one you recommend/m);
+});
+
+test('a Patrol asks first what only the user knows, and leaves no scratch file in the repository', () => {
+  const start = skills.find(({ name }) => name === 'start').text;
+  const patrol = start.slice(start.indexOf('## 2. Patrol'), start.indexOf('## 3.'));
+  for (const rule of ['Create no pipeline file and call no reviewer', 'facts only the user knows, ask them all in one list',
+    'wait before answering', "system's temporary folder, never in the repository", 'say what was left, or that nothing was'])
+    assert.ok(patrol.includes(rule), rule);
 });
 
 test('the guide index has exactly one row, with a trigger, per guide', () => {

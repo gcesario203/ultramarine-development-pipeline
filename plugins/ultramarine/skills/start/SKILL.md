@@ -5,7 +5,7 @@ description: Entry point of the Ultramarine pipeline. Use when the user asks for
 
 # Start
 
-Avoid action without reflection and reflection without action. Depart from these steps only to help the user's problem, and say so; the section 1 floor and the human sign-off allow no exception.
+Avoid action without reflection and reflection without action. Depart from these steps only to help the user, and say so; the section 1 floor and the human sign-off allow no exception.
 
 Use the user's language, level names included: in Portuguese, Patrulha, Missão, Campanha, and Visto for sign-off.
 
@@ -23,14 +23,15 @@ Start low; go up only for a reason you can name. The one floor: a change that to
 
 Changing only an amount's display does not count, unless the number itself changes (rounding, currency conversion, hiding or summing amounts). First check who uses the displayed value: if it feeds a calculation or is stored, the floor applies; if the code cannot tell, as with a file another system reads, ask.
 
-Before a Mission or Campaign, if there is no Git repository or commit (`git log -1` fails), ask to create them, with a `.gitignore`, and wait for a yes before anything else.
+Before a Mission or Campaign, if `git log -1` fails, ask to create the repository and a commit, with a `.gitignore`, and wait for a yes.
 
 ## 2. Patrol
 
-Ask at most one question, only if the answer changes what you do. Create no pipeline file and call no reviewer.
+Create no pipeline file and call no reviewer. First read the code and documents the request names. If the answer depends on facts only the user knows, ask them all in one list, as `${CLAUDE_PLUGIN_ROOT}/references/questions.md` says, and wait before answering. Otherwise ask at most one question, if it changes what you do.
 
 - **Question or diagnosis**: answer with evidence, change nothing, offer the fix.
-- **Change**: make it, prove it with the smallest check that would fail if wrong, and answer with what you saw. If the change contradicts a criterion of this branch's closed Mission (`list --all` in section 3), add to its Log who asked and what changed, with the `log` command, and edit nothing else in it. If its `authorizes` covers commits, commit both together, by name, on this branch; otherwise leave both uncommitted and say so. Publish nothing.
+- **Change**: make it, prove it with the smallest check that would fail if wrong, and answer with what you saw. If it contradicts a criterion of this branch's closed Mission (`list --all` in section 3), log in it who asked and what changed, with the `log` command, editing nothing else. If its `authorizes` covers commits, commit both together, by name, on this branch; otherwise leave both uncommitted and say so. Publish nothing.
+- **Scratch files**: only in the system's temporary folder, never in the repository. Remove them; say what was left, or that nothing was.
 
 ## 3. Missions that already exist
 
@@ -42,7 +43,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" list --all
 
 Read `${CLAUDE_PLUGIN_ROOT}/references/voice.md`, your voice.
 
-Each line has state, branch or `working tree`, path and title. That copy is current; if its branch is not checked out, read it with `git show <branch>:<path>`. "Run from the root" is not "no Mission". If it cannot run, read the frontmatter of `docs/ultramarine/missions/*.md`.
+Each line has state, branch or `working tree`, path and title, from the current copy; if its branch is not checked out, read it with `git show <branch>:<path>`. "Run from the root" is not "no Mission". If it cannot run, read the frontmatter of `docs/ultramarine/missions/*.md`.
 
 - **Result of a pending check** (`partial`): invoke `ultramarine:finish`.
 - **Unfinished delivery**: a closed Mission marked `uncommitted`, or `not pushed` when its `authorizes` includes push. Say so, invoke `ultramarine:finish` and go on.
@@ -64,7 +65,7 @@ EOF
 
 ## 4. Mission
 
-First, be on the default branch: the Mission branch starts there. Stay only if the request builds on unmerged work, or uncommitted changes block the switch; say which.
+First, be on the default branch: the Mission branch starts there. Stay only if the request builds on unmerged work, or uncommitted changes block the switch, and say which.
 
 Invoke these with the Skill tool, stopping only for a person's answer.
 
@@ -79,8 +80,8 @@ Code changes only in `execute`, after the sign-off.
 A Campaign only divides the work, without code.
 
 1. If the repository has code, invoke `ultramarine:recon`.
-2. Show a first list of Missions with the questions that could change it: up to 3 rounds of at most 5, each with options and a recommendation. Ask openly for facts only the user knows: "yes" does not answer them, "I do not know" does. Say which stay open and what you assume. Then wait.
+2. Show a first list of Missions with the questions that could change it, up to 3 rounds, asked as `${CLAUDE_PLUGIN_ROOT}/references/questions.md` says. Then wait.
 3. Write `docs/ultramarine/campaigns/<YYYY-MM-DD>-<slug>.md`: the goal, what stays out, assumptions and a table `| Mission | Slug | Depends on |`. Each Mission must fit one cycle of the phases.
-4. Ask for approval, the approver's name and whether to commit this index on the default branch. A plain yes approves the list; do not ask the name again. Write in it the date and name, or that none was given. Commit it alone, only with a yes to that, and stop.
+4. Ask for approval, the approver's name and whether to commit this index on the default branch. A plain yes approves the list; do not ask the name again. Write in it the date and name, or that none was given. Commit it alone, only with that yes, and stop.
 
-The index then stays unchanged. Each Mission runs alone through section 4, with its own sign-off and a file named after its slug. To resume a Campaign, match its slugs with the section 3 list, show each Mission's state and suggest the next whose dependencies are done. If a dependency is `partial`, say what is pending; ask whether to go on.
+The index then stays unchanged. Each Mission runs alone through section 4, with its own sign-off. To resume a Campaign, match its slugs with the section 3 list, show each state and suggest the next whose dependencies are done. If a dependency is `partial`, say what is pending and ask.

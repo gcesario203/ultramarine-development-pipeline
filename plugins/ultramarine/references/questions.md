@@ -1,16 +1,16 @@
-# Questions before the plan
+# Questions to the user
 
-For `ultramarine:intermission`, `ultramarine:define` and `ultramarine:plan`.
+For every skill that asks the user something.
 
 ## What is a question
 
 What the request, the code and the project's documents do not settle, in this order:
 
-1. **Business rules and limits** that nobody stated. A long, detailed request can hide one too.
+1. **Business rules and limits** that nobody stated. A detailed request can hide one too.
 2. **Facts that only the user knows or can find out**, and would change the design or the result: a value, a name, what happened that led to the request, the expected use, who else reads or writes the data, what another team owns, what was already promised, published, sent or agreed outside the repository about something that others see or use.
 3. **Who else the change touches**, and what they should see.
 
-Do not recite this list: keep only what would change the result.
+Keep only what would change the result.
 
 A choice that nobody stated is the user's decision if the signer could fairly say later that the result is not what they approved. Otherwise it is an assumption, with one of the sources below.
 
@@ -26,16 +26,16 @@ In a larger request, or when a value, rule or fact has no safe default, or anoth
 
 ## The message
 
-Number the questions, at most 5 per message, in the order above. Related ones that one answer settles share a number. Each says in a few words why it matters and what you will do without an answer.
+Number the questions, at most 5 per message, in the order above; related ones share a number. Each says in a few words why it matters and what you will do without an answer.
 
-- **Decision**: give the options, and recommend one with the reason. Say that "yes" accepts the recommendations.
-- **Fact**: ask it openly, with no value recommended or offered as an option. Say that "yes" does not answer it and that "I do not know" does.
+- **Business choice or fact**: first ask openly what the user knows or wants, in their words, so that nothing they know hides behind your option. Then, for a choice only, what you recommend if they do not know, and why, and the other options you see. A fact gets no value.
+- **Technical choice**, with no fact of the user behind it, if one must be asked: the options, and the one you recommend and why.
+
+Say that "yes" accepts what you would do but answers no fact, and that "I do not know" does.
 
 For example:
 
-> 1. Who can export the report? It has names of customers. Without an answer, a.
->    a) Only finance (recommended: today only they open this screen)
->    b) Any logged-in user
+> 1. Who needs to export the report, and what should I know about them? It has names of customers. If you do not know, I recommend only finance, since today only they open this screen; the other way is any logged-in user.
 > 2. Which number identifies the company in the accounting system? Their import refuses a file without it. Without an answer, the field stays empty. "Yes" does not answer this one; "I do not know" does.
 >
 > **Still open**: whether the file includes inactive customers. If nobody settles it, only active ones.

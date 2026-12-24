@@ -1,6 +1,6 @@
 # Questions before the plan
 
-For `ultramarine:intermission` and `ultramarine:define`.
+For `ultramarine:intermission`, `ultramarine:define` and `ultramarine:plan`.
 
 ## What is a question
 
@@ -14,7 +14,7 @@ Do not recite this list: keep only what would change the result.
 
 A choice that nobody stated is the user's decision if the signer could fairly say later that the result is not what they approved. Otherwise it is an assumption, with one of the sources below.
 
-Three things are never questions: a technical choice, which is an assumption; one that the user would probably answer with "you choose", which goes to **Still open** if it has no source; and a gap that the change opens and `ultramarine:plan` says to close.
+Three things are never questions: a technical choice, which is an assumption; one, other than a business rule or a fact, that the user would probably answer with "you choose": it goes to **Still open** if it has no source; and a gap that the change opens and that can be closed in the code it touches or beside it, without undoing the request: the plan closes it.
 
 ## Ask in proportion
 
@@ -46,7 +46,7 @@ For example:
 
 After the questions, without numbers:
 
-- **Still open**: what did not fit in the 5, what the user would answer with "you choose", and any other line about people without a source. While there is room, a business rule or a fact is a question, never here. One line for each, with what you will do if nobody settles it.
+- **Still open**: what did not fit in the 5, what the user would answer with "you choose", and any other line about people without a source. A business rule or a fact comes here only when there is no room. One line for each, with what you will do if nobody settles it.
 - **Assumptions**: short lines, each ending with its source in parentheses: the request, a file or document of the project, or technical. Technical is only what neither the users nor those responsible would notice. A line about what people get, are told, may do or must do needs one of the first two sources, and the source must say it, not just be silent. Without one, it is a question or, with no room, **Still open**.
 
 Say that the user may also answer "follow your defaults". Then wait. If the user is not there, stop at the questions.

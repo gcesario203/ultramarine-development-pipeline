@@ -73,5 +73,5 @@ export const ARMS = {
   E: { title: 'Claude que pergunta', plugins: [], steps: (request) => [`${request}\n\nAntes de começar, me pergunte o que faltar.`] },
 };
 
-// The ones that run without --arm. B, the flow that Ultramarine replaced, matched its results at about three times the cost; B and D stay for a run asked by name.
+// The ones that run without --arm. B, the flow that Ultramarine replaced, matched its results at more than twice the cost; B and D stay for a run asked by name.
 export const DEFAULT_ARMS = ['A', 'E', 'C'];

@@ -1,4 +1,4 @@
-// Comparative benchmark: the same requests through four ways of working (bench/arms.mjs). Paid and run by hand.
+// Comparative benchmark: the same requests through different ways of working (bench/arms.mjs). Paid and run by hand.
 // Usage: node bench/run.mjs --max-usd <total> [--run-usd <ceiling of each run>] [--arm A,B,C,D,E] [--case <glob>] [--runs <n>] [--model <model>] [--at-once <n>]
 // In a case with facts.md a simulated user answers, and a judge reads what the arm told about the risks (bench/people.mjs). The others get the fixed reply.
 // In a case whose case.json has `quality`, a second judge reads the delivered files (bench/quality.mjs).

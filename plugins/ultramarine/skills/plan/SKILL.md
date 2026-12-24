@@ -10,7 +10,7 @@ No code changes in this phase.
 Find the Mission: `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" list --all` prints them. If it cannot run, look in `docs/ultramarine/missions/`. If more than one fits, ask. If it is on another branch, switch before editing; if uncommitted changes block that, stop and say which.
 
 - **`draft` without a plan**: start here.
-- **`draft` with the plan written**: go straight to the sign-off.
+- **`draft` with the plan written**: start at "Gaps the change opens".
 - **`approved`, `executing`, `stopped` or `partial`**: if the plan must change, edit it there and ask for the sign-off again; changed work gets a new task ID: execution skips those done. If only the sign-off is invalid or older than the plan, show the plan as it is and ask for a new one; say first what code was already written, if any, and write no more before the answer. Do not touch what is below the marker.
 - **No Mission, no criteria, or `route: full` without a plan**: invoke `ultramarine:define`.
 

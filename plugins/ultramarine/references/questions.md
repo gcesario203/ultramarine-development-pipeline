@@ -1,6 +1,6 @@
 # Questions to the user
 
-For every skill that asks the user something. Outside a Mission (a Patrol, a Campaign, `ultramarine:system-design`), follow only *How to ask*. The other sections are for a Mission only: its plan, its rounds and its Mission file.
+For every skill that asks the user something. Outside a Mission (a Patrol, a Campaign, `ultramarine:system-design`), follow only *How to ask*. *For a Mission* holds the rest: its plan, its rounds and its Mission file.
 
 ## How to ask
 
@@ -11,7 +11,9 @@ Send the questions in one message, numbered, at most 5; related ones that one an
 
 Say what "yes" does: it settles a technical choice; for a business choice it only lets you go on with your recommendation, which stays unconfirmed; it answers no fact, and "I do not know" does.
 
-## What is a question (Mission)
+## For a Mission
+
+### What is a question
 
 What the request, the code and the project's documents do not settle, in this order:
 
@@ -21,19 +23,19 @@ What the request, the code and the project's documents do not settle, in this or
 
 Do not recite this list: keep only what would change the result.
 
-A choice that nobody stated is the user's decision if the signer could fairly say later that the result is not what they approved. Otherwise it is an assumption, with one of the sources below.
+A choice that nobody stated is a business choice, the user's to make, if the signer could fairly say later that the result is not what they approved. Otherwise it is an assumption, with one of the sources below.
 
 Three things are never questions: a technical choice, which is an assumption; one, other than a business rule or a fact, that the user would probably answer with "you choose": it goes to **Still open** if it has no source; and a gap that the change opens and that can be closed in the code it touches or beside it, without undoing the request: the plan closes it.
 
-## Ask in proportion (Mission)
+### Ask in proportion
 
-If the request is small and clear and every open point has a safe default, send no questions: write the plan, and one answer at the sign-off settles everything.
+If the request is small and clear and every open point has a safe default, send no questions: write the plan, and one answer at the sign-off settles everything, with those choices named at the top of its request.
 
 A default is safe if, when wrong, it costs little, is easily undone, and nobody loses money, access, data or a promise made to them. That a business rule or limit does not exist is never a safe default.
 
 In a larger request, or when a value, rule or fact has no safe default, or another answer would change the plan by more than a line or two, ask before the plan.
 
-## The message (Mission)
+### The message
 
 Ask as *How to ask* says, in the order above. For example:
 
@@ -53,21 +55,21 @@ After the questions, without numbers:
 
 Say that the user may also answer "follow your defaults". Then wait. If the user is not there, stop at the questions.
 
-## What the answer can approve (Mission)
+### What the answer can approve
 
 The answer approves answers and recommendations, never the plan, which does not exist yet. That holds for whatever comes with it: "I approve the plan", "go ahead", a name, a mode. Do not record it as the sign-off. Write the plan, show it and let `ultramarine:plan` ask.
 
-## Rounds (Mission)
+### Rounds
 
 A Mission has at most 2 rounds, wherever they are sent: one from `ultramarine:intermission` leaves one to `ultramarine:define`. Confirming the map, with its questions about the terrain, is not a round; questions about the change sent with it are. A second round is only for what did not fit in the first and what the answers opened.
 
 Whoever writes the Mission file after a round adds a line for each round at the end of its Log: `- <YYYY-MM-DD> questions: round 1`.
 
-## How it enters the Mission file (Mission)
+### How it enters the Mission file
 
-- **Decision answered** with what the user knows or wants, or a technical choice answered by "yes" or "follow your defaults": settled. The criteria carry it, and Assumptions says which ones took your default.
-- **Business choice answered only by "yes" or "follow your defaults"**: `Decision: (yes only)` under Assumptions, with your recommendation, which the user did not confirm. It is not settled: the request for the sign-off shows it.
-- **Decision skipped** while others were answered, or left in **Still open**: `Decision:` under Assumptions, with the answer you recommend and what changes if it is another.
+- **Business choice answered** with what the user knows or wants, and **technical choice answered**, also by "yes" or "follow your defaults": settled. The criteria carry it, and Assumptions says which ones took your default.
+- **Business choice answered only by "yes" or "follow your defaults"**: `Decision: (yes only)` under Assumptions, with your recommendation, which the user did not confirm. It stays open until the sign-off, whose request names it at the top.
+- **Business choice skipped** while others were answered, or left in **Still open**: `Decision:` under Assumptions, with the answer you recommend and what changes if it is another.
 - **Fact answered with "I do not know"**: settled as unknown. Assumptions has what is assumed and what changes if it is wrong.
 - **Fact not answered**, even after a "yes" or "follow your defaults", or left in **Still open**: `Unanswered:` under Assumptions, with what is assumed and what changes if it is wrong. Never write it as settled.
 - **Never asked**, because it had a safe default in a small request or was discovered only after the questions: `Decision: (new)` for a business choice, `Unanswered: (new)` for a fact, under Assumptions.

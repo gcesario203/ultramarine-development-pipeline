@@ -1,6 +1,6 @@
 ---
 name: execute
-description: Execution phase of Ultramarine. Use when the user asks to execute, implement or continue a planned Mission. Does the approved tasks, has them reviewed and records evidence.
+description: Execution phase of Ultramarine. Use when the user asks to execute, implement or continue a planned Mission. Does the approved tasks, has them reviewed and records the evidence.
 ---
 
 # Execute

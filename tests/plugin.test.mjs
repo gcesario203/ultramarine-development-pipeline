@@ -109,7 +109,12 @@ test('every eval of the voice looks for the same names', () => {
 
 const HOW_TO_ASK = '*How to ask* in `${CLAUDE_PLUGIN_ROOT}/references/questions.md`';
 const questionsText = readFileSync(join(ROOT, 'references/questions.md'), 'utf8').replace(/\r\n/g, '\n');
-const section = (text, title) => text.slice(text.indexOf(title), text.indexOf('\n## ', text.indexOf(title) + 1) >>> 0);
+const section = (text, title) => {
+  const start = text.indexOf(`\n${title}\n`);
+  assert.ok(start >= 0, `questions.md has no section "${title}"`);
+  const end = text.indexOf('\n## ', start + 1);
+  return text.slice(start, end < 0 ? undefined : end);
+};
 
 test('the rules about questions live in one file, read by every skill that asks', () => {
   for (const name of ['intermission', 'define'])
@@ -119,12 +124,15 @@ test('the rules about questions live in one file, read by every skill that asks'
     assert.ok(skills.find((skill) => skill.name === name).text.includes(HOW_TO_ASK), name);
   for (const { name, text } of skills)
     assert.doesNotMatch(text, /options and a recommendation|recommend one;|give the options/, name);
+  // What "yes" means is said once, in How to ask.
+  for (const name of ['start', 'recon', 'system-design', 'execute'])
+    assert.doesNotMatch(skills.find((skill) => skill.name === name).text, /"yes" (to everything leaves|does not answer|accepts)/i, name);
 });
 
-test('outside a Mission, questions.md gives only how to ask: plan, rounds and Mission file are marked as Mission', () => {
-  const titles = [...questionsText.matchAll(/^## (.+)$/gm)].map(([, title]) => title);
-  assert.equal(titles[0], 'How to ask');
-  for (const title of titles.slice(1)) assert.match(title, /\(Mission\)$/, title);
+test('outside a Mission, questions.md gives only how to ask: plan, rounds and Mission file sit under For a Mission', () => {
+  assert.deepEqual([...questionsText.matchAll(/^## (.+)$/gm)].map(([, title]) => title), ['How to ask', 'For a Mission']);
+  const mission = section(questionsText, '## For a Mission');
+  for (const title of ['### Ask in proportion', '### Rounds', '### How it enters the Mission file']) assert.ok(mission.includes(`\n${title}\n`), title);
   assert.doesNotMatch(section(questionsText, '## How to ask'), /\bplan\b|\brounds?\b|Mission file/i);
 });
 
@@ -136,14 +144,19 @@ test('a business question lets the user say what they know before any recommenda
   assert.match(how, /^- \*\*Technical choice\*\*.*recommend/m);
   assert.match(how, /"yes".*settles a technical choice.*business choice.*unconfirmed/);
   assert.match(questionsText, /answered only by "yes"[^\n]*`Decision: \(yes only\)`/);
+  assert.doesNotMatch(section(questionsText, '### How it enters the Mission file'), /\*\*Decision (answered|skipped)/);
+  const plan = skills.find(({ name }) => name === 'plan').text;
+  assert.match(plan, /^1\. At the top, [^\n]*`\(new\)`[^\n]*`\(yes only\)`/m);
 });
 
 test('a Patrol reads first, asks what only the user knows, and leaves no scratch file in the repository', () => {
   const start = skills.find(({ name }) => name === 'start').text;
   const patrol = start.slice(start.indexOf('## 2. Patrol'), start.indexOf('## 3.'));
-  for (const rule of ['Create no pipeline file', 'call no reviewer', 'First read', 'only the user knows', HOW_TO_ASK,
-    'wait before answering', 'temporary folder', 'never in the repository', 'nothing was'])
+  for (const rule of ['Create no pipeline file', 'call no reviewer', 'First read', 'only the user knows', 'up to 3', HOW_TO_ASK,
+    'wait before answering', 'at most one question', 'Mark in the answer', 'bare "yes"', 'temporary folder', 'nothing was'])
     assert.ok(patrol.includes(rule), rule);
+  // A rule for every Patrol, not a third kind of Patrol.
+  assert.doesNotMatch(patrol, /^- \*\*Scratch/m);
 });
 
 test('the guide index has exactly one row, with a trigger, per guide', () => {

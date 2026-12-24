@@ -7,7 +7,7 @@ description: Planning phase of Ultramarine. Use when a Mission has its criteria 
 
 No code changes in this phase.
 
-Find the Mission: `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" list --all` prints them. If it cannot run, look in `docs/ultramarine/missions/`. If more than one fits, ask. If it is on another branch, switch before editing; if uncommitted changes block that, stop and say which.
+Find the Mission: `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" list --all` prints them. Failing that, look in `docs/ultramarine/missions/`. If more than one fits, ask. If it is on another branch, switch before editing; if uncommitted changes block that, stop and say which.
 
 - **`draft` without a plan**: start here.
 - **`draft` with the plan written**: start at "Gaps the change opens".
@@ -55,7 +55,7 @@ Recommend `chapter` with 4+ tasks, at least 2 independent, with no common file; 
 
 In one message (in Portuguese, the sign-off is the Visto), show:
 
-1. At the top, everything marked `(new)`, named as new. Then, if `route: direct`, the level, with the reason if it changed, what you understood and the criteria.
+1. At the top, each `(new)` and `(yes only)`, named as such. Then, if `route: direct`, the level, with the reason if it changed, what you understood and the criteria.
 2. The approach, the tasks and each gap they close, in a few lines, with the file's path.
 3. Every other assumption and risk. Signing accepts them. Set apart each `Decision:`, which the user decides by signing, each `Unanswered:`, still open, and the older problems you found.
 4. What the sign-off authorizes: commits on an own branch, push and PR, unless they leave these out. If there is a `Base:`, name it, say why and that a push also publishes that branch's commits. Merge, deploy, publishing, migration of a shared database, data deletion and change of scope are never included.

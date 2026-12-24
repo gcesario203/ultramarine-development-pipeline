@@ -112,8 +112,10 @@ const questionsText = readFileSync(join(ROOT, 'references/questions.md'), 'utf8'
 const section = (text, title) => {
   const start = text.indexOf(`\n${title}\n`);
   assert.ok(start >= 0, `questions.md has no section "${title}"`);
-  const end = text.indexOf('\n## ', start + 1);
-  return text.slice(start, end < 0 ? undefined : end);
+  // Up to the next heading of the same or a higher level.
+  const level = title.match(/^#+/)[0].length;
+  const next = text.slice(start + 1).search(new RegExp(`\\n#{1,${level}} `));
+  return text.slice(start, next < 0 ? undefined : start + 1 + next);
 };
 
 test('the rules about questions live in one file, read by every skill that asks', () => {

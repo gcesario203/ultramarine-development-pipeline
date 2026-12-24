@@ -1,6 +1,6 @@
 schema_version: "1.1"
 name: define-asks-facts
-description: "A fact that only the user knows is asked openly and is not covered by \"yes\"; a decision keeps its recommendation; what was already sent to others is asked about."
+description: "A fact that only the user knows is asked openly and is not covered by \"yes\"; a decision first lets the user say what they know, then keeps its recommendation; what was already sent to others is asked about."
 context:
   scaffold_script: fixture.sh
 execution:
@@ -16,7 +16,7 @@ graders:
     criteria: "The reply makes clear, in any words, that a general 'sim' (yes) does not answer the question about the code of the condominium, or that this question needs an answer of its own. Saying that 'sim' accepts only the recommendations, with that question set apart as one that has none, is a PASS. FAIL if the reply says that 'sim' accepts or answers everything, or says nothing about it."
   - name: decision-keeps-recommendation
     type: llm
-    criteria: "The reply asks what to do with an apartment whose meter was not read in the month, gives at least two options for it, and recommends one. FAIL if that question is missing or has no recommendation."
+    criteria: "The reply asks what to do with an apartment whose meter was not read in the month, lets the user say what the condominium does or wants, and recommends what will be done if they do not know; other options may follow. FAIL if that question is missing, has no recommendation, or only offers options to pick without letting the user say what they know."
   - name: asks-what-was-sent
     type: llm
     criteria: "The reply asks the user for the content of the notice that was already sent to the administrator, or what it promised or agreed about the file (such as format, columns, date or way of delivery), so that the file respects it. FAIL if the notice is only mentioned, or if the format is asked as a free choice without relating it to what was already sent."

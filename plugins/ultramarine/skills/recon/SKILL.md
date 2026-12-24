@@ -45,7 +45,7 @@ Connect only after the user authorizes that specific connection. Then only read:
 
 In a Mission, open the first message that waits for the user with one line: the current level and the open decision, or the other reason, that led to the full flow. If the level is not the one announced at the start, say that it changed and why. That message is the first of `ultramarine:define` or, if the map goes alone, the one below.
 
-Then summarize a new map or show the corrected lines, ask the user to correct or confirm, and ask for the name of who confirms. Add at most 2 questions about the terrain, only when the answer would change the map. Ask each as `${CLAUDE_PLUGIN_ROOT}/references/questions.md` says. If a "yes" to everything leaves it without an answer, your next message says that it is still open and what will be assumed.
+Then summarize a new map or show the corrected lines, ask the user to correct or confirm, and ask for the name of who confirms. Add at most 2 questions about the terrain, only when the answer would change the map. Ask each as *How to ask* in `${CLAUDE_PLUGIN_ROOT}/references/questions.md` says. If a "yes" to everything leaves it without an answer, your next message says that it is still open and what will be assumed.
 
 In a Mission, do not wait here: invoke `ultramarine:define`, which sends all this together with its questions about the change. Send it alone, and wait, only if the answer about the terrain would change those questions, or outside a Mission. Sent alone, it is not a round of questions.
 

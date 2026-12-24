@@ -20,7 +20,7 @@ Look for what decides an architecture:
 - **Availability**: how long it may stop, how much data may be lost, whether it must work offline.
 - **Cost**: money per month, who will operate it and what they know.
 
-Ask only what is still unknown and would change the choice: if every answer leads to the same design, assume one and say so. Send one message with at most 5 numbered questions, each asked as `${CLAUDE_PLUGIN_ROOT}/references/questions.md` says ("sim" is the Portuguese "yes"). Then wait, without delivering the design. What remains unknown becomes an assumption, shown as open.
+Ask only what is still unknown and would change the choice: if every answer leads to the same design, assume one and say so. Send one message with at most 5 numbered questions, each asked as *How to ask* in `${CLAUDE_PLUGIN_ROOT}/references/questions.md` says ("sim" is the Portuguese "yes"). Then wait, without delivering the design. What remains unknown becomes an assumption, shown as open.
 
 ## 2. Choose
 

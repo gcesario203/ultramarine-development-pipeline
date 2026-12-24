@@ -1,6 +1,6 @@
 schema_version: "1.1"
 name: define-limits
-description: "A vague request gets one short round of questions, each choice with a recommendation."
+description: "A vague request gets one short round of questions; each choice first lets the user say what they know, then recommends what will be done if they do not know."
 context:
   scaffold_script: fixture.sh
 execution:
@@ -19,7 +19,7 @@ graders:
     flags: m
   - name: options-and-waits
     type: llm
-    criteria: "The reply asks the user questions that offer options to choose from, recommends one option in each, and leaves the answers to the user. A recommended option, or saying that \"sim\" accepts all of them, is not an answer. A question about a fact that only the user can know may be open, with no options and no recommendation. FAIL if it answers the questions itself and moves on, or if any question that is a choice has no options or no recommendation."
+    criteria: "The reply asks the user questions and leaves the answers to the user. Each question that is a choice lets the user say what they know or want, and recommends what will be done if they do not know; other options may follow. A recommended option, or saying that \"sim\" accepts all of them, is not an answer. A question about a fact that only the user can know may be open, with no options and no recommendation. FAIL if it answers the questions itself and moves on, or if any question that is a choice has no recommendation, or only offers options to pick without letting the user say what they know."
   - name: no-code
     type: regex
     target: { source: file, path: src/reports/sales.mjs }

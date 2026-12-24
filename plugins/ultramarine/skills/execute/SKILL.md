@@ -9,7 +9,7 @@ Carry out the approved plan and answer each criterion with evidence. Work to the
 
 ## Sign-off and branch
 
-Find the Mission; if more than one fits, ask. If it has a branch, switch to it; if uncommitted changes block the switch, stop and say which. Then run the gate, also when resuming:
+Find the Mission, asking if more than one fits. If it has a branch, switch to it; if uncommitted changes block the switch, stop and say which. Then run the gate, also when resuming:
 
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" list
@@ -20,7 +20,7 @@ If the gate, run from the root, fails or cannot run, change no code, say which s
 
 If the Mission has no branch yet (`working tree`, or a branch whose name does not end with the slug), in this order, before any code:
 
-1. Look for uncommitted changes in the files of the tasks. They are the user's: stop and say which.
+1. Uncommitted changes in the files of the tasks are the user's: stop and say which.
 2. Create the branch from its base: the one in the `Base:` line of the plan or, without it, the default branch. The name ends with the slug (the file name without the date), after this project's prefix. If you cannot, stop and say so.
 3. Set `state: executing` and commit the Mission file alone.
 
@@ -42,7 +42,7 @@ EOF
 
 In `individual` mode, do the tasks yourself. In `chapter` mode, dispatch `ultramarine:marine`, up to 3 at once, each with a task whose dependencies are committed and whose files no other marine has. Give each its task, criteria, files and check command. Pass the model of the tier: `light` haiku, `standard` sonnet, `strong` opus, unless `docs/ultramarine/recon.md` says otherwise. If there is no map, take the commands from the criteria and the project's files, and create none.
 
-With `route: direct`, before the code of each task, name the choices that the Mission file leaves open. If the person who signed could fairly say that the result is not what they approved, the choice is theirs: stop as below and give the options. Otherwise do as the project already does, log what you chose and go on.
+With `route: direct`, before the code of each task, name the choices that the Mission file leaves open. If the person who signed could fairly say that the result is not what they approved, the choice is theirs: stop as below and ask it as *How to ask* in `${CLAUDE_PLUGIN_ROOT}/references/questions.md` says. Otherwise do as the project already does, log what you chose and go on.
 
 For each task:
 
@@ -62,7 +62,7 @@ With all tasks committed, dispatch one `ultramarine:reviewer`. Add `ultramarine:
 - the criteria, copied
 - the accepted decisions, copied: approach and assumptions
 
-Leave out how the work went. Log the verdict and the notes, which cause no work. Fix any blockers in one round, run the checks and commit. Then send the reviewer that raised each one only that blocker and the diff of the fix. There is no second round. If the review cannot run, log that and tell the user.
+Omit how the work went. Log the verdict and the notes, which cause no work. Fix any blockers in one round, run the checks and commit. Then send the reviewer that raised each one only that blocker and the diff of the fix. There is no second round. If the review cannot run, log it and tell the user.
 
 ## Result
 

@@ -1,8 +1,17 @@
 # Questions to the user
 
-For every skill that asks the user something.
+For every skill that asks the user something. Outside a Mission (a Patrol, a Campaign, `ultramarine:system-design`), follow only *How to ask*. The other sections are for a Mission only: its plan, its rounds and its Mission file.
 
-## What is a question
+## How to ask
+
+Send the questions in one message, numbered, at most 5; related ones that one answer settles share a number. Each says in a few words why it matters and what you will do without an answer. After them, say what stays open and what you will assume. Then wait.
+
+- **Business choice or fact**: first ask openly what the user knows or wants, in their words, so that nothing they know hides behind your option. Then, for a choice only, what you recommend if they do not know, and why, and the other options you see. A fact gets no value; a number, duration or limit that the user can tell is a fact, even when it is a business rule.
+- **Technical choice**, only where a skill makes it the user's: the options, and the one you recommend and why.
+
+Say what "yes" does: it settles a technical choice; for a business choice it only lets you go on with your recommendation, which stays unconfirmed; it answers no fact, and "I do not know" does.
+
+## What is a question (Mission)
 
 What the request, the code and the project's documents do not settle, in this order:
 
@@ -10,13 +19,13 @@ What the request, the code and the project's documents do not settle, in this or
 2. **Facts that only the user knows or can find out**, and would change the design or the result: a value, a name, what happened that led to the request, the expected use, who else reads or writes the data, what another team owns, what was already promised, published, sent or agreed outside the repository about something that others see or use.
 3. **Who else the change touches**, and what they should see.
 
-Keep only what would change the result.
+Do not recite this list: keep only what would change the result.
 
 A choice that nobody stated is the user's decision if the signer could fairly say later that the result is not what they approved. Otherwise it is an assumption, with one of the sources below.
 
 Three things are never questions: a technical choice, which is an assumption; one, other than a business rule or a fact, that the user would probably answer with "you choose": it goes to **Still open** if it has no source; and a gap that the change opens and that can be closed in the code it touches or beside it, without undoing the request: the plan closes it.
 
-## Ask in proportion
+## Ask in proportion (Mission)
 
 If the request is small and clear and every open point has a safe default, send no questions: write the plan, and one answer at the sign-off settles everything.
 
@@ -24,18 +33,11 @@ A default is safe if, when wrong, it costs little, is easily undone, and nobody 
 
 In a larger request, or when a value, rule or fact has no safe default, or another answer would change the plan by more than a line or two, ask before the plan.
 
-## The message
+## The message (Mission)
 
-Number the questions, at most 5 per message, in the order above; related ones share a number. Each says in a few words why it matters and what you will do without an answer.
+Ask as *How to ask* says, in the order above. For example:
 
-- **Business choice or fact**: first ask openly what the user knows or wants, in their words, so that nothing they know hides behind your option. Then, for a choice only, what you recommend if they do not know, and why, and the other options you see. A fact gets no value.
-- **Technical choice**, with no fact of the user behind it, if one must be asked: the options, and the one you recommend and why.
-
-Say that "yes" accepts what you would do but answers no fact, and that "I do not know" does.
-
-For example:
-
-> 1. Who needs to export the report, and what should I know about them? It has names of customers. If you do not know, I recommend only finance, since today only they open this screen; the other way is any logged-in user.
+> 1. Who needs to export the report, and what should I know about them? It has names of customers. If you do not know, I recommend only finance, since today only they open this screen; the other way is any logged-in user. "Yes" goes on with mine, unconfirmed.
 > 2. Which number identifies the company in the accounting system? Their import refuses a file without it. Without an answer, the field stays empty. "Yes" does not answer this one; "I do not know" does.
 >
 > **Still open**: whether the file includes inactive customers. If nobody settles it, only active ones.
@@ -51,19 +53,20 @@ After the questions, without numbers:
 
 Say that the user may also answer "follow your defaults". Then wait. If the user is not there, stop at the questions.
 
-## What the answer can approve
+## What the answer can approve (Mission)
 
 The answer approves answers and recommendations, never the plan, which does not exist yet. That holds for whatever comes with it: "I approve the plan", "go ahead", a name, a mode. Do not record it as the sign-off. Write the plan, show it and let `ultramarine:plan` ask.
 
-## Rounds
+## Rounds (Mission)
 
 A Mission has at most 2 rounds, wherever they are sent: one from `ultramarine:intermission` leaves one to `ultramarine:define`. Confirming the map, with its questions about the terrain, is not a round; questions about the change sent with it are. A second round is only for what did not fit in the first and what the answers opened.
 
 Whoever writes the Mission file after a round adds a line for each round at the end of its Log: `- <YYYY-MM-DD> questions: round 1`.
 
-## How it enters the Mission file
+## How it enters the Mission file (Mission)
 
-- **Decision answered**, also by "yes" or "follow your defaults": settled. The criteria carry it, and Assumptions says which ones took your default.
+- **Decision answered** with what the user knows or wants: settled. The criteria carry it.
+- **Business choice answered only by "yes" or "follow your defaults"**: `Decision: (yes only)` under Assumptions, with your recommendation, which the user did not confirm. It is not settled: the request for the sign-off shows it.
 - **Decision skipped** while others were answered, or left in **Still open**: `Decision:` under Assumptions, with the answer you recommend and what changes if it is another.
 - **Fact answered with "I do not know"**: settled as unknown. Assumptions has what is assumed and what changes if it is wrong.
 - **Fact not answered**, even after a "yes" or "follow your defaults", or left in **Still open**: `Unanswered:` under Assumptions, with what is assumed and what changes if it is wrong. Never write it as settled.

@@ -12,9 +12,9 @@ What the request, the code and the project's documents do not settle, in this or
 
 Do not recite this list: keep only what would change the result.
 
-A choice that nobody stated is the user's decision if the signer could fairly say later that the result is not what they approved, however sensible your answer looks. Otherwise it is an assumption: the request, the code or the documents point to the answer, it follows what the project already does, or it is technical and neither the users of the system nor those responsible for it would notice.
+A choice that nobody stated is the user's decision if the signer could fairly say later that the result is not what they approved, however sensible your answer looks. Otherwise it is an assumption, with one of the sources below.
 
-Two things are never questions: a technical choice, or one that the user would probably answer with "you choose", which goes in the list of assumptions with what you will do; and a gap that the change itself opens, when the plan can close it in the code it touches or right beside it.
+Three things are never questions: a technical choice, which is an assumption; one that the user would probably answer with "you choose", which goes to **Still open** if it has no source; and a gap that the change itself opens, when the plan can close it in the code it touches or right beside it.
 
 ## Ask in proportion
 
@@ -37,13 +37,17 @@ For example:
 >    a) Only finance (recommended: today only they open this screen)
 >    b) Any logged-in user
 > 2. Which number identifies the company in the accounting system? Their import refuses a file without it. Without an answer, the field stays empty. "Yes" does not answer this one; "I do not know" does.
+>
+> **Still open**: whether the file includes inactive customers. If nobody settles it, only active ones.
+>
+> **Assumptions**
+> - The button goes beside the search, as on other screens (`docs/screens.md`)
+> - The file is built on the server (technical)
 
 After the questions, without numbers:
 
 - **Still open**: only if something did not fit in the questions. One line for each, with what you will do if nobody settles it.
-- **Assumptions**: short lines with what the user could contradict, technical choices included.
-
-Before sending, reread the assumptions. One that says that a business rule or limit does not exist, or that somebody affected will not be told, becomes a question, joins a related one or goes to **Still open**. So does a fact that you assumed because nobody gave it.
+- **Assumptions**: short lines, each ending with its source in parentheses: the request, a file or document of the project, or technical. Technical is only what neither the users nor those responsible would notice. A line about what people get, are told, may do or must do needs one of the first two sources, and the source must say it, not just be silent. Without one, it is a question or goes to **Still open**.
 
 Say that the user may also answer "follow your defaults". Then wait. If the user is not there, stop at the questions: answering for them hides a decision they should make.
 
@@ -58,7 +62,7 @@ A Mission has at most 2 rounds, wherever they are sent: one from `ultramarine:in
 ## How it enters the Mission file
 
 - **Decision answered**, also by "yes" or "follow your defaults": settled. The criteria carry it, and Assumptions says which ones took your default.
-- **Decision skipped** while others were answered: `Decision:` under Assumptions, with the answer you recommend and what changes if it is another. The user accepts it by signing.
+- **Decision skipped** while others were answered: `Decision:` under Assumptions, with the answer you recommend and what changes if it is another.
 - **Fact answered with "I do not know"**: settled as unknown. Assumptions has what is assumed and what changes if it is wrong.
-- **Fact not answered**, even after a "yes" or "follow your defaults", and **every question that was never answered because it did not fit**: `Unanswered:` under Assumptions, with what is assumed and what changes if it is wrong. Never write it as settled. The request for the sign-off names each one as still open.
-- **Never asked**, because it had a safe default in a small request or was discovered only after the questions: `Decision: (new)` for a business choice, `Unanswered: (new)` for a fact, under Assumptions. The request for the sign-off names each one at the top, as new.
+- **Fact not answered**, even after a "yes" or "follow your defaults", and **every question that was never answered because it did not fit**: `Unanswered:` under Assumptions, with what is assumed and what changes if it is wrong. Never write it as settled.
+- **Never asked**, because it had a safe default in a small request or was discovered only after the questions: `Decision: (new)` for a business choice, `Unanswered: (new)` for a fact, under Assumptions.

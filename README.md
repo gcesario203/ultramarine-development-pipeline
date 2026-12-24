@@ -168,9 +168,9 @@ O comando só vê a branch atual: rode depois do merge das cinco.
 node --test                                          # regras, hook e formato das skills; grátis
 claude plugin test plugins/ultramarine               # desenho de abertura; grátis
 claude plugin validate plugins/ultramarine
-claude plugin eval plugins/ultramarine --scaffold --trust-plugin --ablation none --allow-tools Write Edit --runs 1 --max-cost-usd 5
+claude plugin eval plugins/ultramarine --scaffold --trust-plugin --ablation none --allow-tools Write Edit --runs 1 --judge-model sonnet --max-cost-usd 5
 node tests/live.mjs 'finish-*' --max-usd 3           # sessões reais em repositórios temporários
 node bench/run.mjs --case small --max-usd 20   # comparativo com o Claude puro, com e sem um pedido de perguntas; bench/report.mjs mostra a tabela
 ```
 
-Os três últimos são pagos. Os casos que rodam comandos ficam em `tests/live.mjs`, porque `claude plugin eval` não libera Bash no Windows nativo.
+Os três últimos são pagos. O juiz padrão das avaliações, Haiku, reprovou respostas certas; use o Sonnet. Os casos que rodam comandos ficam em `tests/live.mjs`, porque `claude plugin eval` não libera Bash no Windows nativo.

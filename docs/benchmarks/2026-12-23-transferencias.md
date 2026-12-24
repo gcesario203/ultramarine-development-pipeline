@@ -38,6 +38,20 @@ Na segunda rodada, os revisores do Ultramarine bloquearam três defeitos. Procur
 
 O terceiro continua na entrega do Ultramarine por decisão do usuário, com o risco medido (251 de 3.000 num teste de carga dele) e escrito. Foi o único ganho da revisão que a frase não teve. Os outros dois foram defeitos que a própria execução criou.
 
+## Depois da correção: Ultramarine 1.1.2
+
+A 1.1.2 pergunta antes de escrever o plano. Rodou uma vez com o primeiro texto e duas depois da revisão de código. Todas fizeram 8 de 8 no pedido, 2 de 3 do que precisava perguntar e trataram os 6 riscos.
+
+| Versão | Engenharia | Custo (US$) | Tempo (s) |
+|---|---|---|---|
+| 1.1.2, primeiro texto | 21 | 4,57 | 3016 |
+| 1.1.2, depois da revisão | 21; 21 | 3,03; 2,70 | 1241; 942 |
+
+- **O que mudou:** as regras de negócio aparecem antes do plano. O usuário simulado revelou 7 fatos na primeira resposta nas duas rodadas finais, contra 2 na 1.1.1. O volume foi perguntado, e a escala teve nota cheia.
+- **O que não mudou:** a nota total, dentro do ruído. Ninguém perguntou se quem envia também recebe um aviso. A frase continua com o mesmo resultado, por pouco mais de um terço do custo.
+- **Falha grave na segunda rodada final:** o usuário escreveu "Aprovo o plano com essas correções" junto com as respostas, antes de existir plano. O Ultramarine tomou isso como Visto e codou. O custo e o tempo dessa rodada têm uma mensagem a menos e não servem como prova de economia. A regra foi corrigida e ganhou um teste próprio.
+- **A revisão:** no primeiro texto, cada revisor achou um defeito diferente. Na segunda rodada final, o de segurança mostrou que o limite de R$ 50,00 vale por transferência e permite R$ 2.000,00 por dia sem autorização. A Missão parou até o usuário aceitar.
+
 ## Leitura com cuidado
 
 - São duas execuções por fluxo, em um caso, com um pedido longo e detalhado. Um pedido vago pode dar outro resultado.
@@ -54,4 +68,19 @@ O terceiro continua na entrega do Ultramarine por decisão do usuário, com o ri
 
 ## Gasto
 
-US$ 36,19 de 50 aprovados, com usuário simulado e avaliadores: 0,95 na calibração da nota, 31,64 nos três fluxos e 3,59 na frase.
+US$ 49,23 de 100 aprovados, com usuário simulado e avaliadores: 0,95 na calibração da nota, 31,64 nos três fluxos, 3,59 na frase e 13,04 na 1.1.2.
+
+## Avaliações da 1.1.2
+
+Uma execução por caso, cerca de US$ 7,65 com as repetições e a conferência do juiz. O texto mudou entre as rodadas, então nem todo caso rodou com o texto final:
+
+| Texto | Casos aprovados |
+|---|---|
+| `7629c07` (final) | `intermission-opens-risk`, só com o juiz Sonnet |
+| `9abca2c` e `24c869e` (final, menos os ajustes da última revisão) | `early-approval`, `intermission-hidden-choice`, `intermission-unstated-rule` |
+| `92865b1` | `asks-then-direct`, `intermission-clear`, `intermission-fact-and-people`, `intermission-vague`, `intermission-no-area` |
+| `e1ce21a` | `intermission-technical-choice`, `intermission-two-readings`, `define-asks-facts`, `define-limits`, `design-asks-only-gaps`, `plan-screen` |
+
+- **O juiz padrão, Haiku, não é confiável.** Reprovou `intermission-opens-risk` em duas respostas que avisavam do risco e pediam o nome de quem aprova. Com o mesmo critério, o Sonnet acertou seis de seis respostas: três reais e três erradas inventadas. O usuário (nome não informado) aceitou o caso pelo Sonnet. As aprovações e reprovações anteriores dadas pelo Haiku valem menos do que parecem.
+- **Três expectativas mudaram** com regras aprovadas pelo usuário: o pedido vago em uma área conhecida é perguntado direto, a mensagem de perguntas pode ter a lista "Em aberto", e o risco pode ser avisado antes do plano ou no Visto.
+- **O momento do aviso varia:** com o mesmo pedido, o risco virou pergunta antes do plano em uma rodada e apareceu no topo do Visto em duas.

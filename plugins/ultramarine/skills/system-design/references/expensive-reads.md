@@ -52,7 +52,7 @@ Use it only if recalculating costs more than invalidating. For each item, the pl
 
 ## How to prove it
 
-- The same measure before and after,.
+- The same measure before and after.
 - Save and read again at once: the new value appears.
 - Two people make the same request: each sees only their own.
 - Change the data by each path that writes it: the old value goes within the age agreed.

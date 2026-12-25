@@ -2,9 +2,9 @@
 // commands. A safety net for known patterns, not a sandbox: scripts, aliases, variables and backtick
 // substitution are not followed.
 // A bare `git push` while on main cannot be seen from the command, so it is not caught.
-import { realpathSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { isAbsolute, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { text } from 'node:stream/consumers';
 import { pathToFileURL } from 'node:url';
 
@@ -23,11 +23,27 @@ const SAFE_TARGET = /^(\.[\\/])?(node_modules|dist|build|coverage|bin|obj)[\\/]?
 // The session's own scratch: an absolute target that resolves (symlinks not followed) under os.tmpdir().
 // A relative one is not judged by the cwd, which may itself sit in the temporary folder, and variables,
 // `~` and substitutions are not expanded, so none of them counts.
-function underTmp(target) {
+function underTmp(target, cwd) {
   if (!isAbsolute(target) || /[$%~`{}*?]/.test(target)) return false;
+  if (sep === '/' && target.endsWith('\\')) return false; // a POSIX line continuation can glue more path on
   const fold = (path) => (process.platform === 'win32' ? path.toLowerCase() : path);
-  const root = fold(resolve(tmpdir()));
-  return fold(resolve(target)).startsWith(root.endsWith(sep) ? root : root + sep);
+  const base = resolve(tmpdir());
+  if (dirname(base) === base) return false; // a temporary folder that is a drive root covers everything
+  const root = fold(base);
+  const path = fold(resolve(target));
+  if (!path.startsWith(root.endsWith(sep) ? root : root + sep)) return false;
+  // Even under it, never the repository of the command, what lies in it, or what holds it.
+  const repo = fold(repoRoot(cwd));
+  const inside = (outer, inner) => inner === outer || inner.startsWith(outer.endsWith(sep) ? outer : outer + sep);
+  return !inside(repo, path) && !inside(path, repo);
+}
+// The folder with `.git` (a file or a directory) above the cwd, or the cwd itself.
+function repoRoot(cwd) {
+  const start = resolve(cwd);
+  for (let dir = start; ; dir = dirname(dir)) {
+    if (existsSync(join(dir, '.git'))) return dir;
+    if (dirname(dir) === dir) return start;
+  }
 }
 const PS_RECURSE = /^-r(e(c(u(r(se?)?)?)?)?)?(:\$true)?$/i;
 
@@ -168,7 +184,7 @@ function normalize(words) {
   return args;
 }
 
-function gitRule(args) {
+function gitRule(args, cwd) {
   let i = 0;
   while (args[i]?.startsWith('-')) i += ['-C', '-c', '--git-dir', '--work-tree', '--namespace'].includes(args[i]) ? 2 : 1;
   const [sub, ...rest] = args.slice(i);
@@ -192,26 +208,27 @@ function gitRule(args) {
     || (sub === 'stash' && ['drop', 'clear'].includes(rest[0]))
     || (['checkout', 'switch'].includes(sub) && (has('--force', '--discard-changes') || short('f')))
     || (sub === 'worktree' && rest[0] === 'remove' && (has('--force') || short('f'))
-      && !rest.slice(1).filter((arg) => !arg.startsWith('-')).every(underTmp));
+      && !rest.slice(1).filter((arg) => !arg.startsWith('-')).every((path) => underTmp(path, cwd)));
   return destructive ? 'files' : null;
 }
 
-function removesTree(name, words) {
+function removesTree(name, words, cwd) {
   const windows = ['rd', 'rmdir', 'del', 'erase'].includes(name);
   // cmd switches may be joined: /s/q.
   const args = windows ? words.flatMap((w) => (/^(\/[sqfa])+$/i.test(w) ? w.match(/\/./g) : [w])) : words;
-  const isSwitch = (arg) => arg.startsWith('-') || (windows && /^\/[sqfa]$/i.test(arg));
+  const dashes = args.indexOf('--'); // every word after it is a target
+  const isSwitch = (arg, i) => (dashes >= 0 && i >= dashes) ? arg === '--' && i === dashes : arg.startsWith('-') || (windows && /^\/[sqfa]$/i.test(arg));
   const recursive = args.some((arg) => PS_RECURSE.test(arg)
     || (windows && arg.toLowerCase() === '/s')
     || (name === 'rm' && (arg === '--recursive' || /^-[rRfivd]*[rR][rRfivd]*$/.test(arg))));
   const isValue = (i) => /^-(erroraction|ea)$/i.test(args[i - 1] ?? '');
-  const targets = args.filter((arg, i) => !isSwitch(arg) && !isValue(i)).flatMap((arg) => arg.split(',')).filter(Boolean);
-  return recursive && !(targets.length && targets.every((target) => SAFE_TARGET.test(target) || underTmp(target)));
+  const targets = args.filter((arg, i) => !isSwitch(arg, i) && !isValue(i)).flatMap((arg) => arg.split(',')).filter(Boolean);
+  return recursive && !(targets.length && targets.every((target) => SAFE_TARGET.test(target) || underTmp(target, cwd)));
 }
 
 const DOCKER_VALUES = /^(-[itdT]*[euw]|-[fpHcl]|--(env|user|workdir|env-file|index|detach-keys|file|project-name|project-directory|profile|host|context|config|log-level))$/;
 
-function dockerRule(args, segment) {
+function dockerRule(args, segment, cwd) {
   const skip = (i) => {
     while (args[i]?.startsWith('-')) i += DOCKER_VALUES.test(args[i]) ? 2 : 1;
     return i;
@@ -220,7 +237,7 @@ function dockerRule(args, segment) {
   if (args[i] === 'compose') i = skip(i + 1);
   const rest = args.slice(i + 1);
   // What runs inside the container follows the same rules.
-  if (args[i] === 'exec') return segmentRule(args.slice(skip(i + 1) + 1), segment);
+  if (args[i] === 'exec') return segmentRule(args.slice(skip(i + 1) + 1), segment, cwd);
   const losesVolume = (args[i] === 'down' && rest.some((arg) => ['-v', '--volumes'].includes(arg)))
     || (args[i] === 'volume' && ['rm', 'remove', 'prune'].includes(rest[0]));
   return losesVolume ? 'files' : toolRule('docker', args);
@@ -245,7 +262,7 @@ function toolRule(name, args) {
   return database ? 'database' : null;
 }
 
-function segmentRule(words, segment) {
+function segmentRule(words, segment, cwd) {
   const [first, ...args] = normalize(words);
   if (!first) return null;
   const name = first.split(/[\\/]/).pop().toLowerCase().replace(/\.(exe|cmd)$/, '').replace(/(?<=.)@.*$/, '');
@@ -256,16 +273,16 @@ function segmentRule(words, segment) {
     const inner = flag < 0 ? [...segment.docs, ...(segment.from?.docs ?? [])]
       : ['bash', 'sh', 'zsh'].includes(name) ? [args[flag + 1] ?? '']
         : [args.slice(flag + 1).join(' ')];
-    return inner.map((script) => classify(script)?.rule).find(Boolean) ?? null;
+    return inner.map((script) => classify(script, cwd)?.rule).find(Boolean) ?? null;
   }
   if (name === 'xargs') {
     let i = 0;
     while (args[i]?.startsWith('-')) i += /^-[InPLdEsa]$/.test(args[i]) ? 2 : 1;
     // '{}' stands for the unknown targets that arrive on stdin.
-    return segmentRule([...args.slice(i), '{}'], segment);
+    return segmentRule([...args.slice(i), '{}'], segment, cwd);
   }
-  if (name === 'git') return gitRule(args);
-  if (['docker', 'docker-compose'].includes(name)) return dockerRule(args, segment);
+  if (name === 'git') return gitRule(args, cwd);
+  if (['docker', 'docker-compose'].includes(name)) return dockerRule(args, segment, cwd);
   if (name === 'gh') {
     const plain = args.filter((arg, i) => !arg.startsWith('-') && !['-R', '--repo'].includes(args[i - 1]));
     return plain[0] === 'pr' && plain[1] === 'merge' ? 'merge' : null;
@@ -276,13 +293,13 @@ function segmentRule(words, segment) {
     return mutation.test(sql) ? 'database' : null;
   }
   if (['rm', 'remove-item', 'ri', 'del', 'erase', 'rd', 'rmdir'].includes(name))
-    return removesTree(name, args) ? 'files' : null;
+    return removesTree(name, args, cwd) ? 'files' : null;
   return toolRule(name, args);
 }
 
-export function classify(command) {
+export function classify(command, cwd = process.cwd()) {
   for (const segment of segments(command)) {
-    const rule = segmentRule(segment.words, segment);
+    const rule = segmentRule(segment.words, segment, cwd);
     if (rule) return { rule, reason: REASONS[rule] };
   }
   return null;
@@ -291,8 +308,8 @@ export function classify(command) {
 async function main() {
   let reason;
   try {
-    const { command } = JSON.parse(await text(process.stdin)).tool_input;
-    reason = classify(command)?.reason;
+    const { tool_input: { command }, cwd } = JSON.parse(await text(process.stdin));
+    reason = classify(command, cwd || process.cwd())?.reason;
   } catch (error) {
     reason = `The guard could not read the command (${error.message}): a human must authorize it.`;
   }

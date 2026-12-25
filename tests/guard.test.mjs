@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { classify } from '../plugins/ultramarine/hooks/guard.mjs';
@@ -127,13 +127,33 @@ const SCRATCH = {
   [`rm -rf ${join(TMP, 'x')}`]: null, [`git worktree remove --force ${join(TMP, 'wt')}`]: null,
   [`rm -rf ${join(TMP, 'a')} ${join(TMP, 'b')}`]: null, 'git status': null, 'git diff': null,
   'rm -rf ./src': 'files', 'rm -rf /': 'files', 'git worktree remove --force ./wt': 'files',
-  [`rm -rf ${join(TMP, 'x')} ./src`]: 'files', [`rm -rf ${join(TMP, '..', 'x')}`]: 'files', [`rm -rf ${TMP}`]: 'files',
+  [`rm -rf ${join(TMP, 'x')} ./src`]: 'files', [`rm -rf ${TMP}${sep}..${sep}x`]: 'files', [`rm -rf ${TMP}`]: 'files',
   [`rm -rf ${join(TMP, '$HOME')}`]: 'files', [`git worktree remove --force ${join(TMP, 'wt')} ./wt`]: 'files',
 };
 test('a removal under the temporary folder passes; anywhere else still asks', () => {
   for (const [command, rule] of Object.entries(SCRATCH)) assert.equal(classify(command)?.rule ?? null, rule, command);
   // The cwd of the tests may itself be under the temporary folder: a relative target is never judged by it.
   assert.equal(classify('rm -rf x')?.rule, 'files');
+});
+
+test('a repository that sits under the temporary folder keeps its own files protected', () => {
+  const repo = mkdtempSync(join(TMP, 'guard-repo-'));
+  mkdirSync(join(repo, '.git'));
+  mkdirSync(join(repo, 'sub'));
+  try {
+    for (const cwd of [repo, join(repo, 'sub')]) {
+      for (const command of [`rm -rf ${join(repo, 'src')}`, `rm -rf ${repo}`, `git worktree remove --force ${join(repo, 'wt')}`, `rm -rf ${TMP}`])
+        assert.equal(classify(command, cwd)?.rule, 'files', command);
+      assert.equal(classify(`rm -rf ${join(TMP, 'other')}`, cwd), null);
+      assert.equal(classify(`git worktree remove --force ${join(TMP, 'other-wt')}`, cwd), null);
+    }
+  } finally { rmSync(repo, { recursive: true, force: true }); }
+});
+
+test('words after -- are targets, and a trailing backslash does not pass on POSIX', () => {
+  assert.equal(classify(`rm -rf -- ${join(TMP, 'x')} -src`)?.rule, 'files');
+  assert.equal(classify(`rm -rf -- ${join(TMP, 'x')}`), null);
+  if (sep === '/') assert.equal(classify(`rm -rf ${join(TMP, 'x')}\\\n/../../etc`)?.rule, 'files');
 });
 
 test('database reason asks for a SELECT first', () => {

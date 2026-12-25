@@ -258,3 +258,18 @@ test('security-guard runs in a Mission on the risk floor', () => {
   assert.match(text, /criteria or assumptions[^.\n]*before the plan/);
   assert.match(skills.find((s) => s.name === 'security-guard').front, /Mission/);
 });
+
+test('a small Mission file is short', () => {
+  const plan = skillText('plan');
+  assert.match(plan, /small Mission[^.\n]*at most 3 tasks/);
+  assert.match(plan, /600 words/);
+  assert.match(readRef('references/mission-template.md'), /omit in a small Mission/);
+});
+
+test('risks found while reading become criteria', () => {
+  assert.match(skillText('plan'), /each risk[^.\n]*becomes a criterion[^.\n]*test that proves it/);
+});
+
+test('a short file keeps the security steps', () => {
+  assert.match(skillText('plan'), /small Mission on the risk floor still runs `ultramarine:security-guard` and the security reviewer/);
+});

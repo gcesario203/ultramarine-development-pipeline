@@ -40,6 +40,10 @@ T1 | src/a.mjs, test/a.test.mjs | depends on: none | tier: light | proves C1
 
 Tiers: `light` leaves nothing to decide, `standard` needs judgment, `strong` has a costly mistake or an uncertain path. Copy the models line from `recon.md` to `models`.
 
+**Size of the file**: a small Mission is one delivery of at most 3 tasks, touching no risk floor beyond what `ultramarine:security-guard` already reviewed. Its file keeps only Assumptions, Decisions, Criteria and Tasks, 600 words at most: leave the sections the template marks "omit in a small Mission" empty, headings kept. A small Mission on the risk floor still runs `ultramarine:security-guard` and the security reviewer.
+
+**Risks**: each risk found while reading the code, or reported by security-guard, becomes a criterion with the test that proves it, not a note.
+
 Doubts that would change something go to Assumptions, marked as `${CLAUDE_PLUGIN_ROOT}/references/questions.md` says.
 
 ## Review once

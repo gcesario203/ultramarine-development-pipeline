@@ -11,6 +11,7 @@ approved_plan:
 ---
 # <title>
 ## Problem / Out of scope
+<!-- omit in a small Mission: leave the body empty -->
 ## Criteria
 | ID | Criterion | How it will be proven |
 |---|---|---|
@@ -18,6 +19,7 @@ approved_plan:
 ## Assumptions
 <!-- Technical decision: <choice> — instead of <simpler alternative> — costs <cost> — change when <sign> -->
 ## Plan (approach, rejected alternative, tasks)
+<!-- in a small Mission keep only the tasks; omit in a small Mission: approach, rejected alternative -->
 <!-- ultramarine:approved-above -->
 ## Result
 | ID | Status | Evidence |

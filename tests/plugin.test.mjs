@@ -224,3 +224,34 @@ test('the README counts the guides that exist', () => {
   const readme = readFileSync(join(ROOT, '..', '..', 'README.md'), 'utf8');
   assert.equal(Number(readme.match(/São (\d+) textos curtos em `plugins\/ultramarine\/references\/guides\/`/)?.[1]), guideFiles.length);
 });
+
+const DECISION_LINE = 'Technical decision: <choice> — instead of <simpler alternative> — costs <cost> — change when <sign>';
+const readRef = (path) => readFileSync(join(ROOT, path), 'utf8').replace(/\r\n/g, '\n');
+
+test('a technical choice is one justified line before the sign-off', () => {
+  assert.ok(readRef('references/mission-template.md').includes(DECISION_LINE));
+  const plan = skillText('plan');
+  assert.ok(plan.includes(DECISION_LINE));
+  assert.match(plan, /Technical decision[^.\n]*sign-off request|sign-off request[^.\n]*Technical decision/);
+});
+
+test('system-design runs in a Mission only when the design changes', () => {
+  const text = skillText('intermission');
+  assert.match(text, /`ultramarine:system-design`[^.\n]*creates a new service or module, or changes how parts connect/);
+  const at = (s) => text.indexOf(s);
+  assert.ok(at('ultramarine:system-design') > at('## Ask before the plan'));
+  assert.ok(at('ultramarine:system-design') < text.indexOf('invoke `ultramarine:plan`'));
+  assert.match(text, /no technical alternative[^.\n]*does not invoke|does not invoke[^.\n]*no technical alternative/);
+  const design = skillText('system-design');
+  assert.match(design, /inside a Mission[^.\n]*Mission file/i);
+  assert.match(design, /ADR[^.\n]*only if (the user )?asks?|only if asked[^.\n]*ADR/i);
+  assert.match(design, /smallest design that meets the numbers/);
+});
+
+test('security-guard runs in a Mission on the risk floor', () => {
+  const text = skillText('intermission');
+  assert.match(text, /`ultramarine:security-guard`[^.\n]*touches authentication, money, personal data or a migration/);
+  assert.match(text, /security-guard[^.\n]*(files|part)[^.\n]*Mission (will )?change/);
+  assert.match(text, /criteria or assumptions[^.\n]*before the plan/);
+  assert.match(skills.find((s) => s.name === 'security-guard').front, /Mission/);
+});

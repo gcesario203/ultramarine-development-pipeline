@@ -7,7 +7,7 @@ description: Chooses an architecture of the size of the problem. Use when the us
 
 Choose the smallest design that meets the numbers. Speak the user's language.
 
-Write no code and create no file, except the ADR of section 4. If the request only asks to record a decision already made, go straight there.
+Write no code and create no file, except the ADR of section 4. Inside a Mission, the result goes to the Mission file as `Technical decision:` lines, with no diagrams unless the user asks, and an ADR is written only if asked. If the request only asks to record a decision already made, go straight there.
 
 ## 1. What is known
 

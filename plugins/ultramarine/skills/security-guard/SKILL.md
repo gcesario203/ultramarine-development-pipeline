@@ -1,6 +1,6 @@
 ---
 name: security-guard
-description: Read-only security audit of a whole project, or of a part the user names, crossing frontend, backend and infrastructure. Use when the user asks for a security audit, for vulnerabilities, or whether a project is safe to publish. Needs no Mission. Not for reviewing only the pending diff.
+description: Read-only security audit of a whole project, or of a part the user names, crossing frontend, backend and infrastructure. Use when the user asks for a security audit, for vulnerabilities, or whether a project is safe to publish. Needs no Mission, but a Mission invokes it on the files it will change when it touches authentication, money, personal data or a migration. Not for reviewing only the pending diff.
 ---
 
 # Security guard

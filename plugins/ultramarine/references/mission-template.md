@@ -16,6 +16,7 @@ approved_plan:
 |---|---|---|
 | C1 | | |
 ## Assumptions
+<!-- Technical decision: <choice> — instead of <simpler alternative> — costs <cost> — change when <sign> -->
 ## Plan (approach, rejected alternative, tasks)
 <!-- ultramarine:approved-above -->
 ## Result

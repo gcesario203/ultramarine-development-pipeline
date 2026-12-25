@@ -21,6 +21,7 @@ If this session's model is weaker than the `strong` of `docs/ultramarine/recon.m
 - **Code**: what the Mission touches, starting from `recon.md`, if any.
 - **Guides**: read `${CLAUDE_PLUGIN_ROOT}/references/guides/INDEX.md`, then only the Guides whose trigger matches.
 - **Lessons**: if `docs/ultramarine/lessons.md` exists, use only rows whose trigger matches, citing their IDs.
+- **Technical decisions**: read the `Technical decision:` lines of the Mission file, in the form of the template (`Technical decision: <choice> — instead of <simpler alternative> — costs <cost> — change when <sign>`); for a choice with a real alternative that has none, write the line; each is shown in the sign-off request.
 - **Screen**: if the Mission creates or redesigns one, invoke `ultramarine:ui-ux-handler` once, only to decide; reuse decisions already in the file. The task that builds the screen lists the states, texts and components it must have: its builder receives only the task. What the skill proposes goes to Assumptions as `Decision:`, or `Decision: (new)` for a business choice nobody was asked about.
 
 ## Write
@@ -57,7 +58,7 @@ In one message (in Portuguese, the sign-off is the Visto), show:
 
 1. At the top, each `(new)` and `(yes only)`, named as such. Then, if `route: direct`, the level, with the reason if it changed, what you understood and the criteria.
 2. The approach, the tasks and each gap they close, in a few lines, with the file's path.
-3. Every other assumption and risk. Signing accepts them. Set apart each other `Decision:`, which the user decides by signing (a `(yes only)` is named only at the top), each `Unanswered:`, still open, and the older problems you found.
+3. Each `Technical decision: <choice> — instead of <simpler alternative> — costs <cost> — change when <sign>`, one line each. Every other assumption and risk. Signing accepts them. Set apart each other `Decision:`, which the user decides by signing (a `(yes only)` is named only at the top), each `Unanswered:`, still open, and the older problems you found.
 4. What the sign-off authorizes: commits on an own branch, push and PR, unless they leave these out. If there is a `Base:`, name it, say why and that a push also publishes that branch's commits. Merge, deploy, publishing, migration of a shared database, data deletion and change of scope are never included.
 5. One question: the **name** of who approves and the mode: `individual`, this session does the tasks one by one; `chapter`, up to 3 agents work in parallel. Recommend one and say the name alone accepts it.
 

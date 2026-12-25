@@ -80,9 +80,10 @@ test('start cites every phase skill that exists', () => {
 
 const GUIDE_SECTIONS = ['Use when', 'Do not use when', 'Rules', 'How to prove it'];
 const MAX_GUIDE_WORDS = 700;
-const guidesDir = join(ROOT, 'references', 'guides');
-const guideFiles = existsSync(guidesDir) ? readdirSync(guidesDir).filter((file) => file !== 'INDEX.md') : [];
+const guidesDir = join(ROOT, 'skills', 'system-design', 'references');
+const guideFiles = existsSync(guidesDir) ? readdirSync(guidesDir) : [];
 const guideText = (file) => readFileSync(join(guidesDir, file), 'utf8').replace(/\r\n/g, '\n');
+const MOVED = ['code-design', 'hexagonal', 'modularization', 'integrations', 'saga', 'outbox', 'expensive-reads'].map((name) => `${name}.md`);
 
 test('the voice file is cited by the opening and the closing, and is turned off with the words of the hook', () => {
   const voice = readFileSync(join(ROOT, 'references/voice.md'), 'utf8');
@@ -204,13 +205,33 @@ test('a one-line question keeps at most one question', () => {
   assert.match(patrolOf(), /at most one question/);
 });
 
-test('the guide index has exactly one row, with a trigger, per guide', () => {
-  assert.ok(guideFiles.length, 'no guides');
-  const rows = guideText('INDEX.md').split('\n')
-    .map((line) => line.match(/^\| *(.*?) *\| *([\w-]+\.md) *\|$/))
-    .filter(Boolean);
-  assert.deepEqual(rows.map(([, , file]) => file).sort(), [...guideFiles].sort());
-  for (const [, trigger, file] of rows) assert.ok(trigger, `${file} has no trigger`);
+test('the guides live with system-design, which names each with its trigger', () => {
+  assert.ok(!existsSync(join(ROOT, 'references', 'guides')), 'references/guides still exists');
+  assert.deepEqual([...guideFiles].sort(), [...MOVED].sort());
+  const design = skillText('system-design');
+  for (const file of MOVED) {
+    const row = design.split('\n').find((line) => line.startsWith('|') && line.includes(`references/${file}`));
+    assert.ok(row && row.split('|')[1].trim(), `system-design has no trigger for ${file}`);
+  }
+});
+
+test('no skill, agent or eval points to the old guides folder or its index', () => {
+  const evals = join(ROOT, 'evals');
+  const files = readdirSync(evals).map((name) => join(evals, name, 'case.yaml')).filter(existsSync).map((file) => readFileSync(file, 'utf8'));
+  for (const text of [...skills.map((s) => s.text), ...agents.map((a) => a.text), ...files])
+    assert.doesNotMatch(text, /guides[\\/]|INDEX\.md/);
+});
+
+test('each rule that was a guide sits in the piece that runs when it applies', () => {
+  const plan = skillText('plan');
+  assert.match(plan, /Proof[^.\n]*each criterion has a test that fails if the behaviour is missing/);
+  assert.match(plan, /Dependencies[^.\n]*no new package for what a few lines do[^.\n]*already in the project is used as the project uses it/);
+  assert.match(plan, /Repetition[^.\n]*can arrive twice or at once is made idempotent or locked/);
+  assert.match(plan, /Logs and metrics[^.\n]*only when a criterion or the user asks[^.\n]*production problem could not be explained/);
+  assert.match(skillText('intermission'), /Method[^.\n]*TDD, BDD or contract first, the tasks follow it; otherwise one test per criterion/);
+  assert.match(skillText('finish'), /Branching and versions[^.\n]*branch and PR are settled[^.\n]*Mission of its own/);
+  assert.match(agents.find(({ name }) => name === 'security-reviewer').text, /repetition[^.\n]*risk floor|risk floor[^.\n]*repetition/i);
+  assert.doesNotMatch(skillText('intermission'), /`strong` for planning and review/);
 });
 
 for (const file of guideFiles)
@@ -222,7 +243,7 @@ for (const file of guideFiles)
 
 test('the README counts the guides that exist', () => {
   const readme = readFileSync(join(ROOT, '..', '..', 'README.md'), 'utf8');
-  assert.equal(Number(readme.match(/São (\d+) textos curtos em `plugins\/ultramarine\/references\/guides\/`/)?.[1]), guideFiles.length);
+  assert.equal(Number(readme.match(/São (\d+) textos curtos em `plugins\/ultramarine\/skills\/system-design\/references\/`/)?.[1]), guideFiles.length);
 });
 
 const DECISION_LINE = 'Technical decision: <choice> — instead of <simpler alternative> — costs <cost> — change when <sign>';

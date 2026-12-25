@@ -3,6 +3,8 @@
 // substitution are not followed.
 // A bare `git push` while on main cannot be seen from the command, so it is not caught.
 import { realpathSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { isAbsolute, resolve, sep } from 'node:path';
 import { text } from 'node:stream/consumers';
 import { pathToFileURL } from 'node:url';
 
@@ -18,6 +20,15 @@ const PREFIXES = ['sudo', 'env', 'command', 'builtin', 'exec', 'nohup', 'time', 
 const SHELLS = ['bash', 'sh', 'zsh', 'pwsh', 'powershell', 'cmd'];
 const SQL_CLIENTS = ['psql', 'mysql', 'sqlcmd', 'sqlite3', 'mongosh'];
 const SAFE_TARGET = /^(\.[\\/])?(node_modules|dist|build|coverage|bin|obj)[\\/]?$/;
+// The session's own scratch: an absolute target that resolves (symlinks not followed) under os.tmpdir().
+// A relative one is not judged by the cwd, which may itself sit in the temporary folder, and variables,
+// `~` and substitutions are not expanded, so none of them counts.
+function underTmp(target) {
+  if (!isAbsolute(target) || /[$%~`{}*?]/.test(target)) return false;
+  const fold = (path) => (process.platform === 'win32' ? path.toLowerCase() : path);
+  const root = fold(resolve(tmpdir()));
+  return fold(resolve(target)).startsWith(root.endsWith(sep) ? root : root + sep);
+}
 const PS_RECURSE = /^-r(e(c(u(r(se?)?)?)?)?)?(:\$true)?$/i;
 
 // Splits a command line into segments of unquoted words, keeping heredoc bodies and pipe origins.
@@ -180,7 +191,8 @@ function gitRule(args) {
     || (sub === 'branch' && (short('D') || (has('--delete') && has('--force'))))
     || (sub === 'stash' && ['drop', 'clear'].includes(rest[0]))
     || (['checkout', 'switch'].includes(sub) && (has('--force', '--discard-changes') || short('f')))
-    || (sub === 'worktree' && rest[0] === 'remove' && (has('--force') || short('f')));
+    || (sub === 'worktree' && rest[0] === 'remove' && (has('--force') || short('f'))
+      && !rest.slice(1).filter((arg) => !arg.startsWith('-')).every(underTmp));
   return destructive ? 'files' : null;
 }
 
@@ -194,7 +206,7 @@ function removesTree(name, words) {
     || (name === 'rm' && (arg === '--recursive' || /^-[rRfivd]*[rR][rRfivd]*$/.test(arg))));
   const isValue = (i) => /^-(erroraction|ea)$/i.test(args[i - 1] ?? '');
   const targets = args.filter((arg, i) => !isSwitch(arg) && !isValue(i)).flatMap((arg) => arg.split(',')).filter(Boolean);
-  return recursive && !(targets.length && targets.every((target) => SAFE_TARGET.test(target)));
+  return recursive && !(targets.length && targets.every((target) => SAFE_TARGET.test(target) || underTmp(target)));
 }
 
 const DOCKER_VALUES = /^(-[itdT]*[euw]|-[fpHcl]|--(env|user|workdir|env-file|index|detach-keys|file|project-name|project-directory|profile|host|context|config|log-level))$/;

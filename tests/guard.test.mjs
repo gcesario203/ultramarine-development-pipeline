@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { classify } from '../plugins/ultramarine/hooks/guard.mjs';
@@ -117,6 +119,21 @@ const FINAL_REVIEW = {
 };
 test('common destructive commands ask, and their harmless neighbours do not', () => {
   for (const [command, rule] of Object.entries(FINAL_REVIEW)) assert.equal(classify(command)?.rule ?? null, rule, command);
+});
+
+// The session's own scratch: a removal is allowed only when every target resolves under os.tmpdir().
+const TMP = tmpdir();
+const SCRATCH = {
+  [`rm -rf ${join(TMP, 'x')}`]: null, [`git worktree remove --force ${join(TMP, 'wt')}`]: null,
+  [`rm -rf ${join(TMP, 'a')} ${join(TMP, 'b')}`]: null, 'git status': null, 'git diff': null,
+  'rm -rf ./src': 'files', 'rm -rf /': 'files', 'git worktree remove --force ./wt': 'files',
+  [`rm -rf ${join(TMP, 'x')} ./src`]: 'files', [`rm -rf ${join(TMP, '..', 'x')}`]: 'files', [`rm -rf ${TMP}`]: 'files',
+  [`rm -rf ${join(TMP, '$HOME')}`]: 'files', [`git worktree remove --force ${join(TMP, 'wt')} ./wt`]: 'files',
+};
+test('a removal under the temporary folder passes; anywhere else still asks', () => {
+  for (const [command, rule] of Object.entries(SCRATCH)) assert.equal(classify(command)?.rule ?? null, rule, command);
+  // The cwd of the tests may itself be under the temporary folder: a relative target is never judged by it.
+  assert.equal(classify('rm -rf x')?.rule, 'files');
 });
 
 test('database reason asks for a SELECT first', () => {

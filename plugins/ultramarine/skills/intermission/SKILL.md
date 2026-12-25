@@ -9,7 +9,7 @@ Ask what the request leaves open before the plan, so that the user does not disc
 
 ## Read
 
-Read the code that the request touches and whoever uses it, `docs/ultramarine/recon.md` if it exists, the rows of `docs/ultramarine/lessons.md` whose trigger matches, and only the Guides whose trigger in `${CLAUDE_PLUGIN_ROOT}/references/guides/INDEX.md` applies. On the direct route, create no map and ask no confirmation.
+Read the code that the request touches and whoever uses it, `docs/ultramarine/recon.md` if it exists, the rows of `docs/ultramarine/lessons.md` whose trigger matches. On the direct route, create no map and ask no confirmation.
 
 ## What is still open?
 
@@ -39,6 +39,7 @@ Copy `${CLAUDE_PLUGIN_ROOT}/references/mission-template.md` to `docs/ultramarine
 - criteria `C1`, `C2`..., one observable behavior per row, each with the test or command that would fail without it
 - under Assumptions, each default with where it comes from, each risk that remains, and the answers and what stayed open, as `questions.md` says
 - a plan of a few lines: the approach, with the IDs of the Lessons used; a line `Base: <branch>` with the reason, only if it depends on unmerged work; and the tasks, as `T1 | <files> | depends on: none | tier: light | proves C1` (or `standard`, `strong`)
+- **Method**: if the user or the project asks for TDD, BDD or contract first, the tasks follow it; otherwise one test per criterion
 - in the Log, the round of questions, if there was one, as `questions.md` says
 
 Then do *Design and security in a Mission*, and invoke `ultramarine:plan`, which asks for the sign-off.
@@ -80,7 +81,7 @@ light: haiku, standard: sonnet, strong: opus
 - **Main routines**: what the system does and the file where each routine starts.
 - **Existing documentation**: paths, with a warning where a document contradicts the code.
 - **Risks**: money, authentication, personal data, code without tests, fragile integrations.
-- **Models by role**: `light` for well-specified tasks, `standard` for those that need judgment, `strong` for planning and review. The user may change them.
+- **Models by role**: `light` for well-specified tasks, `standard` for those that need judgment, `strong` for a costly mistake; the general reviewer runs on `standard`. The user may change them.
 
 Keep it under 600 words: point to files, leave out what a quick search would find.
 

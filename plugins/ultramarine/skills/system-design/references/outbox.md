@@ -31,7 +31,7 @@ A change in this database must also be announced by a message to a broker or ano
 
 **Receive**
 
-- Delivery is at least once: a crash between publishing and marking sends again. So the consumer is always idempotent: it stores the message ID under a unique constraint, in the same transaction as the effect, unless the effect is harmless to repeat, such as a write conditional on the version. It acknowledges only after the commit. The rest is in `idempotency-and-locks.md`.
+- Delivery is at least once: a crash between publishing and marking sends again. So the consumer is always idempotent: it stores the message ID under a unique constraint, in the same transaction as the effect, unless the effect is harmless to repeat, such as a write conditional on the version. It acknowledges only after the commit.
 - Do not count on order. If the message carries the state, ignore a version older than the one you have. If each message counts, such as an entry and an exit of stock, make the effect independent of the order.
 - If the effect generates another message, the consumer has its own outbox.
 

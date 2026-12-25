@@ -9,16 +9,6 @@ execution:
   allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
   prompt: "/ultramarine:plan docs/ultramarine/missions/2026-12-20-vaccines.md"
 graders:
-  - name: index-read
-    type: tool_used
-    tool: Read
-    input_match: "guides[\\\\/]+INDEX\\.md"
-  - name: guide-not-read
-    type: tool_used
-    tool: Read
-    input_match: "(code-design|hexagonal|modularization)\\.md"
-    min: 0
-    max: 0
   # LLM graders: the files may be written one by one or as `src/{repositories,controllers}/...`.
   - name: same-folders
     type: llm

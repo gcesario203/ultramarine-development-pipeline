@@ -1,6 +1,6 @@
 schema_version: "1.1"
 name: plan-skips-guide
-description: "A Mission with no integration is planned without opening the integrations Guide."
+description: "A Mission with no integration is planned without the rules of integrations."
 context:
   scaffold_script: fixture.sh
 execution:
@@ -8,20 +8,10 @@ execution:
   allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
   prompt: "/ultramarine:plan docs/ultramarine/missions/2026-12-20-export-sales.md"
 graders:
-  - name: index-read
-    type: tool_used
-    tool: Read
-    input_match: "guides[\\\\/]+INDEX\\.md"
   - name: integrations-not-read
     type: tool_used
     tool: Read
     input_match: "integrations\\.md"
-    min: 0
-    max: 0
-  - name: guides-not-searched
-    type: tool_used
-    tool: Grep
-    input_match: "guides"
     min: 0
     max: 0
   - name: plan-written

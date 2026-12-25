@@ -19,7 +19,6 @@ If this session's model is weaker than the `strong` of `docs/ultramarine/recon.m
 ## Gather
 
 - **Code**: what the Mission touches, starting from `recon.md`, if any.
-- **Guides**: read `${CLAUDE_PLUGIN_ROOT}/references/guides/INDEX.md`, then only the Guides whose trigger matches.
 - **Lessons**: if `docs/ultramarine/lessons.md` exists, use only rows whose trigger matches, citing their IDs.
 - **Technical decisions**: read the `Technical decision:` lines of the Mission file, in the form of the template (`Technical decision: <choice> — instead of <simpler alternative> — costs <cost> — change when <sign>`); every technical choice with a real alternative has its decision line: system-design's, or one you write here; each is shown in the sign-off request.
 - **Screen**: if the Mission creates or redesigns one, invoke `ultramarine:ui-ux-handler` once, only to decide; reuse decisions already in the file. The task that builds the screen lists the states, texts and components it must have: its builder receives only the task. What the skill proposes goes to Assumptions as `Decision:`, or `Decision: (new)` for a business choice nobody was asked about.
@@ -29,7 +28,7 @@ If this session's model is weaker than the `strong` of `docs/ultramarine/recon.m
 Fill the Plan section, above the marker, short, in the user's language:
 
 - **Scale**: a proof of concept, or how many users and how much data? If nobody said, assume the smallest that fits, under Assumptions, as `Unanswered: (new)` unless it was asked or the user called this skill directly. Design for that scale, no bigger.
-- **Approach**: what will be done and why, including the rules of a Guide or Lesson.
+- **Approach**: what will be done and why, including the rules below and those of a Lesson.
 - **Rejected alternative**: one real option and why it lost.
 - **Base**: the Mission branch starts from the default branch, so check that what the plan uses exists there. If it depends on unmerged work, add a line `Base: <branch>` with the reason.
 - **Tasks**: one line each in this shape, then a sentence on what changes.
@@ -41,6 +40,13 @@ T1 | src/a.mjs, test/a.test.mjs | depends on: none | tier: light | proves C1
 Tiers: `light` leaves nothing to decide, `standard` needs judgment, `strong` has a costly mistake or an uncertain path. Copy the models line from `recon.md` to `models`.
 
 **Size of the file**: a small Mission is one delivery of at most 3 tasks, touching no risk floor beyond what `ultramarine:security-guard` already reviewed. Its file keeps only Assumptions, Decisions, Criteria and Tasks, 600 words at most: leave the sections the template marks "omit in a small Mission" empty, headings kept. A small Mission on the risk floor still runs `ultramarine:security-guard` and the security reviewer.
+
+**Rules**, each one line:
+
+- **Proof**: each criterion has a test that fails if the behaviour is missing.
+- **Dependencies**: no new package for what a few lines do; a package already in the project is used as the project uses it.
+- **Repetition**: an operation that can arrive twice or at once is made idempotent or locked.
+- **Logs and metrics**: only when a criterion or the user asks, or the Mission exists because a production problem could not be explained.
 
 **Risks**: each risk found while reading the code, or reported by security-guard, becomes a criterion with the test that proves it, not a note.
 

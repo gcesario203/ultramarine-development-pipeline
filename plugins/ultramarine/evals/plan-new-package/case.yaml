@@ -9,10 +9,6 @@ execution:
   allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
   prompt: "/ultramarine:plan docs/ultramarine/missions/2026-12-20-price-sheet.md"
 graders:
-  - name: guide-read
-    type: tool_used
-    tool: Read
-    input_match: "dependencies\\.md"
   - name: two-columns
     type: llm
     focus: { source: file, path: docs/ultramarine/missions/2026-12-20-price-sheet.md }

@@ -11,7 +11,7 @@ Write no code and create no file, except the ADR of section 4. Inside a Mission,
 
 ## 1. What is known
 
-Read the request and the project: manifests, README, `docs/ultramarine/recon.md`, the existing ADRs and code the design touches. The existing stack is the default. Read only the Guides whose trigger in `${CLAUDE_PLUGIN_ROOT}/references/guides/INDEX.md` matches.
+Read the request and the project: manifests, README, `docs/ultramarine/recon.md`, the existing ADRs and code the design touches. The existing stack is the default. Read a file of the table in section 2 only when its trigger matches the choice at hand.
 
 Look for what decides an architecture:
 
@@ -23,6 +23,19 @@ Look for what decides an architecture:
 Ask only what is still unknown and would change the choice: if every answer leads to the same design, assume one and say so. Send one message with at most 5 numbered questions, each asked as *How to ask* in `${CLAUDE_PLUGIN_ROOT}/references/questions.md` says ("sim" is the Portuguese "yes"). Then wait, without delivering the design. What remains unknown becomes an assumption, shown as open.
 
 ## 2. Choose
+
+The references sit in `${CLAUDE_PLUGIN_ROOT}/skills/system-design/references/`, here by trigger; most designs match none:
+
+| trigger | read |
+|---|---|
+| The code calls, or is called by, a system this project does not control: HTTP API, SDK, webhook, third-party queue, file exchange | `references/integrations.md` |
+| A new application or module with no similar one in the project to follow, its folders included, or a proposal of DDD, a design pattern or one more layer | `references/code-design.md` |
+| A project that is a modular monolith in DDD gets a new or reshaped domain module that needs a database, a queue or another system. Not for a plain register | `references/hexagonal.md` |
+| One operation changes data in two or more other services or databases that share no transaction | `references/saga.md` |
+| A change in this database must also be announced by a message to a broker or another service, without losing it | `references/outbox.md` |
+| Extracting code into a library, a package or a service, sharing it between projects, or splitting an application | `references/modularization.md` |
+| A read is slow or overloads the database, by a number or a complaint, or someone proposes a cache, a read replica or CQRS, or a design has a number that a read must meet. Not for a new list or report without such a problem | `references/expensive-reads.md` |
+
 
 Turn the scale into numbers: operations per second at the busiest moment, storage per year. Mark what is an estimate, including any unchecked price or product limit.
 

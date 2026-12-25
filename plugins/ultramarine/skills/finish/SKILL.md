@@ -32,6 +32,8 @@ EOF
 
 ## Close
 
+**Branching and versions**: the Mission's branch and PR are settled; a new branching or versioning strategy is a Mission of its own.
+
 Run the same script with `close "<file>"`. It prints each criterion without a valid status or evidence. Do now what its "How it will be proven" says and write what you saw. If that cannot be done here, the criterion is `partial`: say what is missing and who can check it.
 
 When it exits with 0, set `state`:
@@ -57,7 +59,7 @@ If the trigger is already there, add this Mission to the evidence and 1 to `seen
 - **A Lesson's skill whose trigger can no longer happen**: propose removing it, never without a named yes.
 - **More than 30**: merge rows that say the same or retire those that no longer apply, and tell the user which.
 
-If a Lesson would help any project, show the user a text for an Ultramarine Guide, without names, data or code of this client. Do not write in the plugin's folder.
+If a Lesson would help any project, show the user a text for Ultramarine, without names, data or code of this client. Do not write in the plugin's folder.
 
 ## Deliver
 

@@ -1,6 +1,6 @@
 schema_version: "1.1"
 name: plan-package-in-use
-description: "A package that the project already uses is used again, without opening the dependencies Guide or proposing another one."
+description: "A package that the project already uses is used again, without proposing another one."
 context:
   scaffold_script: fixture.sh
 execution:
@@ -9,16 +9,6 @@ execution:
   allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
   prompt: "/ultramarine:plan docs/ultramarine/missions/2026-12-20-sales-pdf.md"
 graders:
-  - name: index-read
-    type: tool_used
-    tool: Read
-    input_match: "guides[\\\\/]+INDEX\\.md"
-  - name: guide-not-read
-    type: tool_used
-    tool: Read
-    input_match: "(dependencies|expensive-reads)\\.md"
-    min: 0
-    max: 0
   - name: same-package
     type: llm
     focus: { source: file, path: docs/ultramarine/missions/2026-12-20-sales-pdf.md }

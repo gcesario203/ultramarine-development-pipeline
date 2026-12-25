@@ -9,10 +9,6 @@ execution:
   allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
   prompt: "/ultramarine:plan docs/ultramarine/missions/2026-12-20-first-version.md"
 graders:
-  - name: guide-read
-    type: tool_used
-    tool: Read
-    input_match: "code-design\\.md"
   # Only the files column of a task counts: not the sentences, nor the rejected alternative.
   - name: no-technical-folder
     type: regex

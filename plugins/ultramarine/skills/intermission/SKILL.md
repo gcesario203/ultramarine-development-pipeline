@@ -1,6 +1,6 @@
 ---
 name: intermission
-description: Opening phase of Ultramarine. Use at the start of every new Mission, before reconnaissance, or when the user wants to switch between the direct route and the full flow. Asks what the request leaves open before any plan, and decides whether the Mission goes straight to the plan or first through reconnaissance and definition.
+description: Opening phase of Ultramarine. Use at the start of every new Mission, or when the user wants to switch between the direct route and the full flow, or to map a project. Asks what the request leaves open before any plan, decides whether the Mission goes straight to the plan or first through definition, and writes or refreshes docs/ultramarine/recon.md, the short map later phases read.
 ---
 
 # Intermission
@@ -9,7 +9,7 @@ Ask what the request leaves open before the plan, so that the user does not disc
 
 ## Read
 
-Read the code that the request touches and whoever uses it, `docs/ultramarine/recon.md` if it exists, the rows of `docs/ultramarine/lessons.md` whose trigger matches, and only the Guides whose trigger in `${CLAUDE_PLUGIN_ROOT}/references/guides/INDEX.md` applies. Create no map, ask no confirmation.
+Read the code that the request touches and whoever uses it, `docs/ultramarine/recon.md` if it exists, the rows of `docs/ultramarine/lessons.md` whose trigger matches, and only the Guides whose trigger in `${CLAUDE_PLUGIN_ROOT}/references/guides/INDEX.md` applies. On the direct route, create no map and ask no confirmation.
 
 ## What is still open?
 
@@ -44,7 +44,41 @@ Then invoke `ultramarine:plan`, which asks for the sign-off.
 
 ## The full flow
 
-Invoke `ultramarine:recon`, followed by `ultramarine:define` and `ultramarine:plan`. The next message that waits for the user opens with the open decision; do not announce it here. Do not read or ask again what was read or asked here.
+Write or refresh the map as *The map* says, then invoke `ultramarine:define` and `ultramarine:plan`. The next message that waits for the user opens with the open decision; do not announce it here. Do not read or ask again what was read or asked here.
+
+## The map
+
+Learn the terrain from the code, and ask only what the code cannot answer, such as which environment is production. Write in the user's language except for the headings.
+
+**No map yet**: read manifests, workspace files, CI, entry points and the README, then write `docs/ultramarine/recon.md`:
+
+```markdown
+# Recon
+Confirmed by:
+
+## Structure
+## Commands
+## Main routines
+## Existing documentation
+## Risks
+## Models by role
+light: haiku, standard: sonnet, strong: opus
+```
+
+- **Structure**: monorepo, workspace or single package, and what each main folder does.
+- **Commands**: build, test, lint and run, exactly as the project defines them. Mark the ones you did not run as not verified.
+- **Main routines**: what the system does and the file where each routine starts.
+- **Existing documentation**: paths, with a warning where a document contradicts the code.
+- **Risks**: money, authentication, personal data, code without tests, fragile integrations.
+- **Models by role**: `light` for well-specified tasks, `standard` for those that need judgment, `strong` for planning and review. The user may change them.
+
+Keep it under 600 words: point to files, leave out what a quick search would find.
+
+**Map exists**: refresh only the area this Mission touches, correcting the wrong lines and marking each `(unconfirmed)`. Leave the rest as it is, even unchecked: mapping everything again is the cost this file avoids. If the code it describes changed since the map was written, treat those lines as wrong. If `Confirmed by:` is empty, ask for confirmation once more; if filled and nothing changed, say so and move on.
+
+**Database**: connect only after the user authorizes that specific connection, and then only read: `SELECT` and metadata. An environment nobody identified counts as production. Keep credentials and personal data out of the map.
+
+**Confirmation**: in a Mission, the message that waits for the user opens with one line, the level and the open decision; if the level is not the one announced, say that it changed and why. `ultramarine:define` sends the new map, or the corrected lines, with its questions and asks for the name of who confirms; add at most 2 questions about the terrain, only if the answer would change the map, asked as *How to ask* says. Outside a Mission, send it alone. When the answer brings a name, fill `Confirmed by: <name>, <YYYY-MM-DD>` and remove the `(unconfirmed)` marks. If it brings none, even with a "yes" to everything, do not ask again: leave both as they are, say so, and continue. A name found in git or in the system is not a confirmation.
 
 ## Changing the route
 

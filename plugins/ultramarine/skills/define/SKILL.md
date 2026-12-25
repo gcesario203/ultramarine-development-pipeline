@@ -9,7 +9,7 @@ Settle what must be solved, for whom, and how everyone will know it is solved. H
 
 ## Ask
 
-Read `docs/ultramarine/recon.md` (invoke `ultramarine:recon` first if it is missing, or if `Confirmed by:` is empty and `ultramarine:recon` has not run in this conversation) and the code involved. What they answer is not a question for the user, nor is what `ultramarine:intermission` already asked.
+Read `docs/ultramarine/recon.md` (write or refresh it first, as *The map* of `ultramarine:intermission` says, if it is missing, or if `Confirmed by:` is empty and the map was not handled in this conversation) and the code involved. What they answer is not a question for the user, nor is what `ultramarine:intermission` already asked.
 
 Read `${CLAUDE_PLUGIN_ROOT}/references/questions.md` now, whole, unless you read it in this conversation. It says what counts as a question, how to ask it, how many rounds there are and how each answer enters the Mission file.
 
@@ -17,7 +17,7 @@ The message with the questions also shows the *Assumptions* of *How to ask*.
 
 Look for gaps in five places: actors, data, artifacts (screens, files, endpoints), non-functional requirements, and out of scope.
 
-If `ultramarine:recon` left a map to confirm, the message with the questions carries it, even with no questions to send, in this order: a first line with the level and the decision still open (a gap that the plan closes is not one), before any account of what you did; the map with its request for a name; the questions, those about the terrain included in the 5.
+If `ultramarine:intermission` left a map to confirm, the message with the questions carries it, even with no questions to send, in this order: a first line with the level and the decision still open (a gap that the plan closes is not one), before any account of what you did; the map with its request for a name; the questions, those about the terrain included in the 5.
 
 Wait for the answer. This conversation and the Log of the draft, if any, tell how many rounds were used. After the last one ask nothing more: what is still open, or that you first see then, enters as `questions.md` says. If a "yes" to everything leaves a fact without an answer, your next message to the user says that it is still open and what will be assumed.
 

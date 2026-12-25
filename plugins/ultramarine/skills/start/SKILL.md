@@ -70,7 +70,7 @@ First, be on the default branch: the Mission branch starts there. Stay only if t
 
 Invoke these with the Skill tool, stopping only for a person's answer.
 
-1. `ultramarine:intermission`: asks what is open, then the sign-off; an unknown result or area, through `ultramarine:recon`, `ultramarine:define` and `ultramarine:plan`
+1. `ultramarine:intermission`: asks what is open, then the sign-off; an unknown result or area, through the map of `ultramarine:intermission`, `ultramarine:define` and `ultramarine:plan`
 2. `ultramarine:execute`
 3. `ultramarine:finish`
 
@@ -80,7 +80,7 @@ Code changes only in `execute`, after the sign-off.
 
 A Campaign only divides the work, without code.
 
-1. If the repository has code, invoke `ultramarine:recon`.
+1. If the repository has code, write or refresh the map as *The map* of `ultramarine:intermission` says.
 2. Show a first list of Missions with the questions that could change it, up to 3 rounds of at most 5, asked as *How to ask* in `${CLAUDE_PLUGIN_ROOT}/references/questions.md` says. Say which stay open and show your *Assumptions*, as *How to ask* says. Then wait.
 3. Write `docs/ultramarine/campaigns/<YYYY-MM-DD>-<slug>.md`: the goal, what stays out, assumptions and a table `| Mission | Slug | Depends on |`. Each Mission must fit one cycle of the phases.
 4. Ask for approval, the approver's name and whether to commit this index on the default branch. A plain yes approves the list; do not ask the name again. Write in it the date and name, or that none was given. Commit it alone, only with a yes to that, and stop.

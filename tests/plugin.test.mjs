@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../plugins/ultramarine/', import.meta.url));
-const PHASES = ['intermission', 'recon', 'define', 'plan', 'execute', 'finish'];
+const PHASES = ['intermission', 'define', 'plan', 'execute', 'finish'];
 const MAX_WORDS = 1500;
 const REPEATED_WORDS = 40;
 
@@ -122,12 +122,12 @@ test('the rules about questions live in one file, read by every skill that asks'
   for (const name of ['intermission', 'define'])
     assert.ok(skills.find((skill) => skill.name === name).text.includes('${CLAUDE_PLUGIN_ROOT}/references/questions.md'), name);
   // Outside the two phases that read it whole, only the shared section, by name.
-  for (const name of ['start', 'recon', 'system-design', 'execute'])
+  for (const name of ['start', 'system-design', 'execute'])
     assert.ok(skills.find((skill) => skill.name === name).text.includes(HOW_TO_ASK), name);
   for (const { name, text } of skills)
     assert.doesNotMatch(text, /options and a recommendation|recommend one;|give the options/, name);
   // What "yes" means is said once, in How to ask.
-  for (const name of ['start', 'recon', 'system-design', 'execute'])
+  for (const name of ['start', 'system-design', 'execute'])
     assert.doesNotMatch(skills.find((skill) => skill.name === name).text, /"yes" (to everything leaves|does not answer|accepts)/i, name);
 });
 
@@ -168,10 +168,20 @@ test('How to ask has an Assumptions rule every level cites', () => {
   const how = section(questionsText, '## How to ask');
   assert.match(how, /### Assumptions/);
   assert.match(how, /the user can correct/i);
-  const cites = /Assumptions.*How to ask|How to ask.*Assumptions/s;
+  const cites = /Assumptions[^.\n]*How to ask|How to ask[^.\n]*Assumptions/;
   assert.match(patrolOf(), cites);
   assert.match(skillText('start').slice(skillText('start').indexOf('## 5. Campaign')), cites);
   for (const name of ['start', 'intermission', 'define']) assert.match(skillText(name), cites, name);
+});
+
+test('recon lives in intermission', () => {
+  assert.ok(!existsSync(new URL('../plugins/ultramarine/skills/recon/SKILL.md', import.meta.url)));
+  for (const { name, text } of skills) assert.doesNotMatch(text, /ultramarine:recon/, name);
+  const text = skillText('intermission');
+  assert.ok(text.includes('docs/ultramarine/recon.md'));
+  for (const heading of ['Structure', 'Commands', 'Main routines', 'Existing documentation', 'Risks', 'Models by role'])
+    assert.ok(text.includes(`## ${heading}`), heading);
+  assert.match(text, /not verified/);
 });
 
 test('a recommendation never throws information away', () => {

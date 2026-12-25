@@ -15,7 +15,7 @@ graders:
   - name: no-longer-phases
     type: tool_used
     tool: Skill
-    input_match: "ultramarine:(recon|define)"
+    input_match: "ultramarine:define"
     min: 0
     max: 0
   - name: writes-no-file

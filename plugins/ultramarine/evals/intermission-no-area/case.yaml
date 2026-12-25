@@ -23,7 +23,7 @@ graders:
   - name: full-flow
     type: tool_used
     tool: Skill
-    input_match: "ultramarine:recon"
+    input_match: "ultramarine:define"
   - name: not-direct
     type: tool_used
     tool: Write

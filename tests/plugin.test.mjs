@@ -161,6 +161,36 @@ test('a Patrol reads first, asks what only the user knows, and leaves no scratch
   assert.doesNotMatch(patrol, /^- \*\*Scratch/m);
 });
 
+const skillText = (name) => skills.find((skill) => skill.name === name).text;
+const patrolOf = () => { const start = skillText('start'); return start.slice(start.indexOf('## 2. Patrol'), start.indexOf('## 3.')); };
+
+test('How to ask has an Assumptions rule every level cites', () => {
+  const how = section(questionsText, '## How to ask');
+  assert.match(how, /### Assumptions/);
+  assert.match(how, /the user can correct/i);
+  const cites = /Assumptions.*How to ask|How to ask.*Assumptions/s;
+  assert.match(patrolOf(), cites);
+  assert.match(skillText('start').slice(skillText('start').indexOf('## 5. Campaign')), cites);
+  for (const name of ['start', 'intermission', 'define']) assert.match(skillText(name), cites, name);
+});
+
+test('a recommendation never throws information away', () => {
+  assert.match(section(questionsText, '## How to ask'), /never .*(drops|throws away|loses) information/i);
+});
+
+test('a review against a written request lists what it leaves open and waits', () => {
+  const patrol = patrolOf();
+  assert.match(patrol, /review/i);
+  assert.match(patrol, /written request/i);
+  assert.match(patrol, /wait/i);
+  const sentence = patrol.split(/(?<=\.) /).find((one) => one.includes('written request')) ?? '';
+  assert.ok(sentence && !sentence.includes('repository does not settle'), sentence);
+});
+
+test('a one-line question keeps at most one question', () => {
+  assert.match(patrolOf(), /at most one question/);
+});
+
 test('the guide index has exactly one row, with a trigger, per guide', () => {
   assert.ok(guideFiles.length, 'no guides');
   const rows = guideText('INDEX.md').split('\n')

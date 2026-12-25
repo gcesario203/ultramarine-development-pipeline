@@ -27,7 +27,7 @@ Before a Mission or Campaign, if there is no Git repository or commit (`git log 
 
 ## 2. Patrol
 
-Create no pipeline file and call no reviewer. First read the code and documents the request names. If the answer depends on facts only the user knows and the repository does not settle, ask up to 3 as *How to ask* in `${CLAUDE_PLUGIN_ROOT}/references/questions.md` says, and wait before answering. Otherwise ask at most one question, only if it changes what you do.
+Create no pipeline file and call no reviewer. First read the code and documents the request names. A review of work against a written request (an issue, a ticket, a spec) reads both, lists what the request leaves open as assumptions, asks up to 3 as *How to ask* in `${CLAUDE_PLUGIN_ROOT}/references/questions.md` says, and waits before the verdict. Any other Patrol: if the answer depends on facts only the user knows and the repository does not settle, ask up to 3 the same way, and wait before answering. Otherwise ask at most one question, only if it changes what you do. Before a change, list in a line or two the *Assumptions* about the user's business it rests on, as *How to ask* says; a plain question gets none.
 
 - **Question or diagnosis**: answer with evidence, change nothing, offer the fix.
 - **Change**: make it, prove it with the smallest check that would fail if wrong, and answer with what you saw. If the change contradicts a criterion of this branch's closed Mission (`list --all` in section 3), add to its Log who asked and what changed, with the `log` command, and edit nothing else in it. If its `authorizes` covers commits, commit both together, by name, on this branch; otherwise leave both uncommitted and say so. Publish nothing.
@@ -81,7 +81,7 @@ Code changes only in `execute`, after the sign-off.
 A Campaign only divides the work, without code.
 
 1. If the repository has code, invoke `ultramarine:recon`.
-2. Show a first list of Missions with the questions that could change it, up to 3 rounds of at most 5, asked as *How to ask* in `${CLAUDE_PLUGIN_ROOT}/references/questions.md` says. Say which stay open and what you assume. Then wait.
+2. Show a first list of Missions with the questions that could change it, up to 3 rounds of at most 5, asked as *How to ask* in `${CLAUDE_PLUGIN_ROOT}/references/questions.md` says. Say which stay open and show your *Assumptions*, as *How to ask* says. Then wait.
 3. Write `docs/ultramarine/campaigns/<YYYY-MM-DD>-<slug>.md`: the goal, what stays out, assumptions and a table `| Mission | Slug | Depends on |`. Each Mission must fit one cycle of the phases.
 4. Ask for approval, the approver's name and whether to commit this index on the default branch. A plain yes approves the list; do not ask the name again. Write in it the date and name, or that none was given. Commit it alone, only with a yes to that, and stop.
 

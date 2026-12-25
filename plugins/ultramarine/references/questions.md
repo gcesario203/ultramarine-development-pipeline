@@ -11,6 +11,12 @@ Send the questions in one message, numbered, at most 5; related ones that one an
 
 Say what "yes" does: it settles a technical choice; for a business choice it only lets you go on with your recommendation, which stays unconfirmed; it answers no fact, and "I do not know" does.
 
+A recommendation never drops information the user may need: do not offer a default that throws away or loses information, such as a value shown rounded or truncated when it could be shown as given.
+
+### Assumptions
+
+Before acting, list the assumptions about the user's business that the work rests on, one line each, so the user can correct them. Only what the user can correct: leave out what is technical. A bare "yes" confirms none of them.
+
 ## For a Mission
 
 ### What is a question

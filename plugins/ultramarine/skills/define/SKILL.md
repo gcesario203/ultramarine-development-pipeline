@@ -13,6 +13,8 @@ Read `docs/ultramarine/recon.md` (invoke `ultramarine:recon` first if it is miss
 
 Read `${CLAUDE_PLUGIN_ROOT}/references/questions.md` now, whole, unless you read it in this conversation. It says what counts as a question, how to ask it, how many rounds there are and how each answer enters the Mission file.
 
+The message with the questions also shows the *Assumptions* of *How to ask*.
+
 Look for gaps in five places: actors, data, artifacts (screens, files, endpoints), non-functional requirements, and out of scope.
 
 If `ultramarine:recon` left a map to confirm, the message with the questions carries it, even with no questions to send, in this order: a first line with the level and the decision still open (a gap that the plan closes is not one), before any account of what you did; the map with its request for a name; the questions, those about the terrain included in the 5.

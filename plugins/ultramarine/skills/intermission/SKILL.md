@@ -13,7 +13,7 @@ Read the code that the request touches and whoever uses it, `docs/ultramarine/re
 
 ## What is still open?
 
-Before you write any plan or Mission file, read `${CLAUDE_PLUGIN_ROOT}/references/questions.md` now, whole. It says what counts as a question, how to ask it and how each answer enters the Mission file. Look for the questions that this request leaves.
+Before you write any plan or Mission file, read `${CLAUDE_PLUGIN_ROOT}/references/questions.md` now, whole. It says what counts as a question, how to ask it and how each answer enters the Mission file. Whatever the route, show the *Assumptions* of *How to ask* before you act. Look for the questions that this request leaves.
 
 Then, whatever the risk, take the first that fits:
 

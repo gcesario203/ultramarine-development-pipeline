@@ -7,7 +7,7 @@ description: Read-only security audit of a whole project, or of a part the user 
 
 Have the project read by an auditor with a clean context, check what it brings, and report. Change nothing: fixing is another request. Speak the user's language; only the severity names stay in English.
 
-Inside a Mission, its findings become criteria or assumptions in the Mission file, and it changes nothing.
+Inside a Mission, its findings become criteria or assumptions in the Mission file, it changes nothing and offers no fix: the flow that invoked it goes on to `ultramarine:plan`.
 
 In this session too:
 
@@ -57,4 +57,4 @@ Answer in the conversation and create no file, unless the user asks for one. In 
 
 With no findings, write the verdict and the scope, say that nothing blocks publishing, list briefly what was checked, and add any suspicions. Leave out the empty sections.
 
-End by saying that this was a reading of the code and not a penetration test. If there are findings, offer to fix them through `ultramarine:start`.
+End by saying that this was a reading of the code and not a penetration test. If there are findings and no Mission invoked this audit, offer to fix them through `ultramarine:start`.

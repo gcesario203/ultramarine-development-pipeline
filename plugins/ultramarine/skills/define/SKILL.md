@@ -27,8 +27,8 @@ Copy `${CLAUDE_PLUGIN_ROOT}/references/mission-template.md` to `docs/ultramarine
 
 Fill only these parts; the later phases fill the rest, and `state` stays `draft`:
 
-- **Title and Problem / Out of scope**: who has the problem, what happens today, and what this Mission will not do.
-- **Criteria**: one observable behavior per row, `C1`, `C2` and so on, including the error cases that matter. Every row says how it will be proven: a test, a command or an observation that would fail if the behavior were missing. If you cannot name the proof, the criterion is still vague; rewrite it.
+- **Title and Problem / Out of scope**: who has the problem, what happens today, and what this Mission will not do. A small Mission (`ultramarine:plan`, *Size of the file*) leaves this section and the approach empty.
+- **Criteria**: one observable behavior per row, `C1`, `C2` and so on, including the error cases that matter. Every row says how it will be proven: a test, a command or an observation that would fail if the behavior were missing. An observation names the steps a person follows and what they see; use it only where no test can prove the behavior. If you cannot name the proof, the criterion is still vague; rewrite it.
 - **Assumptions**: each remaining doubt, recorded as `questions.md` says, with what you assumed and what changes if it is wrong. The user accepts them at the sign-off, so none may stay only in the conversation.
 - **Log**: the rounds of questions, as `questions.md` says.
 

@@ -54,7 +54,7 @@ Toda Missão começa pela Intermissão, a fase que lê o pedido e o código que 
 
 - **Pedido claro**: nada é perguntado. Se for pequeno e sobrar alguma escolha com um padrão seguro, ela vem no topo do pedido de Visto, marcada como nova. Você recebe uma única mensagem com o entendimento, os critérios, as suposições e os riscos. O Visto, com seu nome, leva direto à Execução, à revisão e à Finalização. O mapa do projeto não é criado.
 - **Pedido com algo em aberto, em uma área conhecida, mesmo que vago**: antes de escrever o plano, o Ultramarine manda uma mensagem curta só com as perguntas, cada uma com o motivo e o que ele fará sem resposta, e o que vai supor. Você responde, ou diz "siga os seus padrões", e recebe o plano para o Visto, como no pedido claro. O que ficou sem resposta aparece no Visto como ainda em aberto. Se uma escolha só aparecer durante o planejamento, ela vem marcada como nova no topo do pedido de Visto.
-- **Pedido em que não dá para saber o resultado, ou em que cabe mais de uma área**: o Ultramarine diz qual é a decisão em aberto e segue por Reconhecimento, Definições e Planejamento. Você confirma o mapa do projeto e responde a poucas perguntas, em geral na mesma mensagem, dá o Visto no plano, com seu nome, e vêm a Execução, a revisão e a Finalização.
+- **Pedido em que não dá para saber o resultado, ou em que cabe mais de uma área**: o Ultramarine diz qual é a decisão em aberto, escreve ou atualiza o mapa do projeto na própria Intermissão e segue por Definições e Planejamento. Você confirma o mapa do projeto e responde a poucas perguntas, em geral na mesma mensagem, dá o Visto no plano, com seu nome, e vêm a Execução, a revisão e a Finalização.
 
 Se a própria mudança abre uma brecha, o plano já a fecha quando a correção cabe no código tocado ou ao lado dele. Deixá-la aberta aparece no Visto como uma decisão sua. Problemas que já existiam são só avisados.
 
@@ -155,7 +155,7 @@ O comando só vê a branch atual: rode depois do merge das cinco.
 
 ## Limites
 
-- **O hook é uma rede de proteção, não uma barreira.** Ele pede autorização antes de merge, push forçado, deploy, alteração de banco e comandos que apagam arquivos, volumes do Docker ou trabalho sem commit, mas só reconhece comandos conhecidos. Scripts, aliases e variáveis passam. Um `git push` sem argumentos, feito na `main`, também passa. Mantenha a proteção de branch e as permissões restritas.
+- **O hook é uma rede de proteção, não uma barreira.** Ele pede autorização antes de merge, push forçado, deploy, alteração de banco e comandos que apagam arquivos, volumes do Docker ou trabalho sem commit, mas só reconhece comandos conhecidos. Scripts, aliases e variáveis passam. Um `git push` sem argumentos, feito na `main`, também passa. Apagar o rascunho da própria sessão na pasta temporária do sistema não pede autorização, a menos que o alvo seja, contenha ou fique dentro de um checkout (uma pasta com `.git`). Mantenha a proteção de branch e as permissões restritas.
 - **O hook vale para toda sessão nos projetos em que o plugin está habilitado**, mesmo sem usar `/ultramarine:start`.
 - **Não edite à mão os arquivos de uma tarefa inacabada enquanto a Missão está em execução.** Essas edições são tratadas como trabalho da Missão e entram nos commits dela.
 

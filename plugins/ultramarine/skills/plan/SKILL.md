@@ -28,8 +28,8 @@ If this session's model is weaker than the `strong` of `docs/ultramarine/recon.m
 Fill the Plan section, above the marker, short, in the user's language:
 
 - **Scale**: a proof of concept, or how many users and how much data? If nobody said, assume the smallest that fits, under Assumptions, as `Unanswered: (new)` unless it was asked or the user called this skill directly. Design for that scale, no bigger.
-- **Approach**: what will be done and why, including the rules below and those of a Lesson.
-- **Rejected alternative**: one real option and why it lost.
+- **Approach** (not in a small Mission): what will be done and why, including the rules below and those of a Lesson.
+- **Rejected alternative** (not in a small Mission): one real option and why it lost.
 - **Base**: the Mission branch starts from the default branch, so check that what the plan uses exists there. If it depends on unmerged work, add a line `Base: <branch>` with the reason.
 - **Tasks**: one line each in this shape, then a sentence on what changes.
 
@@ -39,7 +39,7 @@ T1 | src/a.mjs, test/a.test.mjs | depends on: none | tier: light | proves C1
 
 Tiers: `light` leaves nothing to decide, `standard` needs judgment, `strong` has a costly mistake or an uncertain path. Copy the models line from `recon.md` to `models`.
 
-**Size of the file**: a small Mission is one delivery of at most 3 tasks, touching no risk floor beyond what `ultramarine:security-guard` already reviewed. Its file keeps only Assumptions, Decisions, Criteria and Tasks, 600 words at most: leave the sections the template marks "omit in a small Mission" empty, headings kept. A small Mission on the risk floor still runs `ultramarine:security-guard` and the security reviewer.
+**Size of the file**: a small Mission is one delivery of at most 3 tasks, touching no risk floor beyond what `ultramarine:security-guard` already reviewed. Its file keeps only Assumptions (with its decision lines), Criteria and Tasks, 600 words at most: leave the sections the template marks "omit in a small Mission" empty, headings kept. A small Mission on the risk floor still runs `ultramarine:security-guard` and the security reviewer.
 
 **Rules**, each one line:
 
@@ -48,7 +48,7 @@ Tiers: `light` leaves nothing to decide, `standard` needs judgment, `strong` has
 - **Repetition**: an operation that can arrive twice or at once is made idempotent or locked.
 - **Logs and metrics**: only when a criterion or the user asks, or the Mission exists because a production problem could not be explained.
 
-**Risks**: each risk found while reading the code, or reported by security-guard, becomes a criterion with the test that proves it, not a note.
+**Risks**: each risk found while reading the code, or reported by security-guard or system-design, becomes a criterion with the test that proves it, not a note.
 
 Doubts that would change something go to Assumptions, marked as `${CLAUDE_PLUGIN_ROOT}/references/questions.md` says.
 

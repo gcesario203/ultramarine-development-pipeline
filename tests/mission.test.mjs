@@ -418,11 +418,32 @@ test('state changes only the state line and refuses an unknown state or a missin
   assert.match(crlf, /state: stopped\r\n/);
   assert.equal(crlf.replace(/\r\n/g, '\n'), signed.replace('state: approved', 'state: stopped'));
 });
-test('a file written by 1.1.x passes the gate before and after state', () => {
-  // 1.1.x front lines: the current template's, signed.
-  const old = approve(MISSION, OK);
+test('state never signs: it refuses approved, and executing only follows a sign-off', () => {
+  const signed = approve(MISSION, OK);
+  assert.throws(() => setState(signed, 'approved'), /only `approve`/);
+  for (const from of ['draft', 'stopped', 'partial', 'done'])
+    assert.throws(() => setState(setState(signed, from), 'executing'), /executing/, from);
+  assert.deepEqual(gate(setState(setState(signed, 'executing'), 'executing')), []);
+  // A stopped Mission whose plan did not change still needs a new sign-off.
+  assert.match(gate(setState(signed, 'stopped')).join(), /does not allow execution/);
+  assert.deepEqual(gate(setState(approve(setState(signed, 'stopped'), OK), 'executing')), []);
+});
+// Written by 1.1.x, then the state edited by hand: no space after the colon, trailing spaces, CRLF.
+const OLD = ['---', 'level: mission', 'state:executing   ', 'models: standard: sonnet', 'approved_by: Ana Souza', 'approved_at: 2026-11-30',
+  'authorizes: commits and PR', 'mode: individual', 'approved_plan: HASH', '---', '# Old Mission', '## Problem / Out of scope', 'Something.  ',
+  '## Criteria', '| ID | Criterion | How it will be proven |', '|---|---|---|', '| C1 | it works | npm test |', '## Assumptions',
+  '## Plan (approach, rejected alternative, tasks)', 'T1 | src/a.mjs | depends on: none | tier: light | proves C1',
+  '<!-- ultramarine:approved-above -->', '## Result', '| ID | Status | Evidence |', '|---|---|---|', '## Log', '- 2026-11-30 sign-off: Ana Souza, individual', ''].join('\r\n');
+test('a file written by 1.1.x, with its state edited by hand, parses, passes the gate and takes state', () => {
+  const old = OLD.replace('HASH', planHash(OLD, 'commits and PR'));
+  assert.equal(parse(old).meta.state, 'executing');
+  assert.equal(parse(old).meta.approved_by, 'Ana Souza');
   assert.deepEqual(gate(old), []);
-  assert.deepEqual(gate(setState(setState(old, 'executing'), 'approved')), []);
+  const stopped = setState(old, 'stopped');
+  assert.match(stopped, /\r\nstate: stopped\r\nmodels:/);
+  assert.equal(stopped.replace('state: stopped', 'state:executing   '), old);
+  assert.deepEqual(gate(setState(old, 'executing')), []);
+  assert.throws(() => setState(old, 'approved'), /only `approve`/);
 });
 test('CLI state: rewrites the line, exits non-zero with unknown state', () => {
   const dir = mkdtempSync(join(tmpdir(), 'ultramarine-state-'));
@@ -430,8 +451,12 @@ test('CLI state: rewrites the line, exits non-zero with unknown state', () => {
   const run = (...args) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8' });
   try {
     writeFileSync(file, MISSION);
-    assert.equal(run('state', file, 'executing').status, 0);
-    assert.equal(parse(readFileSync(file, 'utf8')).meta.state, 'executing');
+    assert.equal(run('state', file, 'stopped').status, 0);
+    assert.equal(parse(readFileSync(file, 'utf8')).meta.state, 'stopped');
+    const unsigned = run('state', file, 'executing');
+    assert.equal(unsigned.status, 1);
+    assert.match(unsigned.stdout, /executing/);
+    assert.equal(parse(readFileSync(file, 'utf8')).meta.state, 'stopped');
     const bad = run('state', file, 'nope');
     assert.equal(bad.status, 1);
     assert.match(bad.stdout, /unknown state/);

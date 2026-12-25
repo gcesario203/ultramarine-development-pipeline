@@ -1,13 +1,21 @@
 ---
 name: system-design
-description: Chooses an architecture of the size of the problem. Use when the user asks to design or compare the architecture of a system or a new part of one, asks how it should scale, or wants such a decision recorded as an ADR. Delivers C4 diagrams, the simplest option against one alternative, and the sign to evolve. Writes no code.
+description: Chooses an architecture of the size of the problem. Use when the user asks to design or compare the architecture of a system or a new part of one, asks how it should scale, or wants such a decision recorded as an ADR; a Mission invokes it when it creates a new service or module or changes how parts connect. Delivers C4 diagrams, the simplest option against one alternative, and the sign to evolve. Writes no code.
 ---
 
 # System design
 
 Choose the smallest design that meets the numbers. Speak the user's language.
 
-Write no code and create no file, except the ADR of section 4. Inside a Mission, the result goes to the Mission file as `Technical decision:` lines, with no diagrams unless the user asks, and an ADR is written only if asked. If the request only asks to record a decision already made, go straight there.
+Write no code and create no file, except the ADR of section 4. If the request only asks to record a decision already made, go straight there.
+
+## Inside a Mission
+
+Inside a Mission, invoked by one of its phases or for a Mission file the request names, the result goes to the Mission file, and the sign-off of `ultramarine:plan` covers it:
+
+- Ask no round of your own and ask for no approval or name. What is still unknown, such as a missing number, becomes an assumption in the Mission file, shown at the sign-off.
+- Each choice becomes a `Technical decision:` line, in the form of the template, with no diagrams unless the user asks. Each risk of the design, with the matching *How to prove it* items of a reference you read, becomes a criterion with the test that proves it. In a reference, "the plan" means the Mission file.
+- Write an ADR only if the user asks. Skip section 5, never invoke `ultramarine:start`, and return to the flow that invoked you, which goes on to `ultramarine:plan`; if the user called you for a Mission file, invoke `ultramarine:plan` yourself.
 
 ## 1. What is known
 
@@ -20,7 +28,7 @@ Look for what decides an architecture:
 - **Availability**: how long it may stop, how much data may be lost, whether it must work offline.
 - **Cost**: money per month, who will operate it and what they know.
 
-Ask only what is still unknown and would change the choice: if every answer leads to the same design, assume one and say so. Send one message with at most 5 numbered questions, each asked as *How to ask* in `${CLAUDE_PLUGIN_ROOT}/references/questions.md` says ("sim" is the Portuguese "yes"). Then wait, without delivering the design. What remains unknown becomes an assumption, shown as open.
+Ask only what is still unknown and would change the choice: if every answer leads to the same design, assume one and say so. Outside a Mission, send one message with at most 5 numbered questions, each asked as *How to ask* in `${CLAUDE_PLUGIN_ROOT}/references/questions.md` says ("sim" is the Portuguese "yes"). Then wait, without delivering the design. What remains unknown becomes an assumption, shown as open.
 
 ## 2. Choose
 
@@ -80,7 +88,7 @@ C4Container
   Rel(app, db, "Reads and writes", "SQL")
 ```
 
-End by asking which option the user approves and the name of who approves, to record it.
+Outside a Mission, end by asking which option the user approves and the name of who approves, to record it.
 
 ## 4. Record the decision
 
@@ -90,4 +98,4 @@ Follow the project's own ADRs: folder, numbering, headings, language. Without an
 
 ## 5. Build it
 
-Only after the approval, when the user wants to build the design or it belongs to an open Mission, invoke `ultramarine:start` with the decision, the path of the ADR and, if it is uncommitted, that it belongs to this work. Approving a design does not authorize code: the plan needs its sign-off.
+Only after the approval, when the user wants to build the design, invoke `ultramarine:start` with the decision, the path of the ADR and, if it is uncommitted, that it belongs to this work. Approving a design does not authorize code: the plan needs its sign-off.

@@ -1,6 +1,6 @@
 # Questions to the user
 
-For every skill that asks the user something. Outside a Mission (a Patrol, a Campaign, `ultramarine:system-design`), follow only *How to ask*. *For a Mission* holds the rest: its plan, its rounds and its Mission file.
+For every skill that asks the user something. Outside a Mission (a Patrol, a Campaign, a design asked for on its own), follow only *How to ask*. *For a Mission* holds the rest: its plan, its rounds and its Mission file.
 
 ## How to ask
 
@@ -31,7 +31,7 @@ Do not recite this list: keep only what would change the result.
 
 A choice that nobody stated is a business choice, the user's to make, if the signer could fairly say later that the result is not what they approved. Otherwise it is an assumption, with one of the sources below.
 
-Three things are never questions: a technical choice, which is an assumption; one, other than a business rule or a fact, that the user would probably answer with "you choose": it goes to **Still open** if it has no source; and a gap that the change opens and that can be closed in the code it touches or beside it, without undoing the request: the plan closes it.
+Three things are never questions: a technical choice, which becomes a `Technical decision:` line of the Mission file when it has a real alternative; one, other than a business rule or a fact, that the user would probably answer with "you choose": it goes to **Still open** if it has no source; and a gap that the change opens and that can be closed in the code it touches or beside it, without undoing the request: the plan closes it.
 
 ### Ask in proportion
 
@@ -52,12 +52,11 @@ Ask as *How to ask* says, in the order above. For example:
 >
 > **Assumptions**
 > - The button goes beside the search, as on other screens (`docs/screens.md`)
-> - The file is built on the server (technical)
 
 After the questions, without numbers:
 
 - **Still open**: what did not fit in the 5, what the user would answer with "you choose", and any other line about people without a source. A business rule or a fact comes here only when there is no room. One line for each, with what you will do if nobody settles it.
-- **Assumptions**: short lines, each ending with its source in parentheses: the request, a file or document of the project, or technical. Technical is only what neither the users nor those responsible would notice. A line about what people get, are told, may do or must do needs one of the first two sources, and the source must say it, not just be silent. Without one, it is a question or, with no room, **Still open**.
+- **Assumptions**: short lines about the user's business, each ending with its source in parentheses: the request, or a file or document of the project. A line about what people get, are told, may do or must do needs one of these sources, and the source must say it, not just be silent. Without one, it is a question or, with no room, **Still open**. A technical choice is never one of these lines: with a real alternative it becomes a `Technical decision:` line of the Mission file, not a line of this list.
 
 Say that the user may also answer "follow your defaults". Then wait. If the user is not there, stop at the questions.
 

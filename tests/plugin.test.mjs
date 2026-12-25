@@ -316,3 +316,64 @@ test('skills use literal commands and change a state only with the state command
   for (const name of ['execute', 'finish', 'intermission'])
     assert.match(skillText(name), /mission\.mjs" state "<file>" (executing|stopped|done|partial|draft)/, name);
 });
+
+// Final review of 1.2.
+test('inside a Mission, system-design asks no round of its own and hands back to the flow', () => {
+  const design = skillText('system-design');
+  const inside = design.slice(design.indexOf('## Inside a Mission'), design.indexOf('## 1.'));
+  assert.ok(inside.length > 20, 'system-design has no Inside a Mission section before section 1');
+  assert.match(inside, /Ask no round of your own[^.\n]*no approval or name/);
+  assert.match(inside, /missing number[^.\n]*becomes an assumption/);
+  assert.match(inside, /risk[^.\n]*How to prove it[^.\n]*criterion/);
+  assert.match(inside, /never invoke `ultramarine:start`/);
+  assert.match(inside, /return to the flow[^.\n]*`ultramarine:plan`/);
+  assert.match(design, /Outside a Mission, end by asking which option the user approves/);
+  assert.doesNotMatch(design, /belongs to an open Mission/);
+  assert.match(skills.find((s) => s.name === 'system-design').front, /a Mission invokes it when/);
+  assert.doesNotMatch(questionsText.split('\n').find((line) => line.startsWith('For every skill')), /system-design/);
+  assert.match(skillText('plan'), /each risk[^.\n]*security-guard or system-design[^.\n]*becomes a criterion/);
+  const guard = skillText('security-guard');
+  assert.match(guard, /Inside a Mission[^.\n]*offers no fix/);
+  assert.match(guard, /no Mission invoked[^.\n]*offer to fix them through `ultramarine:start`/);
+});
+
+test('changing a field of an existing module is not a new module', () => {
+  assert.match(section(skillText('intermission'), '## Design and security in a Mission'), /field of an existing module is not a new module/);
+});
+
+test('a criterion proven by an observation needs no test, and a test that proves nothing is never a note', () => {
+  const reviewer = agents.find((a) => a.name === 'reviewer').text;
+  assert.match(reviewer, /observation[^.\n]*needs no test/);
+  assert.doesNotMatch(reviewer, /weak test over code that is right/);
+  const execute = skillText('execute');
+  assert.match(execute, /unless its row names an observation[^.\n]*finding against it, is a BLOCKER/);
+  assert.doesNotMatch(execute, /finding against its test/);
+  assert.match(skillText('define'), /observation[^.\n]*only where no test can prove/);
+});
+
+test('a small Mission is short where its file is written', () => {
+  for (const name of ['intermission', 'define'])
+    assert.match(skillText(name), /small Mission \(`ultramarine:plan`, \*Size of the file\*\)[^.\n]*approach[^.\n]*empty/, name);
+  const plan = skillText('plan');
+  assert.match(plan, /\*\*Approach\*\* \(not in a small Mission\)/);
+  assert.match(plan, /\*\*Rejected alternative\*\* \(not in a small Mission\)/);
+  assert.match(plan, /keeps only Assumptions \(with its decision lines\), Criteria and Tasks/);
+});
+
+test('the assumptions shown to the user are about the business; technical choices are decision lines', () => {
+  const message = section(questionsText, '### The message');
+  assert.doesNotMatch(message, /\(technical\)|or technical\b/);
+  assert.match(message, /technical choice[^.\n]*`Technical decision:`[^.\n]*Mission file/i);
+  assert.doesNotMatch(section(questionsText, '### What is a question'), /a technical choice, which is an assumption/);
+});
+
+test('the map and the records describe the flow of 1.2', () => {
+  const intermission = skillText('intermission');
+  assert.match(intermission, /each risk that no criterion can close/);
+  assert.match(intermission, /the general reviewer runs on sonnet/);
+  const readme = readFileSync(join(ROOT, '..', '..', 'README.md'), 'utf8');
+  assert.doesNotMatch(readme, /segue por Reconhecimento/);
+  const context = readFileSync(join(ROOT, '..', '..', 'CONTEXT.md'), 'utf8');
+  assert.doesNotMatch(context, /seis fases|São seis|passa por Reconhecimento/);
+  assert.match(context, /São cinco/);
+});

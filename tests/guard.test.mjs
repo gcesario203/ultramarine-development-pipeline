@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { test } from 'node:test';
@@ -148,6 +148,30 @@ test('a repository that sits under the temporary folder keeps its own files prot
       assert.equal(classify(`git worktree remove --force ${join(TMP, 'other-wt')}`, cwd), null);
     }
   } finally { rmSync(repo, { recursive: true, force: true }); }
+});
+
+// Another checkout under the temporary folder (a worktree, a clone) may hold work that is not committed.
+test('a removal that touches any checkout under the temporary folder asks, whatever the cwd', () => {
+  const outside = mkdtempSync(join(TMP, 'guard-cwd-'));
+  const holder = mkdtempSync(join(TMP, 'guard-holder-'));
+  const repo = join(holder, 'wt');
+  const clone = join(holder, 'clone');
+  mkdirSync(join(repo, 'plugins'), { recursive: true });
+  writeFileSync(join(repo, '.git'), 'gitdir: elsewhere\n'); // a worktree has a .git file
+  mkdirSync(join(clone, '.git'), { recursive: true });
+  mkdirSync(join(holder, 'plain'));
+  try {
+    for (const cwd of [outside, process.cwd()]) {
+      for (const command of [`rm -rf ${join(repo, 'plugins')}`, `rm -rf ${repo}`, `rm -rf ${clone}`, `rm -rf ${holder}`,
+        `Remove-Item -Recurse -Force ${join(repo, 'plugins')}`, `rd /s /q ${repo}`])
+        assert.equal(classify(command, cwd)?.rule, 'files', command);
+      assert.equal(classify(`rm -rf ${join(holder, 'plain')}`, cwd), null);
+      assert.equal(classify(`git worktree remove --force ${repo}`, cwd), null);
+    }
+  } finally {
+    rmSync(holder, { recursive: true, force: true });
+    rmSync(outside, { recursive: true, force: true });
+  }
 });
 
 test('words after -- are targets, and a trailing backslash does not pass on POSIX', () => {

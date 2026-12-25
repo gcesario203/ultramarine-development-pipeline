@@ -2,7 +2,7 @@
 // commands. A safety net for known patterns, not a sandbox: scripts, aliases, variables and backtick
 // substitution are not followed.
 // A bare `git push` while on main cannot be seen from the command, so it is not caught.
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync, readdirSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { text } from 'node:stream/consumers';
@@ -36,6 +36,27 @@ function underTmp(target, cwd) {
   const repo = fold(repoRoot(cwd));
   const inside = (outer, inner) => inner === outer || inner.startsWith(outer.endsWith(sep) ? outer : outer + sep);
   return !inside(repo, path) && !inside(path, repo);
+}
+// Any checkout under the temporary folder (a worktree, a clone) may hold work that is not committed: a target
+// that has `.git` (a file or a directory) in itself, in a folder above it up to the temporary folder, or below it.
+// ponytail: looks at most 2000 folders below; a bigger tree counts as holding one and asks.
+function holdsCheckout(target) {
+  const base = resolve(tmpdir());
+  for (let dir = resolve(target); dir.length >= base.length; dir = dirname(dir)) {
+    if (existsSync(join(dir, '.git'))) return true;
+    if (dirname(dir) === dir) break;
+  }
+  const queue = [resolve(target)];
+  for (let seen = 0; queue.length; seen++) {
+    if (seen >= 2000) return true;
+    let entries = [];
+    try { entries = readdirSync(queue.shift(), { withFileTypes: true }); } catch { continue; }
+    for (const entry of entries) {
+      if (entry.name === '.git') return true;
+      if (entry.isDirectory()) queue.push(join(entry.parentPath, entry.name));
+    }
+  }
+  return false;
 }
 // The folder with `.git` (a file or a directory) above the cwd, or the cwd itself.
 function repoRoot(cwd) {
@@ -223,7 +244,7 @@ function removesTree(name, words, cwd) {
     || (name === 'rm' && (arg === '--recursive' || /^-[rRfivd]*[rR][rRfivd]*$/.test(arg))));
   const isValue = (i) => /^-(erroraction|ea)$/i.test(args[i - 1] ?? '');
   const targets = args.filter((arg, i) => !isSwitch(arg, i) && !isValue(i)).flatMap((arg) => arg.split(',')).filter(Boolean);
-  return recursive && !(targets.length && targets.every((target) => SAFE_TARGET.test(target) || underTmp(target, cwd)));
+  return recursive && !(targets.length && targets.every((target) => SAFE_TARGET.test(target) || (underTmp(target, cwd) && !holdsCheckout(target))));
 }
 
 const DOCKER_VALUES = /^(-[itdT]*[euw]|-[fpHcl]|--(env|user|workdir|env-file|index|detach-keys|file|project-name|project-directory|profile|host|context|config|log-level))$/;

@@ -35,9 +35,9 @@ If the Mission creates or redesigns a screen, before writing the file invoke `ul
 Copy `${CLAUDE_PLUGIN_ROOT}/references/mission-template.md` to `docs/ultramarine/missions/<YYYY-MM-DD>-<slug>.md`, keep its keys, headings and marker line, and fill these, in the user's language:
 
 - `route: direct` in the frontmatter
-- the problem and what stays out
+- the problem and what stays out; a small Mission (`ultramarine:plan`, *Size of the file*) leaves them and the approach below empty
 - criteria `C1`, `C2`..., one observable behavior per row, each with the test or command that would fail without it
-- under Assumptions, each default with where it comes from, each risk that remains, and the answers and what stayed open, as `questions.md` says
+- under Assumptions, each default with where it comes from, each risk that no criterion can close, and the answers and what stayed open, as `questions.md` says
 - a plan of a few lines: the approach, with the IDs of the Lessons used; a line `Base: <branch>` with the reason, only if it depends on unmerged work; and the tasks, as `T1 | <files> | depends on: none | tier: light | proves C1` (or `standard`, `strong`)
 - **Method**: if the user or the project asks for TDD, BDD or contract first, the tasks follow it; otherwise one test per criterion
 - in the Log, the round of questions, if there was one, as `questions.md` says
@@ -52,7 +52,7 @@ Write or refresh the map as *The map* says, then invoke `ultramarine:define`, wh
 
 The order, in both routes: answers, then the Mission file written with its assumptions, then this, then `ultramarine:plan`, then the sign-off. Their results land in that file:
 
-- Invoke `ultramarine:system-design` if the Mission creates a new service or module, or changes how parts connect, and a technical alternative exists. Its result enters the Mission as a `Technical decision:` line, in the form of the template. A Mission with no technical alternative does not invoke it.
+- Invoke `ultramarine:system-design` if the Mission creates a new service or module, or changes how parts connect, a new call to a system the project does not control included, and a technical alternative exists. Its result enters the Mission as a `Technical decision:` line, in the form of the template. A Mission with no technical alternative does not invoke it. Adding or changing a field of an existing module is not a new module.
 - Invoke `ultramarine:security-guard` if the Mission touches authentication, money, personal data or a migration, on the files and modules the Mission will change. What it finds becomes criteria or assumptions in the Mission file before the plan.
 
 Neither asks again what *How to ask* already settled. In the full flow, `ultramarine:define` writes the file and does this just before it invokes `ultramarine:plan`.
@@ -81,7 +81,7 @@ light: haiku, standard: sonnet, strong: opus
 - **Main routines**: what the system does and the file where each routine starts.
 - **Existing documentation**: paths, with a warning where a document contradicts the code.
 - **Risks**: money, authentication, personal data, code without tests, fragile integrations.
-- **Models by role**: `light` for well-specified tasks, `standard` for those that need judgment, `strong` for a costly mistake; the general reviewer runs on `standard`. The user may change them.
+- **Models by role**: `light` for well-specified tasks, `standard` for those that need judgment, `strong` for a costly mistake; the general reviewer runs on sonnet. The user may change them.
 
 Keep it under 600 words: point to files, leave out what a quick search would find.
 

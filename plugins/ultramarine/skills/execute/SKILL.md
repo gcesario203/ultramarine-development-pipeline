@@ -62,7 +62,7 @@ With all tasks committed, dispatch one `ultramarine:reviewer`. Add `ultramarine:
 - the criteria, copied
 - the accepted decisions, copied: approach and assumptions
 
-A criterion with no test, or a finding against its test, is a BLOCKER that stops the delivery like any other blocker. Leave out how the work went. Log the verdict and the notes, which cause no work. Fix any blockers in one round, run the checks and commit. Then send the reviewer that raised each one only that blocker and the diff of the fix. There is no second round. If the review cannot run, log that and tell the user.
+A criterion with no test, unless its row names an observation, or with a finding against it, is a BLOCKER that stops the delivery like any other blocker. Leave out how the work went. Log the verdict and the notes, which cause no work. Fix any blockers in one round, run the checks and commit. Then send the reviewer that raised each one only that blocker and the diff of the fix. There is no second round. If the review cannot run, log that and tell the user.
 
 ## Result
 

@@ -27,7 +27,7 @@ Um pedido pequeno e reversível, ou uma pergunta, resolvido sem arquivo obrigat�
 _Avoid_: Tarefa rápida, quick fix
 
 **Missão**:
-Uma entrega que cabe em um único ciclo das seis fases, quatro delas na rota direta, e em um único arquivo.
+Uma entrega que cabe em um único ciclo das cinco fases, quatro delas na rota direta, e em um único arquivo.
 _Avoid_: Ticket, história, feature
 
 **Campanha**:
@@ -36,14 +36,14 @@ _Avoid_: Épico, projeto
 
 ### Fases
 
-São seis. A rota direta usa quatro: Intermissão, Planejamento, Execução e Finalização.
+São cinco. A rota direta usa quatro: Intermissão, Planejamento, Execução e Finalização.
 
 **Intermissão**:
-A fase que abre uma Missão, pergunta antes do plano o que o pedido deixa em aberto e escolhe entre a rota direta, que vai logo ao Planejamento, e o fluxo completo, que antes passa por Reconhecimento e Definições. As duas têm um único Visto.
+A fase que abre uma Missão, pergunta antes do plano o que o pedido deixa em aberto e escolhe entre a rota direta, que vai logo ao Planejamento, e o fluxo completo, que antes passa por Definições. Também escreve ou atualiza o mapa do projeto, `docs/ultramarine/recon.md`. As duas têm um único Visto.
 _Avoid_: Triagem, briefing
 
 **Reconhecimento**:
-A fase que estabelece onde e em que condições o trabalho acontece.
+Na versão 1.2 deixou de ser uma fase e foi fundido na Intermissão, que escreve o mapa do projeto: onde e em que condições o trabalho acontece.
 _Avoid_: Discovery, exploração
 
 **Definições**:

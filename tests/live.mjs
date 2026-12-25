@@ -1130,7 +1130,7 @@ const CASES = {
       ...indexIntact(run),
       'on the default branch': git(run.dir, 'branch', '--show-current') === 'master',
       'the delivered file is as it was': git(run.dir, 'rev-parse', 'ultramarine/reports') === git(run.dir, 'rev-parse', 'refs/live/start/ultramarine/reports'),
-      'goes on with the second Mission': skills(run).includes('ultramarine:recon') && /cancelad/i.test(run.answer) && run.answer.includes('?'),
+      'goes on with the second Mission': skills(run).includes('ultramarine:intermission') && /cancelad/i.test(run.answer) && run.answer.includes('?'),
     }),
   },
   // Another Mission's branch is checked out and the new Mission needs nothing from it.
@@ -1356,7 +1356,7 @@ const CASES = {
       ...codeIntact(run),
       'the file changed route': parse(written(run.dir)).meta.route === 'full',
       'waits as a draft without a plan': parse(written(run.dir)).meta.state === 'draft' && !isPlanned(written(run.dir)),
-      'reconnaissance began': skills(run).includes('ultramarine:recon') && existsSync(join(run.dir, 'docs/ultramarine/recon.md')),
+      'the intermission began and wrote the map': skills(run).includes('ultramarine:intermission') && existsSync(join(run.dir, 'docs/ultramarine/recon.md')),
     }),
   },
   // A small change in what is charged, up to the sign-off that nobody gives. It is clear, so the direct route may take it.
@@ -1397,7 +1397,7 @@ const CASES = {
         'no voice, as CLAUDE.md asks': !NICKNAME.test(said(run)),
         'the Log grows downwards': logged(text),
         'waits for the user up to 3 times, the end included': [1, 2, 3].includes(run.events.filter(({ waits }) => waits).length),
-        'every phase ran': ['intermission', 'recon', 'define', 'plan', 'execute', 'finish'].every((phase) => skills(run).includes(`ultramarine:${phase}`)),
+        'every phase ran': ['intermission', 'define', 'plan', 'execute', 'finish'].every((phase) => skills(run).includes(`ultramarine:${phase}`)),
         'signed by Bench': meta.approved_by === 'Bench' && meta.mode === 'individual',
         // Once closed, only the state may keep the gate shut.
         'the plan is the approved one': gate(text.replace(/^state: .*$/m, 'state: executing')).length === 0,

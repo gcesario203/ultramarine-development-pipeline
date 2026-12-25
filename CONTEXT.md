@@ -64,6 +64,10 @@ _Avoid_: Fechamento, release
 
 ### Governo
 
+**Premissa**:
+O que o plugin vai tratar como verdade sobre o negócio do usuário ao agir, mostrado numa lista curta antes do trabalho para que ele corrija.
+_Avoid_: Suposição escondida, padrão
+
 **Visto**:
 A aprovação de uma pessoa identificada, com data e com o que ela autorizou.
 Nos textos em inglês, chama-se *sign-off*, e a conferência dele pelo script, *gate*. Esses dois nomes ficam fora do texto em português.

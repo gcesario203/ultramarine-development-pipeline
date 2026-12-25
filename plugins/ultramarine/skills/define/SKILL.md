@@ -32,4 +32,4 @@ Fill only these parts; the later phases fill the rest, and `state` stays `draft`
 - **Assumptions**: each remaining doubt, recorded as `questions.md` says, with what you assumed and what changes if it is wrong. The user accepts them at the sign-off, so none may stay only in the conversation.
 - **Log**: the rounds of questions, as `questions.md` says.
 
-Finish by showing the criteria and the assumptions in a few lines. Inside a Mission that `ultramarine:start` is conducting, go straight on and invoke `ultramarine:plan`. If the user called this skill directly, stop here and say that the next step is `ultramarine:plan`.
+Finish by showing the criteria and the assumptions in a few lines. Inside a Mission that `ultramarine:start` is conducting, go straight on: do *Design and security in a Mission* of `ultramarine:intermission`, then invoke `ultramarine:plan`. If the user called this skill directly, stop here and say that the next step is `ultramarine:plan`.

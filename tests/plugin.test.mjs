@@ -239,8 +239,11 @@ test('system-design runs in a Mission only when the design changes', () => {
   const text = skillText('intermission');
   assert.match(text, /`ultramarine:system-design`[^.\n]*creates a new service or module, or changes how parts connect/);
   const at = (s) => text.indexOf(s);
-  assert.ok(at('ultramarine:system-design') > at('## Ask before the plan'));
-  assert.ok(at('ultramarine:system-design') < text.indexOf('invoke `ultramarine:plan`'));
+  assert.ok(at('ultramarine:system-design') > at('## The direct route'));
+  assert.match(section(text, '## Design and security in a Mission'), /answers, then the Mission file[^.\n]*, then this, then `ultramarine:plan`/);
+  assert.match(skillText('define'), /Design and security in a Mission[^.\n]*`ultramarine:plan`/);
+  assert.match(skillText('plan'), /system-design's, or one you write here/);
+  assert.match(skillText('security-guard'), /Inside a Mission, its findings become criteria or assumptions/);
   assert.match(text, /no technical alternative[^.\n]*does not invoke|does not invoke[^.\n]*no technical alternative/);
   const design = skillText('system-design');
   assert.match(design, /inside a Mission[^.\n]*Mission file/i);

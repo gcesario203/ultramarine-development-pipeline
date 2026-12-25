@@ -28,15 +28,6 @@ Send one short message as `${CLAUDE_PLUGIN_ROOT}/references/questions.md` says, 
 
 After the answer, take the direct route, however many questions there were, and do not ask a second round. An approval that came with the answer is not the sign-off: no plan existed. Change to the full flow only if the answer leaves the result or the area unknown; `ultramarine:define` then has one round left.
 
-## Design and security in a Mission
-
-Once the answers are in and the Mission file has its assumptions, before `ultramarine:plan`:
-
-- Invoke `ultramarine:system-design` if the Mission creates a new service or module, or changes how parts connect, and a technical alternative exists. Its result enters the Mission as a `Technical decision:` line, in the form of the template. A Mission with no technical alternative does not invoke it.
-- Invoke `ultramarine:security-guard` if the Mission touches authentication, money, personal data or a migration, on the files and modules the Mission will change. What it finds becomes criteria or assumptions in the Mission file before the plan.
-
-Neither asks again what *How to ask* already settled. In the full flow, do this after `ultramarine:define`.
-
 ## The direct route
 
 If the Mission creates or redesigns a screen, before writing the file invoke `ultramarine:ui-ux-handler` once, only to decide, not to build; reuse decisions already in the file instead. The task that builds the screen lists the states, texts and components it must have, because its builder receives only the task. What the skill proposes goes under Assumptions as `Decision:`, or `Decision: (new)` if it is a business choice nobody was asked about, and is no reason for the full flow.
@@ -50,11 +41,20 @@ Copy `${CLAUDE_PLUGIN_ROOT}/references/mission-template.md` to `docs/ultramarine
 - a plan of a few lines: the approach, with the IDs of the Lessons used; a line `Base: <branch>` with the reason, only if it depends on unmerged work; and the tasks, as `T1 | <files> | depends on: none | tier: light | proves C1` (or `standard`, `strong`)
 - in the Log, the round of questions, if there was one, as `questions.md` says
 
-Then invoke `ultramarine:plan`, which asks for the sign-off.
+Then do *Design and security in a Mission*, and invoke `ultramarine:plan`, which asks for the sign-off.
 
 ## The full flow
 
-Write or refresh the map as *The map* says, then invoke `ultramarine:define` and `ultramarine:plan`. The next message that waits for the user opens with the open decision; do not announce it here. Do not read or ask again what was read or asked here.
+Write or refresh the map as *The map* says, then invoke `ultramarine:define`, which invokes `ultramarine:plan`. The next message that waits for the user opens with the open decision; do not announce it here. Do not read or ask again what was read or asked here.
+
+## Design and security in a Mission
+
+The order, in both routes: answers, then the Mission file written with its assumptions, then this, then `ultramarine:plan`, then the sign-off. Their results land in that file:
+
+- Invoke `ultramarine:system-design` if the Mission creates a new service or module, or changes how parts connect, and a technical alternative exists. Its result enters the Mission as a `Technical decision:` line, in the form of the template. A Mission with no technical alternative does not invoke it.
+- Invoke `ultramarine:security-guard` if the Mission touches authentication, money, personal data or a migration, on the files and modules the Mission will change. What it finds becomes criteria or assumptions in the Mission file before the plan.
+
+Neither asks again what *How to ask* already settled. In the full flow, `ultramarine:define` writes the file and does this just before it invokes `ultramarine:plan`.
 
 ## The map
 

@@ -7,6 +7,8 @@ description: Read-only security audit of a whole project, or of a part the user 
 
 Have the project read by an auditor with a clean context, check what it brings, and report. Change nothing: fixing is another request. Speak the user's language; only the severity names stay in English.
 
+Inside a Mission, its findings become criteria or assumptions in the Mission file, and it changes nothing.
+
 In this session too:
 
 - Run only read-only Git and search commands, never the project's code, tests, migrations or installers.

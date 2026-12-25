@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parse, planHash, approve, gate, closeCheck, lessonsCheck, listMissions, log } from '../plugins/ultramarine/scripts/mission.mjs';
+import { parse, planHash, approve, gate, closeCheck, lessonsCheck, listMissions, log, setState } from '../plugins/ultramarine/scripts/mission.mjs';
 
 const path = (rel) => fileURLToPath(new URL(rel, import.meta.url));
 const SCRIPT = path('../plugins/ultramarine/scripts/mission.mjs');
@@ -402,6 +402,41 @@ test('CLI: log refuses a text argument and a missing text, and never hangs', asy
     assert.equal(await new Promise((resolve) => child.on('close', resolve)), 1);
     assert.match(said, /standard input/);
     assert.equal(readFileSync(file, 'utf8'), before);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('state changes only the state line and refuses an unknown state or a missing line', () => {
+  const signed = approve(MISSION, OK);
+  const next = setState(signed, 'executing');
+  assert.equal(next, signed.replace('state: approved', 'state: executing'));
+  assert.deepEqual(gate(next), []);
+  assert.throws(() => setState(signed, 'finished'), /unknown state/);
+  assert.throws(() => setState(signed.replace(/^state:.*\n/m, ''), 'done'), /no state line/);
+  const crlf = setState(signed.replace(/\n/g, '\r\n'), 'stopped');
+  assert.match(crlf, /state: stopped\r\n/);
+  assert.equal(crlf.replace(/\r\n/g, '\n'), signed.replace('state: approved', 'state: stopped'));
+});
+test('a file written by 1.1.x passes the gate before and after state', () => {
+  // 1.1.x front lines: the current template's, signed.
+  const old = approve(MISSION, OK);
+  assert.deepEqual(gate(old), []);
+  assert.deepEqual(gate(setState(setState(old, 'executing'), 'approved')), []);
+});
+test('CLI state: rewrites the line, exits non-zero with unknown state', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ultramarine-state-'));
+  const file = join(dir, 'mission.md');
+  const run = (...args) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8' });
+  try {
+    writeFileSync(file, MISSION);
+    assert.equal(run('state', file, 'executing').status, 0);
+    assert.equal(parse(readFileSync(file, 'utf8')).meta.state, 'executing');
+    const bad = run('state', file, 'nope');
+    assert.equal(bad.status, 1);
+    assert.match(bad.stdout, /unknown state/);
+    assert.equal(run('state', file).status, 1);
+    assert.match(run('gate', 'x').stdout + run('nope', file).stdout, /state/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

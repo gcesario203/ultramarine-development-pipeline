@@ -36,7 +36,7 @@ EOF
 
 Run the same script with `close "<file>"`. It prints each criterion without a valid status or evidence. Do now what its "How it will be proven" says and write what you saw. If that cannot be done here, the criterion is `partial`: say what is missing and who can check it.
 
-When it exits with 0, set `state`:
+When it exits with 0, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" state "<file>" done` or `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" state "<file>" partial`:
 
 - `done`: every criterion is resolved.
 - `partial`: some criterion is partial or failed, and either a person accepted that or nothing more can be done within the approved scope. If more could be done, ask first: accept it, or go back to `ultramarine:plan`?

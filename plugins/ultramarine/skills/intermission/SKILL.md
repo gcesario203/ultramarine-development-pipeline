@@ -95,5 +95,5 @@ Keep it under 600 words: point to files, leave out what a quick search would fin
 
 The user can choose the other route at any time before execution:
 
-- **To the full flow**: set `route: full` and `state: draft`, empty the Plan section, moving any decisions about a screen to Assumptions, and continue as above.
+- **To the full flow**: set `route: full`, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" state "<file>" draft`, empty the Plan section, moving any decisions about a screen to Assumptions, and continue as above.
 - **To the direct route**: ask first, as above, what is open and was never asked, if the Mission still has a round. Then write the file as above, revising the draft if there is one instead of copying the template. What was not answered enters it as `questions.md` says.

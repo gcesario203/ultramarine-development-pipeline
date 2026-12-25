@@ -16,6 +16,7 @@ const MAX_LESSONS = 30;
 const MISSIONS = 'docs/ultramarine/missions';
 const UNFINISHED = ['draft', 'approved', 'executing', 'stopped'];
 const CLOSED = ['done', 'partial'];
+const STATES = ['draft', 'approved', 'executing', 'stopped', 'partial', 'done'];
 
 export function parse(text) {
   const front = text.match(FRONTMATTER);
@@ -76,6 +77,16 @@ export function log(text, { entry, date }) {
   if (!line) throw new Error('the text of the entry is required');
   if (/^[^\p{L}\p{N}]*(\d{4}-\d{2}-\d{2}[^\p{L}\p{N}]*)?sign-off[^\p{L}\p{N}]*:/iu.test(line)) throw new Error('only `approve` records a sign-off');
   return append(text, `${date} ${line}`);
+}
+
+// Rewrites only the `state:` line of the frontmatter, keeping its line ending.
+export function setState(text, state) {
+  if (!STATES.includes(state)) throw new Error(`unknown state "${state ?? ''}": use ${STATES.join(', ')}`);
+  const broken = structureErrors(text);
+  if (broken.length) throw new Error(broken.join('; '));
+  const front = text.match(FRONTMATTER)[0];
+  if (!/^state:/m.test(front)) throw new Error('no state line in the frontmatter');
+  return front.replace(/^state:.*?(\r?)$/m, `state: ${state}$1`) + text.slice(front.length);
 }
 
 export function gate(text) {
@@ -227,8 +238,8 @@ async function main(args) {
     for (const line of listMissions(process.cwd(), values.all)) console.log(line);
     return [];
   }
-  if (!['approve', 'gate', 'close', 'lessons', 'log'].includes(command) || !file || extra.length)
-    throw new Error('usage: mission.mjs approve <file> (name:, mode: and authorizes: lines on standard input) | log <file> (text on standard input) | gate|close|lessons <file> | list [--all]');
+  if (!['approve', 'gate', 'close', 'lessons', 'log', 'state'].includes(command) || !file || extra.length > (command === 'state' ? 1 : 0))
+    throw new Error('usage: mission.mjs approve <file> (name:, mode: and authorizes: lines on standard input) | log <file> (text on standard input) | state <file> <draft|approved|executing|stopped|partial|done> | gate|close|lessons <file> | list [--all]');
   const text = readFileSync(file, 'utf8');
   if (command === 'approve') {
     writeFileSync(file, approve(text, { ...signOffFields(await input()), date: today() }));
@@ -236,6 +247,10 @@ async function main(args) {
   }
   if (command === 'log') {
     writeFileSync(file, log(text, { entry: await input(), date: today() }));
+    return [];
+  }
+  if (command === 'state') {
+    writeFileSync(file, setState(text, extra[0]));
     return [];
   }
   if (command === 'gate') return gate(text);

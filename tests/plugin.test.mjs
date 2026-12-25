@@ -307,3 +307,12 @@ test('the reviewer runs on sonnet and blocks a criterion without its test', () =
   assert.doesNotMatch(execute, /Pass them the `strong` model/);
   assert.match(execute, /Pass the security reviewer the `strong` model/);
 });
+
+test('skills use literal commands and change a state only with the state command', () => {
+  for (const { name, text } of skills) {
+    assert.doesNotMatch(text, /sed -i|\$\([^)]*\)[^\n]*mission\.mjs|\$\w+[^\n]*mission\.mjs/, name);
+    assert.doesNotMatch(text, /\bset\b[^.\n]*`state\b/i, `${name}: a state set by hand`);
+  }
+  for (const name of ['execute', 'finish', 'intermission'])
+    assert.match(skillText(name), /mission\.mjs" state "<file>" (executing|stopped|done|partial|draft)/, name);
+});

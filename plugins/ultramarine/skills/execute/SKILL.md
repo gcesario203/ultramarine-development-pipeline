@@ -22,9 +22,9 @@ If the Mission has no branch yet (`working tree`, or a branch whose name does no
 
 1. Look for uncommitted changes in the files of the tasks. They are the user's: stop and say which.
 2. Create the branch from its base: the one in the `Base:` line of the plan or, without it, the default branch. The name ends with the slug (the file name without the date), after this project's prefix. If you cannot, stop and say so.
-3. Set `state: executing` and commit the Mission file alone.
+3. Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" state "<file>" executing` and commit the Mission file alone.
 
-If it already has one, uncommitted changes in the files of an unfinished task are interrupted work: check and build on them. If the state is `approved`, the plan was signed again: empty the old Result table and set `state: executing`.
+If it already has one, uncommitted changes in the files of an unfinished task are interrupted work: check and build on them. If the state is `approved`, the plan was signed again: empty the old Result table and run `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" state "<file>" executing`.
 
 Any other uncommitted change outside `docs/ultramarine` is the user's: leave it or, if in the way, stop and say which.
 
@@ -81,6 +81,6 @@ Commit the Mission file and, unless you must stop, invoke `ultramarine:finish`.
 - A criterion or the scope must change, even if nothing has failed.
 - A blocker remains after the correction round. Fill the Result first.
 
-Set `state: stopped`, log the reason or blocker, and commit the Mission file without failing code. Tell the user what each attempt showed, the cause and the options. The way on is `ultramarine:plan` and a new sign-off.
+Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" state "<file>" stopped`, log the reason or blocker, and commit the Mission file without failing code. Tell the user what each attempt showed, the cause and the options. The way on is `ultramarine:plan` and a new sign-off.
 
 A person who gives their name can also accept a remaining blocker: log who accepted what, mark the affected criterion `partial`, commit, and invoke `ultramarine:finish`.

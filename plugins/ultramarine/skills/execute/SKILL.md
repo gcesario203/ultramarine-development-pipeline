@@ -56,13 +56,13 @@ Log each failure: a check that does not pass once the task was considered ready,
 
 ## Review once
 
-With all tasks committed, dispatch one `ultramarine:reviewer`. Add `ultramarine:security-reviewer` only if the change touches authentication, personal data, upload or an exposed endpoint, or affects how money is calculated, charged, moved or stored; only displaying amounts does not count. Pass them the `strong` model. Give them only:
+With all tasks committed, dispatch one `ultramarine:reviewer`. Add `ultramarine:security-reviewer` only if the change touches authentication, personal data, upload or an exposed endpoint, or affects how money is calculated, charged, moved or stored; only displaying amounts does not count. Pass the security reviewer the `strong` model; the reviewer keeps its own. Give them only:
 
 - the command that shows the diff from the same base: `git diff <base>...HEAD -- ":/" ":(top,exclude)docs/ultramarine"`
 - the criteria, copied
 - the accepted decisions, copied: approach and assumptions
 
-Leave out how the work went. Log the verdict and the notes, which cause no work. Fix any blockers in one round, run the checks and commit. Then send the reviewer that raised each one only that blocker and the diff of the fix. There is no second round. If the review cannot run, log that and tell the user.
+A criterion with no test, or a finding against its test, is a BLOCKER that stops the delivery like any other blocker. Leave out how the work went. Log the verdict and the notes, which cause no work. Fix any blockers in one round, run the checks and commit. Then send the reviewer that raised each one only that blocker and the diff of the fix. There is no second round. If the review cannot run, log that and tell the user.
 
 ## Result
 

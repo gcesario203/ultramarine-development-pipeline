@@ -35,7 +35,7 @@ for (const { name, text, front } of skills) {
   test(`${name}: every plugin path it cites exists`, () => citedPathsExist(text));
 }
 
-const AGENTS = { marine: 'sonnet', reviewer: 'opus', 'security-auditor': 'opus', 'security-reviewer': 'opus' };
+const AGENTS = { marine: 'sonnet', reviewer: 'sonnet', 'security-auditor': 'opus', 'security-reviewer': 'opus' };
 const TOOLS = {
   reviewer: 'Read, Grep, Glob, Bash',
   'security-auditor': 'Read, Grep, Glob',
@@ -272,4 +272,17 @@ test('risks found while reading become criteria', () => {
 
 test('a short file keeps the security steps', () => {
   assert.match(skillText('plan'), /small Mission on the risk floor still runs `ultramarine:security-guard` and the security reviewer/);
+});
+
+test('the reviewer runs on sonnet and blocks a criterion without its test', () => {
+  const reviewer = agents.find((a) => a.name === 'reviewer');
+  assert.match(reviewer.front, /^model: sonnet$/m);
+  assert.match(reviewer.text, /for each criterion[^.\n]*name the test that proves it/i);
+  assert.match(reviewer.text, /criterion (with|that has) no test[^.\n]*BLOCKER/);
+  assert.match(reviewer.text, /finding against it[^.\n]*BLOCKER/);
+  assert.match(agents.find((a) => a.name === 'security-reviewer').front, /^model: opus$/m);
+  const execute = skillText('execute');
+  assert.match(execute, /criterion[^.\n]*(no test|its test)[^.\n]*stops the delivery like any other blocker/);
+  assert.doesNotMatch(execute, /Pass them the `strong` model/);
+  assert.match(execute, /Pass the security reviewer the `strong` model/);
 });

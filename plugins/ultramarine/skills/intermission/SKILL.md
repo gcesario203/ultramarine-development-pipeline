@@ -17,7 +17,7 @@ Before you write any plan or Mission file, read `${CLAUDE_PLUGIN_ROOT}/reference
 
 Then, whatever the risk, take the first that fits:
 
-- **The request is only to map the project**: *The map*, sent alone.
+- **The request is only to map the project**: the map, written as `${CLAUDE_PLUGIN_ROOT}/references/map.md` says and sent alone.
 - **The wanted result cannot be told** (not even an answer about a value or a rule would settle it), **or more than one area fits**: the full flow, which does the asking.
 - **Nothing is open, or the request is small and clear and every open point has a safe default**: the direct route, without asking.
 - **Anything else**, vague or not: ask, then the direct route.
@@ -38,58 +38,24 @@ Copy `${CLAUDE_PLUGIN_ROOT}/references/mission-template.md` to `docs/ultramarine
 - the problem and what stays out; a small Mission (`ultramarine:plan`, *Size of the file*) leaves them and the approach below empty
 - criteria `C1`, `C2`..., one observable behavior per row, each with the test or command that would fail without it
 - under Assumptions, each default with where it comes from, each risk that no criterion can close, and the answers and what stayed open, as `questions.md` says
-- a plan of a few lines: the approach, with the IDs of the Lessons used; a line `Base: <branch>` with the reason, only if it depends on unmerged work; and the tasks, as `T1 | <files> | depends on: none | tier: light | proves C1` (or `standard`, `strong`)
-- **Method**: if the user or the project asks for TDD, BDD or contract first, the tasks follow it; otherwise one test per criterion
+- a plan of a few lines: the approach, with the IDs of the Lessons used (a small Mission cites them on the task they shape); a line `Base: <branch>` with the reason, only if it depends on unmerged work; and the tasks, as `T1 | <files> | depends on: none | tier: light | proves C1` (or `standard`, `strong`)
+- **Method**: the tasks follow the one in the *Rules* of `ultramarine:plan`
 - in the Log, the round of questions, if there was one, as `questions.md` says
 
 Then do *Design and security in a Mission*, and invoke `ultramarine:plan`, which asks for the sign-off.
 
 ## The full flow
 
-Write or refresh the map as *The map* says, then invoke `ultramarine:define`, which invokes `ultramarine:plan`. The next message that waits for the user opens with the open decision; do not announce it here. Do not read or ask again what was read or asked here.
+Write or refresh the map as `${CLAUDE_PLUGIN_ROOT}/references/map.md` says, then invoke `ultramarine:define`, which invokes `ultramarine:plan`. The next message that waits for the user opens with the open decision; do not announce it here. Do not read or ask again what was read or asked here.
 
 ## Design and security in a Mission
 
 The order, in both routes: answers, then the Mission file written with its assumptions, then this, then `ultramarine:plan`, then the sign-off. Their results land in that file:
 
 - Invoke `ultramarine:system-design` if the Mission creates a new service or module, or changes how parts connect, a new call to a system the project does not control included, and a technical alternative exists. Its result enters the Mission as a `Technical decision:` line, in the form of the template. A Mission with no technical alternative does not invoke it. Adding or changing a field of an existing module is not a new module.
-- Invoke `ultramarine:security-guard` if the Mission touches authentication, money, personal data or a migration, on the files and modules the Mission will change. What it finds becomes criteria or assumptions in the Mission file before the plan.
+- Invoke `ultramarine:security-guard` if the Mission touches authentication, money, personal data or a migration (the risk floor), on the files and modules the Mission will change. What it finds becomes criteria or assumptions in the Mission file before the plan.
 
 Neither asks again what *How to ask* already settled. In the full flow, `ultramarine:define` writes the file and does this just before it invokes `ultramarine:plan`.
-
-## The map
-
-Learn the terrain from the code, and ask only what the code cannot answer, such as which environment is production. Write in the user's language except for the headings.
-
-**No map yet**: read manifests, workspace files, CI, entry points and the README, then write `docs/ultramarine/recon.md`:
-
-```markdown
-# Recon
-Confirmed by:
-
-## Structure
-## Commands
-## Main routines
-## Existing documentation
-## Risks
-## Models by role
-light: haiku, standard: sonnet, strong: opus
-```
-
-- **Structure**: monorepo, workspace or single package, and what each main folder does.
-- **Commands**: build, test, lint and run, exactly as the project defines them. Mark the ones you did not run as not verified.
-- **Main routines**: what the system does and the file where each routine starts.
-- **Existing documentation**: paths, with a warning where a document contradicts the code.
-- **Risks**: money, authentication, personal data, code without tests, fragile integrations.
-- **Models by role**: `light` for well-specified tasks, `standard` for those that need judgment, `strong` for a costly mistake; the general reviewer runs on sonnet. The user may change them.
-
-Keep it under 600 words: point to files, leave out what a quick search would find.
-
-**Map exists**: refresh only the area this Mission touches, correcting the wrong lines and marking each `(unconfirmed)`. Leave the rest as it is, even unchecked: mapping everything again is the cost this file avoids. If the code it describes changed since the map was written, treat those lines as wrong. If `Confirmed by:` is empty, ask for confirmation once more; if filled and nothing changed, say so and move on.
-
-**Database**: connect only after the user authorizes that specific connection, and then only read: `SELECT` and metadata. An environment nobody identified counts as production. Keep credentials and personal data out of the map.
-
-**Confirmation**: in a Mission, the message that waits for the user opens with one line, the level and the open decision; if the level is not the one announced, say that it changed and why. `ultramarine:define` sends the new map, or the corrected lines, with its questions and asks for the name of who confirms; add at most 2 questions about the terrain, only if the answer would change the map, asked as *How to ask* says. In a Mission, do not wait for the map: `ultramarine:define` sends it with its questions, unless the answer about the terrain would change those questions, and then send the map alone and wait. Outside a Mission, send it alone. Sent alone, it is not a round of questions. When the answer brings a name, fill `Confirmed by: <name>, <YYYY-MM-DD>` and remove the `(unconfirmed)` marks. If it brings none, even with a "yes" to everything, do not ask again: leave both as they are, say so, and continue. A name found in git or in the system is not a confirmation.
 
 ## Changing the route
 

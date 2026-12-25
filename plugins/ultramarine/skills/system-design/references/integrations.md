@@ -36,7 +36,7 @@ After a timeout, a dropped connection, a 5xx or a crash the outcome of an attemp
 - Closing it as `not_found` allows a new attempt, which may charge twice. Who may close it, and when, is a business decision: put it to the user in the plan, with that risk. Until they choose, a person checks with the provider first.
 - Keep querying attempts closed as `not_found` for a set period. If one turns out paid, by query or late answer, record it as `paid_late` (from `not_found`), not `paid`: a newer attempt may hold the only live place, and the unique index would reject the write and lose the alert. The alert reads that state until a person resolves it by the refund path in the plan. Meanwhile allow no further attempt for that order, even if a newer one is refused.
 
-Two attempts at once: idempotent or locked.
+Two attempts at once: *Repetition* in `ultramarine:plan`.
 
 **Circuit breaker**
 

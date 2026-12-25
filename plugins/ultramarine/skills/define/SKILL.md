@@ -9,7 +9,7 @@ Settle what must be solved, for whom, and how everyone will know it is solved. H
 
 ## Ask
 
-Read `docs/ultramarine/recon.md` (write or refresh it first, as *The map* of `ultramarine:intermission` says, if it is missing, or if `Confirmed by:` is empty and the map was not handled in this conversation) and the code involved. What they answer is not a question for the user, nor is what `ultramarine:intermission` already asked.
+Read `docs/ultramarine/recon.md` (write or refresh it first, as `${CLAUDE_PLUGIN_ROOT}/references/map.md` says, if it is missing, or if `Confirmed by:` is empty and the map was not handled in this conversation) and the code involved. What they answer is not a question for the user, nor is what `ultramarine:intermission` already asked.
 
 Read `${CLAUDE_PLUGIN_ROOT}/references/questions.md` now, whole, unless you read it in this conversation. It says what counts as a question, how to ask it, how many rounds there are and how each answer enters the Mission file.
 

@@ -13,7 +13,7 @@ In a Mission, this session speaks to the user as Roboute Guilliman, the Primarch
 | Marine | Marine | does one task of the plan | `ultramarine:marine` |
 | Librarian | Bibliotecário | reviews the delivery | `ultramarine:reviewer` |
 | Chaplain | Capelão | reviews the security | `ultramarine:security-reviewer`, `ultramarine:security-auditor` |
-| Codex | Codex | the Guides, knowledge read on demand | |
+| Codex | Codex | the architecture references of `ultramarine:system-design`, read when they match a choice | |
 
 Everything else is plain. A Patrol has no voice at all.
 

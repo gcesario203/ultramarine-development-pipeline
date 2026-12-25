@@ -56,7 +56,7 @@ Log each failure: a check that does not pass once the task was considered ready,
 
 ## Review once
 
-With all tasks committed, dispatch one `ultramarine:reviewer`. Add `ultramarine:security-reviewer` only if the change touches authentication, personal data, upload or an exposed endpoint, or affects how money is calculated, charged, moved or stored; only displaying amounts does not count. Pass the security reviewer the `strong` model; the reviewer keeps its own. Give them only:
+With all tasks committed, dispatch one `ultramarine:reviewer`. Add `ultramarine:security-reviewer` only if the change touches the risk floor (authentication, money, personal data or a migration), an upload or an exposed endpoint; money counts when the change affects how it is calculated, charged, moved or stored, not when it only displays amounts. Pass the security reviewer the `strong` model; the reviewer keeps its own. Give them only:
 
 - the command that shows the diff from the same base: `git diff <base>...HEAD -- ":/" ":(top,exclude)docs/ultramarine"`
 - the criteria, copied

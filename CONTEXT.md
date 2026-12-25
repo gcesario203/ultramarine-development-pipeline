@@ -73,9 +73,14 @@ A aprovação de uma pessoa identificada, com data e com o que ela autorizou.
 Nos textos em inglês, chama-se *sign-off*, e a conferência dele pelo script, *gate*. Esses dois nomes ficam fora do texto em português.
 _Avoid_: Ok
 
-**Guia**:
-Conhecimento especializado consultado só quando um gatilho da Missão o exige. Na conversa, o apelido é Codex.
-_Avoid_: Skill micro, protocolo
+**Piso de risco**:
+Mudança que toca autenticação, dinheiro, dados pessoais ou migração; dinheiro conta quando muda como é calculado, cobrado, movido ou guardado, não quando só é mostrado. Nele, o pedido é ao menos uma Missão, que roda o `security-guard` antes do plano e o revisor de segurança na entrega. O revisor de segurança também roda em upload e em endpoint exposto, que não são piso.
+Nos textos em inglês, chama-se *risk floor*.
+_Avoid_: Área sensível, dado crítico
+
+**Referência de arquitetura**:
+Um dos textos curtos do `system-design` (integrações, saga, outbox e outros), lido por ele só quando casa com a escolha em jogo. Substitui os antigos Guias e sua pasta comum. Na conversa, o apelido é Codex.
+_Avoid_: Guia, skill micro, protocolo
 
 **Lição**:
 Uma observação com evidência, colhida em uma Missão e reaproveitável em outra.

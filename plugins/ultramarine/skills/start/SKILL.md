@@ -19,7 +19,7 @@ If the message resumes a Mission or Campaign, or brings the result of a pending 
 | Mission | One delivery that needs decisions or a plan before code |
 | Campaign | Several deliveries, each useful on its own |
 
-Start low; go up only for a reason you can name. The one floor: a change that touches authentication, personal data or a migration, or affects how money is calculated, charged, moved or stored, is at least a Mission, whatever its size.
+Start low; go up only for a reason you can name. The one floor, the risk floor: a change that touches authentication, money, personal data or a migration is at least a Mission, whatever its size. Money counts when the change affects how it is calculated, charged, moved or stored.
 
 Changing only an amount's display does not count, unless the number itself changes (rounding, currency conversion, hiding or summing amounts). First check who uses the displayed value: if it feeds a calculation or is stored, the floor applies; if the code cannot tell, as with a file another system reads, ask.
 
@@ -80,7 +80,7 @@ Code changes only in `execute`, after the sign-off.
 
 A Campaign only divides the work, without code.
 
-1. If the repository has code, write or refresh the map as *The map* of `ultramarine:intermission` says.
+1. If the repository has code, write or refresh the map as `${CLAUDE_PLUGIN_ROOT}/references/map.md` says.
 2. Show a first list of Missions with the questions that could change it, up to 3 rounds of at most 5, asked as *How to ask* in `${CLAUDE_PLUGIN_ROOT}/references/questions.md` says. Say which stay open and show your *Assumptions*, as *How to ask* says. Then wait.
 3. Write `docs/ultramarine/campaigns/<YYYY-MM-DD>-<slug>.md`: the goal, what stays out, assumptions and a table `| Mission | Slug | Depends on |`. Each Mission must fit one cycle of the phases.
 4. Ask for approval, the approver's name and whether to commit this index on the default branch. A plain yes approves the list; do not ask the name again. Write in it the date and name, or that none was given. Commit it alone, only with a yes to that, and stop.

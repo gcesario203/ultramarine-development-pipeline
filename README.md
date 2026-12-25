@@ -81,7 +81,7 @@ Em uma Missão, a sessão principal fala como Guilliman, o Primarca: uma frase c
 | Marines | Agentes que fazem as tarefas |
 | Bibliotecário | Revisor da entrega |
 | Capelão | Agentes de segurança |
-| Codex | Guias |
+| Codex | Referências de arquitetura |
 
 O Primarca propõe e nunca aprova: o Visto é seu. Arquivo da Missão, plano, critérios, riscos, perguntas, erros, avisos de segurança, commits e PR ficam em linguagem comum. A Patrulha não tem roleplay.
 
@@ -102,7 +102,7 @@ Funcionam sem Missão. As análises não alteram o projeto; para corrigir ou con
 - A auditoria é uma leitura do código, não um teste de invasão. O auditor não tem ferramenta de escrita, terminal ou rede.
 - Cada caso de teste destas skills passou ao menos uma vez, em projetos pequenos; isso não mede com que frequência acertam. Nesses casos, o Claude sem estas skills já encontrava os problemas plantados de segurança e de tela.
 
-## Guias
+## Referências de arquitetura
 
 São 7 textos curtos em `plugins/ultramarine/skills/system-design/references/`, lidos pelo `system-design` só quando o assunto da escolha aparece. Cada um diz quando usar, quando não usar e como provar que funcionou.
 
@@ -113,7 +113,7 @@ São 7 textos curtos em `plugins/ultramarine/skills/system-design/references/`, 
 | Estrutura do código | code design, hexagonal, modularização |
 | Leitura lenta, cache, réplica e CQRS | leituras caras |
 
-Os outros seis guias viraram uma linha de regra na peça que roda quando o assunto aparece: prova, dependências, repetição, logs e métricas no `plan`; método no `intermission`; ramificação e versões no `finish`; a repetição também é checada pelo revisor de segurança.
+Os outros seis antigos Guias viraram uma linha de regra na peça que roda quando o assunto aparece: prova, método, dependências, repetição, logs e métricas no `plan`; ramificação e versões no `finish`; a repetição também é checada pelo revisor de segurança.
 
 ## O que sempre depende de uma pessoa
 

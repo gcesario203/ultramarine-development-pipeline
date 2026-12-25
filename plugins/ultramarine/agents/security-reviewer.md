@@ -1,6 +1,6 @@
 ---
 name: security-reviewer
-description: Reviews the security of an Ultramarine diff that touches authentication, personal data, upload or an exposed endpoint, or affects how money is calculated, charged, moved or stored. Dispatched by ultramarine:execute together with the reviewer.
+description: Reviews the security of an Ultramarine diff that touches the risk floor (authentication, money, personal data or a migration), an upload or an exposed endpoint; money counts when the diff affects how it is calculated, charged, moved or stored. Dispatched by ultramarine:execute together with the reviewer.
 model: opus
 tools: Read, Grep, Glob, Bash
 ---

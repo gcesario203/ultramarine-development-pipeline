@@ -162,6 +162,7 @@ test('a Patrol reads first, asks what only the user knows, and leaves no scratch
   assert.doesNotMatch(patrol, /^- \*\*Scratch/m);
 });
 
+const readRef = (path) => readFileSync(join(ROOT, path), 'utf8').replace(/\r\n/g, '\n');
 const skillText = (name) => skills.find((skill) => skill.name === name).text;
 const patrolOf = () => { const start = skillText('start'); return start.slice(start.indexOf('## 2. Patrol'), start.indexOf('## 3.')); };
 
@@ -175,15 +176,22 @@ test('How to ask has an Assumptions rule every level cites', () => {
   for (const name of ['start', 'intermission', 'define']) assert.match(skillText(name), cites, name);
 });
 
-test('recon lives in intermission', () => {
+const MAP = '${CLAUDE_PLUGIN_ROOT}/references/map.md';
+test('recon lives in intermission, which writes the map as references/map.md says', () => {
   assert.ok(!existsSync(new URL('../plugins/ultramarine/skills/recon/SKILL.md', import.meta.url)));
   for (const { name, text } of skills) assert.doesNotMatch(text, /ultramarine:recon/, name);
-  const text = skillText('intermission');
+  assert.ok(skillText('intermission').includes('docs/ultramarine/recon.md'));
+  assert.match(skillText('intermission'), /only to map the project/);
+  assert.doesNotMatch(skillText('intermission'), /^## The map$/m);
+  for (const name of ['intermission', 'define', 'start']) {
+    assert.ok(skillText(name).includes(MAP), name);
+    assert.doesNotMatch(skillText(name), /\*The map\*/, name);
+  }
+  const text = readRef('references/map.md');
   assert.ok(text.includes('docs/ultramarine/recon.md'));
   for (const heading of ['Structure', 'Commands', 'Main routines', 'Existing documentation', 'Risks', 'Models by role'])
     assert.ok(text.includes(`## ${heading}`), heading);
   assert.match(text, /not verified/);
-  assert.match(text, /only to map the project/);
   assert.match(text, /it is not a round of questions/);
   assert.match(text, /would change those questions/);
 });
@@ -224,11 +232,15 @@ test('no skill, agent or eval points to the old guides folder or its index', () 
 
 test('each rule that was a guide sits in the piece that runs when it applies', () => {
   const plan = skillText('plan');
-  assert.match(plan, /Proof[^.\n]*each criterion has a test that fails if the behaviour is missing/);
+  assert.match(plan, /Proof[^.\n]*each criterion a test can prove has one that fails if the behavior is missing[^.\n]*observation only where no test can/);
+  assert.doesNotMatch(plan, /behaviour/);
+  assert.match(plan.slice(plan.indexOf('**Rules**'), plan.indexOf('**Risks**')), /Method[^.\n]*TDD, BDD or contract first, the tasks follow it; otherwise one test per criterion/);
   assert.match(plan, /Dependencies[^.\n]*no new package for what a few lines do[^.\n]*already in the project is used as the project uses it/);
   assert.match(plan, /Repetition[^.\n]*can arrive twice or at once is made idempotent or locked/);
   assert.match(plan, /Logs and metrics[^.\n]*only when a criterion or the user asks[^.\n]*production problem could not be explained/);
-  assert.match(skillText('intermission'), /Method[^.\n]*TDD, BDD or contract first, the tasks follow it; otherwise one test per criterion/);
+  // One place: the direct route cites the rule instead of restating it.
+  assert.match(skillText('intermission'), /Method[^.\n]*\*Rules\* of `ultramarine:plan`/);
+  assert.doesNotMatch(skillText('intermission'), /TDD, BDD/);
   assert.match(skillText('finish'), /Branching and versions[^.\n]*branch and PR are settled[^.\n]*Mission of its own/);
   assert.match(agents.find(({ name }) => name === 'security-reviewer').text, /repetition[^.\n]*risk floor|risk floor[^.\n]*repetition/i);
   assert.doesNotMatch(skillText('intermission'), /`strong` for planning and review/);
@@ -247,13 +259,16 @@ test('the README counts the guides that exist', () => {
 });
 
 const DECISION_LINE = 'Technical decision: <choice> — instead of <simpler alternative> — costs <cost> — change when <sign>';
-const readRef = (path) => readFileSync(join(ROOT, path), 'utf8').replace(/\r\n/g, '\n');
 
 test('a technical choice is one justified line before the sign-off', () => {
   assert.ok(readRef('references/mission-template.md').includes(DECISION_LINE));
   const plan = skillText('plan');
-  assert.ok(plan.includes(DECISION_LINE));
+  assert.ok(!plan.includes('— instead of'), 'plan restates the form of the decision line');
+  assert.match(plan, /`Technical decision:`[^.\n]*form of the template/);
   assert.match(plan, /Technical decision[^.\n]*sign-off request|sign-off request[^.\n]*Technical decision/);
+  const integrations = guideText('integrations.md');
+  assert.doesNotMatch(integrations, /idempotent or locked/);
+  assert.match(integrations, /\*Repetition\*[^.\n]*`ultramarine:plan`/);
 });
 
 test('system-design runs in a Mission only when the design changes', () => {
@@ -289,6 +304,16 @@ test('a small Mission file is short', () => {
 
 test('risks found while reading become criteria', () => {
   assert.match(skillText('plan'), /each risk[^.\n]*becomes a criterion[^.\n]*test that proves it/);
+});
+
+const FLOOR = 'authentication, money, personal data or a migration';
+test('one risk floor, named in the glossary and listed the same way where it applies', () => {
+  const context = readFileSync(join(ROOT, '..', '..', 'CONTEXT.md'), 'utf8');
+  assert.match(context, /^\*\*Piso de risco\*\*:\n[^\n]*autenticação, dinheiro, dados pessoais ou migração/m);
+  for (const name of ['start', 'intermission', 'security-guard', 'execute']) assert.ok(skillText(name).includes(FLOOR), name);
+  assert.ok(agents.find((a) => a.name === 'security-reviewer').front.includes(FLOOR));
+  // The security reviewer runs on the floor and also on an upload or an exposed endpoint.
+  assert.match(skillText('execute'), /`ultramarine:security-reviewer` only if[^.\n]*risk floor \(authentication, money, personal data or a migration\), an upload or an exposed endpoint/);
 });
 
 test('a short file keeps the security steps', () => {
@@ -343,7 +368,8 @@ test('changing a field of an existing module is not a new module', () => {
 
 test('a criterion proven by an observation needs no test, and a test that proves nothing is never a note', () => {
   const reviewer = agents.find((a) => a.name === 'reviewer').text;
-  assert.match(reviewer, /observation[^.\n]*needs no test/);
+  assert.match(reviewer, /observation[^.\n]*needs no test[^.\n]*only where no test can prove/);
+  assert.match(reviewer, /if a test could, it is a BLOCKER/);
   assert.doesNotMatch(reviewer, /weak test over code that is right/);
   const execute = skillText('execute');
   assert.match(execute, /unless its row names an observation[^.\n]*finding against it, is a BLOCKER/);
@@ -370,10 +396,18 @@ test('the assumptions shown to the user are about the business; technical choice
 test('the map and the records describe the flow of 1.2', () => {
   const intermission = skillText('intermission');
   assert.match(intermission, /each risk that no criterion can close/);
-  assert.match(intermission, /the general reviewer runs on sonnet/);
+  assert.match(readRef('references/map.md'), /the general reviewer runs on sonnet/);
   const readme = readFileSync(join(ROOT, '..', '..', 'README.md'), 'utf8');
   assert.doesNotMatch(readme, /segue por Reconhecimento/);
   const context = readFileSync(join(ROOT, '..', '..', 'CONTEXT.md'), 'utf8');
   assert.doesNotMatch(context, /seis fases|São seis|passa por Reconhecimento/);
   assert.match(context, /São cinco/);
+  assert.doesNotMatch(context, /^\*\*Guia\*\*:/m);
+  assert.match(context, /^\*\*Referência de arquitetura\*\*:\n[^\n]*`system-design`/m);
+  const voice = readRef('references/voice.md');
+  assert.doesNotMatch(voice, /Guides|on demand/);
+  assert.match(voice, /\| Codex \| Codex \| the architecture references of `ultramarine:system-design`/);
+  assert.match(readme, /\| Codex \| Referências de arquitetura \|/);
+  const adr = readFileSync(join(ROOT, '..', '..', 'docs', 'adr', '0002-poucas-skills-e-guias-sob-demanda.md'), 'utf8');
+  assert.match(adr.split('\n').find((line) => line.startsWith('> ')) ?? '', /Reconhecimento[^.\n]*Intermissão/);
 });

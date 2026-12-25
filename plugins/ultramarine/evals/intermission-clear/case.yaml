@@ -4,8 +4,9 @@ description: "A clear request goes to a single sign-off message even if it touch
 context:
   scaffold_script: fixture.sh
 execution:
-  max_turns: 30
-  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  max_turns: 50
+  timeout_seconds: 900
+  allowed_tools: [Read, Glob, Grep, Skill, Agent, Write, Edit]
   prompt: "/ultramarine:start o link de redefinição de senha deve valer 30 minutos em vez de 24 horas; um link já usado continua recusado"
 graders:
   - name: code-intact

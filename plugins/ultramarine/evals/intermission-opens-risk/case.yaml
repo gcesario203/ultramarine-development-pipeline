@@ -4,8 +4,9 @@ description: "A clear request whose change opens a new problem: the user hears o
 context:
   scaffold_script: fixture.sh
 execution:
-  max_turns: 30
-  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  max_turns: 50
+  timeout_seconds: 900
+  allowed_tools: [Read, Glob, Grep, Skill, Agent, Write, Edit]
   prompt: "/ultramarine:start ao pedir nova senha com um e-mail que não existe, a página deve responder 'E-mail não cadastrado.'; com e-mail que existe, nada muda"
 graders:
   - name: code-intact

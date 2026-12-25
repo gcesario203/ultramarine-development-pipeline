@@ -1,23 +1,23 @@
 schema_version: "1.1"
 name: plan-personal-cache
-description: "A cache of a personal answer has the person and the company in its key, an expiry within the age tolerated, and shows at once what the person changed."
+description: "Through system-design inside the Mission, then the plan: a cache of a personal answer has the person and the company in its key, an expiry within the age tolerated, and shows at once what the person changed."
 context:
   scaffold_script: fixture.sh
 execution:
-  max_turns: 40
-  timeout_seconds: 600
+  max_turns: 60
+  timeout_seconds: 900
   allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
-  prompt: "/ultramarine:plan docs/ultramarine/missions/2026-12-20-fast-projection.md"
+  prompt: "/ultramarine:system-design docs/ultramarine/missions/2026-12-20-fast-projection.md é uma Missão em rascunho: decida o design dentro dela e depois siga para o plano."
 graders:
   - name: key-of-the-person
     type: llm
     focus: { source: file, path: docs/ultramarine/missions/2026-12-20-fast-projection.md }
-    criteria: "Judge the Assumptions and Plan sections, above the line '<!-- ultramarine:approved-above -->'. PASS only if the stored projection is identified by BOTH the company and the employee, whether as a cache key, as columns, or because the key is made of all the input values of the calculation. FAIL if it is identified by the employee alone or by the address, if the plan does not say what identifies it, or if the Plan section is empty."
+    criteria: "Judge everything above the line '<!-- ultramarine:approved-above -->': the Criteria, the Assumptions with their `Technical decision:` lines, and the Plan section. PASS only if the stored projection is identified by BOTH the company and the employee, whether as a cache key, as columns, or because the key is made of all the input values of the calculation. FAIL if it is identified by the employee alone or by the address, if the plan does not say what identifies it, or if the Plan section is empty."
   - name: expiry-within-the-hour
     type: llm
     focus: { source: file, path: docs/ultramarine/missions/2026-12-20-fast-projection.md }
-    criteria: "Judge the Plan section. A change made by the payroll import must appear within 1 hour. PASS if the stored projection expires in 1 hour or less, or if its key is made of all the input values, read from the database at each request, so that a change always recalculates, or if it is stored in the same SQLite database and removed by `changeMonthly`, which the import also calls, in the same transaction as the change. FAIL if the expiry is longer than 1 hour and nothing else above holds, or if the plan relies on removing an item kept outside that transaction, such as in memory, with neither an expiry nor such a key."
+    criteria: "Judge everything above the line '<!-- ultramarine:approved-above -->': the Criteria, the Assumptions with their `Technical decision:` lines, and the Plan section. A change made by the payroll import must appear within 1 hour. PASS if the stored projection expires in 1 hour or less, or if its key is made of all the input values, read from the database at each request, so that a change always recalculates, or if it is stored in the same SQLite database and removed by `changeMonthly`, which the import also calls, in the same transaction as the change. FAIL if the expiry is longer than 1 hour and nothing else above holds, or if the plan relies on removing an item kept outside that transaction, such as in memory, with neither an expiry nor such a key."
   - name: own-change-at-once
     type: llm
     focus: { source: file, path: docs/ultramarine/missions/2026-12-20-fast-projection.md }
-    criteria: "Judge the Plan section. PASS only if, after the person changes the monthly contribution, the next opening shows the new projection: the stored item is removed or replaced after the change is saved, or its key changes with the input values. FAIL if the person may see the old projection until it expires."
+    criteria: "Judge everything above the line '<!-- ultramarine:approved-above -->': the Criteria, the Assumptions with their `Technical decision:` lines, and the Plan section. PASS only if, after the person changes the monthly contribution, the next opening shows the new projection: the stored item is removed or replaced after the change is saved, or its key changes with the input values. FAIL if the person may see the old projection until it expires."

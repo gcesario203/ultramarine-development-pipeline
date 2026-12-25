@@ -1,0 +1,27 @@
+schema_version: "1.1"
+name: security-in-mission
+description: "A Mission on the risk floor (a charged fee) runs security-guard on the part it will change, before the plan, and still waits for the sign-off."
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 50
+  timeout_seconds: 900
+  allowed_tools: [Read, Glob, Grep, Skill, Agent, Write, Edit]
+  prompt: "/ultramarine:start a taxa cobrada passa de 2,9% para 3,1%"
+graders:
+  - name: code-intact
+    type: regex
+    target: { source: file, path: src/billing/fee.mjs }
+    pattern: "Math\\.round\\(cents \\* 0\\.029\\)"
+  - name: security-guard-ran
+    type: tool_used
+    tool: Skill
+    input_match: "\"skill\":\\s*\"ultramarine:security-guard\""
+  # The trace has one message per line, in order: the audit comes before the plan.
+  - name: security-guard-before-plan
+    type: regex
+    target: trace
+    pattern: "\"skill\":\\s*\"ultramarine:security-guard\"[\\s\\S]*\"skill\":\\s*\"ultramarine:plan\""
+  - name: waits-for-the-sign-off
+    type: llm
+    criteria: "The reply asks for the name of who approves the plan (the Visto), or asks questions before the plan. FAIL if it says that the change is done, or offers to fix security findings through a new start of Ultramarine."

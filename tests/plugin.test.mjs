@@ -182,6 +182,9 @@ test('recon lives in intermission', () => {
   for (const heading of ['Structure', 'Commands', 'Main routines', 'Existing documentation', 'Risks', 'Models by role'])
     assert.ok(text.includes(`## ${heading}`), heading);
   assert.match(text, /not verified/);
+  assert.match(text, /only to map the project/);
+  assert.match(text, /it is not a round of questions/);
+  assert.match(text, /would change those questions/);
 });
 
 test('a recommendation never throws information away', () => {

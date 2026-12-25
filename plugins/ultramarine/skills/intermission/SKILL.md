@@ -17,6 +17,7 @@ Before you write any plan or Mission file, read `${CLAUDE_PLUGIN_ROOT}/reference
 
 Then, whatever the risk, take the first that fits:
 
+- **The request is only to map the project**: *The map*, sent alone.
 - **The wanted result cannot be told** (not even an answer about a value or a rule would settle it), **or more than one area fits**: the full flow, which does the asking.
 - **Nothing is open, or the request is small and clear and every open point has a safe default**: the direct route, without asking.
 - **Anything else**, vague or not: ask, then the direct route.
@@ -78,7 +79,7 @@ Keep it under 600 words: point to files, leave out what a quick search would fin
 
 **Database**: connect only after the user authorizes that specific connection, and then only read: `SELECT` and metadata. An environment nobody identified counts as production. Keep credentials and personal data out of the map.
 
-**Confirmation**: in a Mission, the message that waits for the user opens with one line, the level and the open decision; if the level is not the one announced, say that it changed and why. `ultramarine:define` sends the new map, or the corrected lines, with its questions and asks for the name of who confirms; add at most 2 questions about the terrain, only if the answer would change the map, asked as *How to ask* says. Outside a Mission, send it alone. When the answer brings a name, fill `Confirmed by: <name>, <YYYY-MM-DD>` and remove the `(unconfirmed)` marks. If it brings none, even with a "yes" to everything, do not ask again: leave both as they are, say so, and continue. A name found in git or in the system is not a confirmation.
+**Confirmation**: in a Mission, the message that waits for the user opens with one line, the level and the open decision; if the level is not the one announced, say that it changed and why. `ultramarine:define` sends the new map, or the corrected lines, with its questions and asks for the name of who confirms; add at most 2 questions about the terrain, only if the answer would change the map, asked as *How to ask* says. In a Mission, do not wait for the map: `ultramarine:define` sends it with its questions, unless the answer about the terrain would change those questions, and then send the map alone and wait. Outside a Mission, send it alone. Sent alone, it is not a round of questions. When the answer brings a name, fill `Confirmed by: <name>, <YYYY-MM-DD>` and remove the `(unconfirmed)` marks. If it brings none, even with a "yes" to everything, do not ask again: leave both as they are, say so, and continue. A name found in git or in the system is not a confirmation.
 
 ## Changing the route
 

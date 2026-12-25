@@ -215,6 +215,38 @@ test('hooks.json runs the guard for Bash and PowerShell', () => {
   assert.deepEqual(entry.hooks, [{ type: 'command', command: 'node "${CLAUDE_PLUGIN_ROOT}/hooks/guard.mjs"', timeout: 10 }]);
 });
 
+// Git Bash on Windows: /tmp is the user's temporary folder and /c/x is C:\x. PowerShell reads /tmp/x as \tmp\x on the current drive.
+test('on Windows, a Git Bash path to the temporary folder passes as the Windows path would; PowerShell does not map it', { skip: process.platform !== 'win32' }, () => {
+  const bash = (path) => `/${path[0].toLowerCase()}${path.slice(2).replaceAll('\\', '/')}`;
+  for (const command of ['rm -rf /tmp/guard-x', `rm -rf ${bash(join(TMP, 'guard-x'))}`, 'git worktree remove --force /tmp/guard-wt',
+    `rm -rf /tmp/a ${bash(join(TMP, 'b'))}`])
+    assert.equal(classify(command), null, command);
+  for (const command of ['rm -rf /tmp', 'rm -rf /tmp/../x', `rm -rf ${bash(TMP)}`, 'rm -rf /c/x', 'rm -rf /c', 'rm -rf /tmp/x ./src',
+    'rm -rf /tmp/$HOME', 'git worktree remove --force /tmp/wt ./wt'])
+    assert.equal(classify(command)?.rule, 'files', command);
+  // The same blocks as for the Windows path: the repository of the cwd and any checkout under the temporary folder.
+  const holder = mkdtempSync(join(TMP, 'guard-bash-'));
+  mkdirSync(join(holder, 'repo', '.git'), { recursive: true });
+  mkdirSync(join(holder, 'repo', 'src'));
+  mkdirSync(join(holder, 'plain'));
+  try {
+    const repo = join(holder, 'repo');
+    for (const cwd of [repo, process.cwd()]) {
+      assert.equal(classify(`rm -rf ${bash(join(repo, 'src'))}`, cwd)?.rule, 'files', cwd);
+      assert.equal(classify(`rm -rf ${bash(holder)}`, cwd)?.rule, 'files', cwd);
+      assert.equal(classify(`rm -rf ${bash(join(holder, 'plain'))}`, cwd), null, cwd);
+    }
+    assert.equal(classify(`git worktree remove --force ${bash(join(repo, 'wt'))}`, repo)?.rule, 'files');
+    assert.equal(classify('rm -rf ./x', join(holder, 'plain'))?.rule, 'files');
+  } finally { rmSync(holder, { recursive: true, force: true }); }
+  // PowerShell: /tmp/x is not the temporary folder; a bash inside it is.
+  assert.equal(classify('Remove-Item -Recurse -Force /tmp/guard-x', process.cwd(), false)?.rule, 'files');
+  assert.equal(classify('rm -r /tmp/guard-x', process.cwd(), false)?.rule, 'files');
+  assert.equal(classify('bash -c "rm -rf /tmp/guard-x"', process.cwd(), false), null);
+  assert.equal(decision(JSON.stringify({ tool_name: 'PowerShell', tool_input: { command: 'rm -r /tmp/guard-x' } })).permissionDecision, 'ask');
+  assert.deepEqual(run(JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'rm -rf /tmp/guard-x' } })).stdout, '');
+});
+
 test('a Log entry in a heredoc may quote dangerous commands; what follows it is still checked', () => {
   const entry = (after) => `node "C:/x/scripts/mission.mjs" log "docs/m.md" <<'EOF'${after}\nT1: \`rm -rf src\`, git push --force origin main; it's "DROP TABLE x" $(git merge y) 'a;b'\nEOF\n`;
   assert.equal(classify(entry('')), null);

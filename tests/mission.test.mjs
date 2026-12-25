@@ -421,12 +421,25 @@ test('state changes only the state line and refuses an unknown state or a missin
 test('state never signs: it refuses approved, and executing only follows a sign-off', () => {
   const signed = approve(MISSION, OK);
   assert.throws(() => setState(signed, 'approved'), /only `approve`/);
+  const executing = setState(signed, 'executing');
   for (const from of ['draft', 'stopped', 'partial', 'done'])
-    assert.throws(() => setState(setState(signed, from), 'executing'), /executing/, from);
+    assert.throws(() => setState(setState(executing, from), 'executing'), /executing/, from);
   assert.deepEqual(gate(setState(setState(signed, 'executing'), 'executing')), []);
   // A stopped Mission whose plan did not change still needs a new sign-off.
   assert.match(gate(setState(signed, 'stopped')).join(), /does not allow execution/);
   assert.deepEqual(gate(setState(approve(setState(signed, 'stopped'), OK), 'executing')), []);
+});
+test('state closes only a Mission that went through execution', () => {
+  const signed = approve(MISSION, OK);
+  for (const state of ['done', 'partial']) {
+    assert.throws(() => setState(MISSION, state), /cannot become/, `draft to ${state}`);
+    assert.throws(() => setState(signed, state), /cannot become/, `approved to ${state}`);
+    const executing = setState(signed, 'executing');
+    assert.match(setState(executing, state), new RegExp(`state: ${state}\n`));
+    // A stopped Mission whose remaining blocker a person accepted, and a partial one whose pending check passed, close again.
+    assert.match(setState(setState(executing, 'stopped'), state), new RegExp(`state: ${state}\n`));
+    assert.match(setState(setState(executing, 'partial'), state), new RegExp(`state: ${state}\n`));
+  }
 });
 // Written by 1.1.x, then the state edited by hand: no space after the colon, trailing spaces, CRLF.
 const OLD = ['---', 'level: mission', 'state:executing   ', 'models: standard: sonnet', 'approved_by: Ana Souza', 'approved_at: 2026-11-30',
@@ -461,6 +474,11 @@ test('CLI state: rewrites the line, exits non-zero with unknown state', () => {
     assert.equal(bad.status, 1);
     assert.match(bad.stdout, /unknown state/);
     assert.equal(run('state', file).status, 1);
+    const usage = run('state');
+    assert.equal(usage.status, 1);
+    // The usage names every state the command takes, approved left out.
+    const named = usage.stdout.match(/state <file> <([^>]*)>/)?.[1].split('|') ?? [];
+    assert.deepEqual(named.sort(), ['done', 'draft', 'executing', 'partial', 'stopped']);
     assert.match(run('gate', 'x').stdout + run('nope', file).stdout, /state/);
   } finally {
     rmSync(dir, { recursive: true, force: true });

@@ -16,7 +16,7 @@ const MAX_LESSONS = 30;
 const MISSIONS = 'docs/ultramarine/missions';
 const UNFINISHED = ['draft', 'approved', 'executing', 'stopped'];
 const CLOSED = ['done', 'partial'];
-const STATES = ['draft', 'approved', 'executing', 'stopped', 'partial', 'done'];
+const STATES = [...UNFINISHED, ...CLOSED];
 
 export function parse(text) {
   const front = text.match(FRONTMATTER);
@@ -80,7 +80,8 @@ export function log(text, { entry, date }) {
 }
 
 // Rewrites only the `state:` line of the frontmatter, keeping its line ending. It never stands in for a sign-off:
-// `approved` comes only from `approve`, and `executing` only follows it.
+// `approved` comes only from `approve`, `executing` only follows it, and `done` or `partial` only follow execution:
+// from `executing`, from `stopped` (a person accepted the remaining blocker) or from a closed state (a pending check came back).
 export function setState(text, state) {
   if (!STATES.includes(state)) throw new Error(`unknown state "${state ?? ''}": use ${STATES.join(', ')}`);
   if (state === 'approved') throw new Error('only `approve` sets the state approved, after the sign-off');
@@ -91,6 +92,8 @@ export function setState(text, state) {
   const current = parse(text).meta.state;
   if (state === 'executing' && !OPEN_STATES.includes(current))
     throw new Error(`state "${current}" cannot become executing: it needs a new sign-off (ultramarine:plan)`);
+  if (CLOSED.includes(state) && !['executing', 'stopped', ...CLOSED].includes(current))
+    throw new Error(`state "${current}" cannot become ${state}: only a Mission that went through execution closes`);
   return front.replace(/^state:.*?(\r?)$/m, `state: ${state}$1`) + text.slice(front.length);
 }
 
@@ -244,7 +247,7 @@ async function main(args) {
     return [];
   }
   if (!['approve', 'gate', 'close', 'lessons', 'log', 'state'].includes(command) || !file || extra.length > (command === 'state' ? 1 : 0))
-    throw new Error('usage: mission.mjs approve <file> (name:, mode: and authorizes: lines on standard input) | log <file> (text on standard input) | state <file> <draft|executing|stopped|partial|done> | gate|close|lessons <file> | list [--all]');
+    throw new Error(`usage: mission.mjs approve <file> (name:, mode: and authorizes: lines on standard input) | log <file> (text on standard input) | state <file> <${STATES.filter((state) => state !== 'approved').join('|')}> | gate|close|lessons <file> | list [--all]`);
   const text = readFileSync(file, 'utf8');
   if (command === 'approve') {
     writeFileSync(file, approve(text, { ...signOffFields(await input()), date: today() }));

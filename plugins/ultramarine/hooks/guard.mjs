@@ -20,32 +20,44 @@ const PREFIXES = ['sudo', 'env', 'command', 'builtin', 'exec', 'nohup', 'time', 
 const SHELLS = ['bash', 'sh', 'zsh', 'pwsh', 'powershell', 'cmd'];
 const SQL_CLIENTS = ['psql', 'mysql', 'sqlcmd', 'sqlite3', 'mongosh'];
 const SAFE_TARGET = /^(\.[\\/])?(node_modules|dist|build|coverage|bin|obj)[\\/]?$/;
+const TMP = resolve(tmpdir());
+const fold = (path) => (process.platform === 'win32' ? path.toLowerCase() : path);
+const inside = (outer, inner) => inner === outer || inner.startsWith(outer.endsWith(sep) ? outer : outer + sep);
+// The nearest folder, from `start` up to `stop` (default: the root), that holds `.git` (a file or a directory).
+function findUp(start, stop = '') {
+  for (let dir = start; dir.length >= stop.length; dir = dirname(dir)) {
+    if (existsSync(join(dir, '.git'))) return dir;
+    if (dirname(dir) === dir) break;
+  }
+  return null;
+}
+// Git Bash on Windows: /tmp is the user's temporary folder and /c/x is C:\x. Only for a POSIX shell on win32:
+// PowerShell reads /tmp/x as \tmp\x on the current drive.
+function fromGitBash(path, posix) {
+  if (!posix || process.platform !== 'win32') return path;
+  const tmp = path.match(/^\/tmp(\/.*)?$/);
+  if (tmp) return TMP + (tmp[1] ?? '');
+  const drive = path.match(/^\/([a-z])(\/.*)?$/i);
+  return drive ? `${drive[1].toUpperCase()}:${drive[2] ?? '/'}` : path;
+}
 // The session's own scratch: an absolute target that resolves (symlinks not followed) under os.tmpdir().
 // A relative one is not judged by the cwd, which may itself sit in the temporary folder, and variables,
 // `~` and substitutions are not expanded, so none of them counts.
 function underTmp(target, cwd) {
   if (!isAbsolute(target) || /[$%~`{}*?]/.test(target)) return false;
   if (sep === '/' && target.endsWith('\\')) return false; // a POSIX line continuation can glue more path on
-  const fold = (path) => (process.platform === 'win32' ? path.toLowerCase() : path);
-  const base = resolve(tmpdir());
-  if (dirname(base) === base) return false; // a temporary folder that is a drive root covers everything
-  const root = fold(base);
+  if (dirname(TMP) === TMP) return false; // a temporary folder that is a drive root covers everything
   const path = fold(resolve(target));
-  if (!path.startsWith(root.endsWith(sep) ? root : root + sep)) return false;
+  if (!path.startsWith(fold(TMP.endsWith(sep) ? TMP : TMP + sep))) return false;
   // Even under it, never the repository of the command, what lies in it, or what holds it.
-  const repo = fold(repoRoot(cwd));
-  const inside = (outer, inner) => inner === outer || inner.startsWith(outer.endsWith(sep) ? outer : outer + sep);
+  const repo = fold(findUp(resolve(cwd)) ?? resolve(cwd));
   return !inside(repo, path) && !inside(path, repo);
 }
 // Any checkout under the temporary folder (a worktree, a clone) may hold work that is not committed: a target
 // that has `.git` (a file or a directory) in itself, in a folder above it up to the temporary folder, or below it.
 // ponytail: looks at most 2000 folders below; a bigger tree counts as holding one and asks.
 function holdsCheckout(target) {
-  const base = resolve(tmpdir());
-  for (let dir = resolve(target); dir.length >= base.length; dir = dirname(dir)) {
-    if (existsSync(join(dir, '.git'))) return true;
-    if (dirname(dir) === dir) break;
-  }
+  if (findUp(resolve(target), TMP)) return true;
   const queue = [resolve(target)];
   for (let seen = 0; queue.length; seen++) {
     if (seen >= 2000) return true;
@@ -57,14 +69,6 @@ function holdsCheckout(target) {
     }
   }
   return false;
-}
-// The folder with `.git` (a file or a directory) above the cwd, or the cwd itself.
-function repoRoot(cwd) {
-  const start = resolve(cwd);
-  for (let dir = start; ; dir = dirname(dir)) {
-    if (existsSync(join(dir, '.git'))) return dir;
-    if (dirname(dir) === dir) return start;
-  }
 }
 const PS_RECURSE = /^-r(e(c(u(r(se?)?)?)?)?)?(:\$true)?$/i;
 
@@ -205,7 +209,7 @@ function normalize(words) {
   return args;
 }
 
-function gitRule(args, cwd) {
+function gitRule(args, cwd, posix) {
   let i = 0;
   while (args[i]?.startsWith('-')) i += ['-C', '-c', '--git-dir', '--work-tree', '--namespace'].includes(args[i]) ? 2 : 1;
   const [sub, ...rest] = args.slice(i);
@@ -229,27 +233,31 @@ function gitRule(args, cwd) {
     || (sub === 'stash' && ['drop', 'clear'].includes(rest[0]))
     || (['checkout', 'switch'].includes(sub) && (has('--force', '--discard-changes') || short('f')))
     || (sub === 'worktree' && rest[0] === 'remove' && (has('--force') || short('f'))
-      && !rest.slice(1).filter((arg) => !arg.startsWith('-')).every((path) => underTmp(path, cwd)));
+      && !rest.slice(1).filter((arg) => !arg.startsWith('-')).every((path) => underTmp(fromGitBash(path, posix), cwd)));
   return destructive ? 'files' : null;
 }
 
-function removesTree(name, words, cwd) {
+function removesTree(name, words, cwd, posix) {
   const windows = ['rd', 'rmdir', 'del', 'erase'].includes(name);
   // cmd switches may be joined: /s/q.
   const args = windows ? words.flatMap((w) => (/^(\/[sqfa])+$/i.test(w) ? w.match(/\/./g) : [w])) : words;
   const dashes = args.indexOf('--'); // every word after it is a target
-  const isSwitch = (arg, i) => (dashes >= 0 && i >= dashes) ? arg === '--' && i === dashes : arg.startsWith('-') || (windows && /^\/[sqfa]$/i.test(arg));
+  const isSwitch = (arg, i) => {
+    if (dashes >= 0 && i >= dashes) return i === dashes; // after `--` only `--` itself is not a target
+    return arg.startsWith('-') || (windows && /^\/[sqfa]$/i.test(arg));
+  };
   const recursive = args.some((arg) => PS_RECURSE.test(arg)
     || (windows && arg.toLowerCase() === '/s')
     || (name === 'rm' && (arg === '--recursive' || /^-[rRfivd]*[rR][rRfivd]*$/.test(arg))));
   const isValue = (i) => /^-(erroraction|ea)$/i.test(args[i - 1] ?? '');
-  const targets = args.filter((arg, i) => !isSwitch(arg, i) && !isValue(i)).flatMap((arg) => arg.split(',')).filter(Boolean);
+  const targets = args.filter((arg, i) => !isSwitch(arg, i) && !isValue(i)).flatMap((arg) => arg.split(',')).filter(Boolean)
+    .map((target) => fromGitBash(target, posix && !windows));
   return recursive && !(targets.length && targets.every((target) => SAFE_TARGET.test(target) || (underTmp(target, cwd) && !holdsCheckout(target))));
 }
 
 const DOCKER_VALUES = /^(-[itdT]*[euw]|-[fpHcl]|--(env|user|workdir|env-file|index|detach-keys|file|project-name|project-directory|profile|host|context|config|log-level))$/;
 
-function dockerRule(args, segment, cwd) {
+function dockerRule(args, segment, cwd, posix) {
   const skip = (i) => {
     while (args[i]?.startsWith('-')) i += DOCKER_VALUES.test(args[i]) ? 2 : 1;
     return i;
@@ -258,7 +266,7 @@ function dockerRule(args, segment, cwd) {
   if (args[i] === 'compose') i = skip(i + 1);
   const rest = args.slice(i + 1);
   // What runs inside the container follows the same rules.
-  if (args[i] === 'exec') return segmentRule(args.slice(skip(i + 1) + 1), segment, cwd);
+  if (args[i] === 'exec') return segmentRule(args.slice(skip(i + 1) + 1), segment, cwd, posix);
   const losesVolume = (args[i] === 'down' && rest.some((arg) => ['-v', '--volumes'].includes(arg)))
     || (args[i] === 'volume' && ['rm', 'remove', 'prune'].includes(rest[0]));
   return losesVolume ? 'files' : toolRule('docker', args);
@@ -283,7 +291,7 @@ function toolRule(name, args) {
   return database ? 'database' : null;
 }
 
-function segmentRule(words, segment, cwd) {
+function segmentRule(words, segment, cwd, posix) {
   const [first, ...args] = normalize(words);
   if (!first) return null;
   const name = first.split(/[\\/]/).pop().toLowerCase().replace(/\.(exe|cmd)$/, '').replace(/(?<=.)@.*$/, '');
@@ -294,16 +302,16 @@ function segmentRule(words, segment, cwd) {
     const inner = flag < 0 ? [...segment.docs, ...(segment.from?.docs ?? [])]
       : ['bash', 'sh', 'zsh'].includes(name) ? [args[flag + 1] ?? '']
         : [args.slice(flag + 1).join(' ')];
-    return inner.map((script) => classify(script, cwd)?.rule).find(Boolean) ?? null;
+    return inner.map((script) => classify(script, cwd, ['bash', 'sh', 'zsh'].includes(name))?.rule).find(Boolean) ?? null;
   }
   if (name === 'xargs') {
     let i = 0;
     while (args[i]?.startsWith('-')) i += /^-[InPLdEsa]$/.test(args[i]) ? 2 : 1;
     // '{}' stands for the unknown targets that arrive on stdin.
-    return segmentRule([...args.slice(i), '{}'], segment, cwd);
+    return segmentRule([...args.slice(i), '{}'], segment, cwd, posix);
   }
-  if (name === 'git') return gitRule(args, cwd);
-  if (['docker', 'docker-compose'].includes(name)) return dockerRule(args, segment, cwd);
+  if (name === 'git') return gitRule(args, cwd, posix);
+  if (['docker', 'docker-compose'].includes(name)) return dockerRule(args, segment, cwd, posix);
   if (name === 'gh') {
     const plain = args.filter((arg, i) => !arg.startsWith('-') && !['-R', '--repo'].includes(args[i - 1]));
     return plain[0] === 'pr' && plain[1] === 'merge' ? 'merge' : null;
@@ -314,13 +322,14 @@ function segmentRule(words, segment, cwd) {
     return mutation.test(sql) ? 'database' : null;
   }
   if (['rm', 'remove-item', 'ri', 'del', 'erase', 'rd', 'rmdir'].includes(name))
-    return removesTree(name, args, cwd) ? 'files' : null;
+    return removesTree(name, args, cwd, posix) ? 'files' : null;
   return toolRule(name, args);
 }
 
-export function classify(command, cwd = process.cwd()) {
+// `posix`: the command runs in a POSIX shell (Bash), not in PowerShell or cmd.
+export function classify(command, cwd = process.cwd(), posix = true) {
   for (const segment of segments(command)) {
-    const rule = segmentRule(segment.words, segment, cwd);
+    const rule = segmentRule(segment.words, segment, cwd, posix);
     if (rule) return { rule, reason: REASONS[rule] };
   }
   return null;
@@ -329,8 +338,8 @@ export function classify(command, cwd = process.cwd()) {
 async function main() {
   let reason;
   try {
-    const { tool_input: { command }, cwd } = JSON.parse(await text(process.stdin));
-    reason = classify(command, cwd || process.cwd())?.reason;
+    const { tool_name, tool_input: { command }, cwd } = JSON.parse(await text(process.stdin));
+    reason = classify(command, cwd || process.cwd(), tool_name !== 'PowerShell')?.reason;
   } catch (error) {
     reason = `The guard could not read the command (${error.message}): a human must authorize it.`;
   }

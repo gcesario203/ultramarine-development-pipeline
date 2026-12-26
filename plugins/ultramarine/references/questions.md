@@ -15,7 +15,7 @@ A recommendation never drops information the user may need: do not offer a defau
 
 ### Assumptions
 
-Before acting, list the assumptions about the user's business that the work rests on, one line each, so the user can correct them. Only what the user can correct: leave out what is technical. A bare "yes" confirms none of them.
+Before acting, list the assumptions about the user's business that the work rests on, one line each, so the user can correct them. Only what the user can correct: leave out what is technical. A bare "yes" confirms none of them. This rule is not for a review: a review asks its questions first and lists no assumptions.
 
 ## For a Mission
 

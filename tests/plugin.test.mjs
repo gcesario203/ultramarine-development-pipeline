@@ -411,3 +411,21 @@ test('the map and the records describe the flow of 1.2', () => {
   const adr = readFileSync(join(ROOT, '..', '..', 'docs', 'adr', '0002-poucas-skills-e-guias-sob-demanda.md'), 'utf8');
   assert.match(adr.split('\n').find((line) => line.startsWith('> ')) ?? '', /Reconhecimento[^.\n]*Intermissão/);
 });
+
+test('a review sends only its questions first, with no verdict', () => {
+  const patrol = patrolOf();
+  const sentence = patrol.split(/(?<=\.) /).find((s) => /review[^.\n]*written request/i.test(s));
+  assert.ok(sentence, 'Patrol has a review sentence');
+  assert.match(sentence, /only the questions/i);
+  assert.match(sentence, /no verdict/i);
+  assert.match(sentence, /wait/i);
+  assert.doesNotMatch(sentence, /as assumptions/);
+  assert.match(section(questionsText, '### Assumptions'), /not (for|in) a review/i);
+});
+
+test('a review with nothing open gives its verdict at once', () => {
+  const patrol = patrolOf();
+  assert.match(patrol, /nothing (is )?open[^.\n]*verdict/i);
+  assert.match(patrol, /at most one question/);
+  assert.match(patrol, /Before a change, list/);
+});

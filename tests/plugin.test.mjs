@@ -452,3 +452,10 @@ test('a written contract does not make the wanted result unknown; chapter needs 
   const plan = skillText('plan');
   assert.match(plan, /Recommend `chapter` with 8\+ tasks, at least 3 independent, with no common file; otherwise `individual`/);
 });
+
+test('a small Mission cites the matching lessons under Assumptions, in one place; the README lists the same risk floor', () => {
+  assert.match(skillText('plan'), /Lessons[^\n]*in a small Mission[^.\n]*under \*Assumptions\*/);
+  assert.doesNotMatch(skillText('intermission'), /small Mission cites them on the task/);
+  const readme = readFileSync(join(ROOT, '..', '..', 'README.md'), 'utf8');
+  assert.match(readme, /autenticação, dinheiro, dados pessoais ou migração/);
+});

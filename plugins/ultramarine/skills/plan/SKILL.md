@@ -19,7 +19,7 @@ If this session's model is weaker than the `strong` of `docs/ultramarine/recon.m
 ## Gather
 
 - **Code**: what the Mission touches, starting from `recon.md`, if any.
-- **Lessons**: if `docs/ultramarine/lessons.md` exists, use only rows whose trigger matches, citing their IDs in the approach or, in a small Mission, on the task they shape.
+- **Lessons**: if `docs/ultramarine/lessons.md` exists, use only rows whose trigger matches, citing their IDs in the approach or, in a small Mission (no approach), under *Assumptions*.
 - **Technical decisions**: read the `Technical decision:` lines of the Mission file, in the form of the template; every technical choice with a real alternative has its decision line: system-design's, or one you write here; each is shown in the sign-off request.
 - **Screen**: if the Mission creates or redesigns one, invoke `ultramarine:ui-ux-handler` once, only to decide; reuse decisions already in the file. The task that builds the screen lists the states, texts and components it must have: its builder receives only the task. What the skill proposes goes to Assumptions as `Decision:`, or `Decision: (new)` for a business choice nobody was asked about.
 

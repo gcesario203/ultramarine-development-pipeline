@@ -40,7 +40,7 @@ Copy `${CLAUDE_PLUGIN_ROOT}/references/mission-template.md` to `docs/ultramarine
 - the problem and what stays out; a small Mission (`ultramarine:plan`, *Size of the file*) leaves them and the approach below empty
 - criteria `C1`, `C2`..., one observable behavior per row, each with the test or command that would fail without it
 - under Assumptions, each default with where it comes from, each risk that no criterion can close, and the answers and what stayed open, as `questions.md` says
-- a plan of a few lines: the approach, with the IDs of the Lessons used (a small Mission cites them on the task they shape); a line `Base: <branch>` with the reason, only if it depends on unmerged work; and the tasks, as `T1 | <files> | depends on: none | tier: light | proves C1` (or `standard`, `strong`)
+- a plan of a few lines: the approach, with the IDs of the Lessons used (a small Mission cites them under Assumptions, as `ultramarine:plan` says); a line `Base: <branch>` with the reason, only if it depends on unmerged work; and the tasks, as `T1 | <files> | depends on: none | tier: light | proves C1` (or `standard`, `strong`)
 - **Method**: the tasks follow the one in the *Rules* of `ultramarine:plan`
 - in the Log, the round of questions, if there was one, as `questions.md` says
 

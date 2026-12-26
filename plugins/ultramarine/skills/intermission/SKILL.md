@@ -18,7 +18,7 @@ Before you write any plan or Mission file, read `${CLAUDE_PLUGIN_ROOT}/reference
 Then, whatever the risk, take the first that fits:
 
 - **The request is only to map the project**: the map, written as `${CLAUDE_PLUGIN_ROOT}/references/map.md` says and sent alone.
-- **The wanted result cannot be told** (not even an answer about a value or a rule would settle it), **or more than one area fits**: the full flow, which does the asking.
+- **The wanted result cannot be told** (not even an answer about a value or a rule would settle it; a request that comes with a written contract, spec or issue does not count as "the wanted result cannot be told" unless an answer still could not settle it), **or more than one area fits**: the full flow, which does the asking.
 - **Nothing is open, or the request is small and clear and every open point has a safe default**: the direct route, without asking.
 - **Anything else**, vague or not: ask, then the direct route.
 
@@ -53,7 +53,7 @@ Write or refresh the map as `${CLAUDE_PLUGIN_ROOT}/references/map.md` says, then
 The order, in both routes: answers, then the Mission file written with its assumptions, then this, then `ultramarine:plan`, then the sign-off. Their results land in that file:
 
 - Invoke `ultramarine:system-design` if the Mission creates a new service or module, or changes how parts connect, a new call to a system the project does not control included, and a technical alternative exists. Its result enters the Mission as a `Technical decision:` line, in the form of the template. A Mission with no technical alternative does not invoke it. Adding or changing a field of an existing module is not a new module.
-- Invoke `ultramarine:security-guard` if the Mission touches authentication, money, personal data or a migration (the risk floor), on the files and modules the Mission will change. What it finds becomes criteria or assumptions in the Mission file before the plan.
+- Invoke `ultramarine:security-guard` if the Mission touches authentication, money, personal data or a migration (the risk floor), on the files and modules the Mission will change. Per security-guard's own rule only a blocking finding becomes a criterion; the rest are assumptions, all in the Mission file before the plan.
 
 Neither asks again what *How to ask* already settled. In the full flow, `ultramarine:define` writes the file and does this just before it invokes `ultramarine:plan`.
 

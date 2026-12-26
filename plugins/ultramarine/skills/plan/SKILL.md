@@ -64,7 +64,7 @@ Before every sign-off, combine each new ability with what the same person can al
 
 ## Ask for the sign-off
 
-Recommend `chapter` with 4+ tasks, at least 2 independent, with no common file; otherwise `individual`.
+Recommend `chapter` with 8+ tasks, at least 3 independent, with no common file; otherwise `individual`.
 
 In one message (in Portuguese, the sign-off is the Visto), show:
 

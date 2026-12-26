@@ -298,7 +298,7 @@ test('security-guard runs in a Mission on the risk floor', () => {
   const text = skillText('intermission');
   assert.match(text, /`ultramarine:security-guard`[^.\n]*touches authentication, money, personal data or a migration/);
   assert.match(text, /security-guard[^.\n]*(files|part)[^.\n]*Mission (will )?change/);
-  assert.match(text, /criteria or assumptions[^.\n]*before the plan/);
+  assert.match(text, /security-guard[^.\n]*only a blocking finding becomes a criterion[^.\n]*before the plan/);
   assert.match(skills.find((s) => s.name === 'security-guard').front, /Mission/);
 });
 
@@ -445,4 +445,10 @@ test('a review with nothing open gives its verdict at once', () => {
   assert.match(patrol, /nothing (is )?open[^.\n]*verdict/i);
   assert.match(patrol, /at most one question/);
   assert.match(patrol, /Before a change, list/);
+});
+
+test('a written contract does not make the wanted result unknown; chapter needs 8+ tasks', () => {
+  assert.match(skillText('intermission'), /written contract, spec or issue[^.\n]*does not count as "the wanted result cannot be told"[^.\n]*unless an answer still could not settle it/);
+  const plan = skillText('plan');
+  assert.match(plan, /Recommend `chapter` with 8\+ tasks, at least 3 independent, with no common file; otherwise `individual`/);
 });

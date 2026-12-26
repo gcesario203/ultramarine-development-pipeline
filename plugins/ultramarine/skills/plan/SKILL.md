@@ -46,7 +46,7 @@ Tiers: `light` leaves nothing to decide, `standard` needs judgment, `strong` has
 - **Proof**: each criterion a test can prove has one that fails if the behavior is missing; an observation only where no test can.
 - **Method**: if the user or the project asks for TDD, BDD or contract first, the tasks follow it; otherwise one test per criterion.
 - **Dependencies**: no new package for what a few lines do; a package already in the project is used as the project uses it.
-- **Performance**: when the user gave a size, time or rate, a criterion with a test at that size or the largest the machine can run, with the reason; a decision with no such requirement states its cost plainly, without an invented number.
+- **Performance**: when the user gave a size, time or rate, a criterion with a test at that size or the largest the machine can run, with the reason; each decision's cost is stated as the `Technical decision:` line of `${CLAUDE_PLUGIN_ROOT}/references/mission-template.md` says.
 - **Repetition**: an operation that can arrive twice or at once is made idempotent or locked.
 - **Logs and metrics**: only when a criterion or the user asks, or the Mission exists because a production problem could not be explained.
 

@@ -272,10 +272,14 @@ test('a technical choice is one justified line before the sign-off', () => {
 });
 
 test('a technical decision costs in the unit of the requirement, and a performance number gets its test', () => {
-  assert.match(readRef('references/mission-template.md'), /<cost> is in the unit of the requirement it touches[^.\n]*user's number/);
+  const template = readRef('references/mission-template.md');
+  assert.match(template, /<cost> is in the unit of the requirement it touches \(latency, memory, throughput, size\), estimated or measured, next to the user's number if one was given/);
+  assert.match(template, /a decision that touches no such requirement states its cost in plain words, without an invented number/);
   const rules = skillText('plan').match(/\*\*Rules\*\*[\s\S]*?\n\*\*Risks\*\*/)?.[0] ?? '';
   assert.match(rules, /\*\*Performance\*\*: when the user gave a size, time or rate[^.\n]*test at that size or the largest the machine can run[^.\n]*reason/);
-  assert.match(rules, /\*\*Performance\*\*[^\n]*no such requirement[^.\n]*states its cost plainly[^.\n]*without an invented number/);
+  const performance = rules.split('\n').find((line) => line.includes('**Performance**')) ?? '';
+  assert.match(performance, /cost[^\n]*`Technical decision:` line of `\$\{CLAUDE_PLUGIN_ROOT\}\/references\/mission-template\.md`/);
+  assert.doesNotMatch(performance, /invented number/);
 });
 
 test('system-design runs in a Mission only when the design changes', () => {
@@ -286,7 +290,7 @@ test('system-design runs in a Mission only when the design changes', () => {
   assert.match(section(text, '## Design and security in a Mission'), /answers, then the Mission file[^.\n]*, then this, then `ultramarine:plan`/);
   assert.match(skillText('define'), /Design and security in a Mission[^.\n]*`ultramarine:plan`/);
   assert.match(skillText('plan'), /system-design's, or one you write here/);
-  assert.match(skillText('security-guard'), /Inside a Mission, a finding becomes a criterion only when/);
+  assert.match(skillText('security-guard'), /Inside a Mission[^.\n]*a finding becomes a criterion only when/);
   assert.match(text, /no technical alternative[^.\n]*does not invoke|does not invoke[^.\n]*no technical alternative/);
   const design = skillText('system-design');
   assert.match(design, /inside a Mission[^.\n]*Mission file/i);
@@ -298,7 +302,8 @@ test('security-guard runs in a Mission on the risk floor', () => {
   const text = skillText('intermission');
   assert.match(text, /`ultramarine:security-guard`[^.\n]*touches authentication, money, personal data or a migration/);
   assert.match(text, /security-guard[^.\n]*(files|part)[^.\n]*Mission (will )?change/);
-  assert.match(text, /security-guard[^.\n]*only a blocking finding becomes a criterion[^.\n]*before the plan/);
+  assert.match(text, /security-guard's own rule decides which findings become criteria[^.\n]*notes under \*Assumptions\*[^.\n]*before the plan/);
+  assert.doesNotMatch(text.split('\n').find((line) => line.includes('security-guard\'s own rule')) ?? '', /blocking/);
   assert.match(skills.find((s) => s.name === 'security-guard').front, /Mission/);
 });
 
@@ -369,8 +374,10 @@ test('inside a Mission, system-design asks no round of its own and hands back to
   assert.match(guard, /no Mission invoked[^.\n]*offer to fix them through `ultramarine:start`/);
 });
 
-test('inside a Mission only a blocking security finding becomes a criterion', () => {
+test('inside a Mission a security finding becomes a criterion only when it would let money be wrong, data leak, access be bypassed or data be lost', () => {
   const guard = skillText('security-guard');
+  assert.equal(guard.match(/Inside a Mission/g).length, 1, 'one Inside a Mission sentence');
+  assert.match(guard, /Inside a Mission it changes nothing and offers no fix[^.\n]*a finding becomes a criterion only when/);
   assert.match(guard, /a finding becomes a criterion only when it would let money be wrong, data leak, access be bypassed or data be lost/);
   assert.match(guard, /every other finding is a note under \*Assumptions\*/);
   assert.match(skillText('plan'), /security-guard's findings follow the rule in `ultramarine:security-guard`/);
@@ -428,7 +435,7 @@ test('the map and the records describe the flow of 1.2', () => {
 
 test('a review sends only its questions first, with no verdict', () => {
   const patrol = patrolOf();
-  const sentence = patrol.match(/A review of work[^\n]*?written request[^\n]*?the verdict comes after them\.[^\n]*?(?:never assumed\.)/i)?.[0];
+  const sentence = patrol.match(/A review of work[^\n]*?written request[^\n]*?never assumed\./i)?.[0];
   assert.ok(sentence, 'Patrol has a review sentence');
   assert.match(sentence, /only the questions/i);
   assert.match(sentence, /no verdict/i);
@@ -438,6 +445,19 @@ test('a review sends only its questions first, with no verdict', () => {
   assert.match(sentence, /without what you will do without an answer/);
   assert.match(sentence, /not reviewed[^.\n]*never assumed/);
   assert.match(patrol, /Mark in the answer \(outside a review\)/);
+});
+
+test('a review\'s first message has its own name, and every other Patrol asks in the full form of How to ask', () => {
+  const patrol = patrolOf();
+  assert.match(patrol, /\*a review's first message\*: only the questions(?:[^.\n]|\.md)*\*How to ask\*(?:[^.\n]|\.md)*no verdict, findings or assumed items; then stop/);
+  assert.match(patrol, /Any other Patrol:[^.\n]*each in the full form \*How to ask\* gives/);
+  assert.doesNotMatch(patrol, /the same way/);
+});
+
+test('the verdict of a review carries no Assumptions list; an unanswered question is never assumed', () => {
+  const patrol = patrolOf();
+  assert.match(patrol, /verdict comes after the answers and carries no \*Assumptions\* list/);
+  assert.match(patrol, /still unanswered is asked once more[^.\n]*"not reviewed", never assumed/);
 });
 
 test('a review with nothing open gives its verdict at once', () => {

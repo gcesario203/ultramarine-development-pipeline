@@ -286,7 +286,7 @@ test('system-design runs in a Mission only when the design changes', () => {
   assert.match(section(text, '## Design and security in a Mission'), /answers, then the Mission file[^.\n]*, then this, then `ultramarine:plan`/);
   assert.match(skillText('define'), /Design and security in a Mission[^.\n]*`ultramarine:plan`/);
   assert.match(skillText('plan'), /system-design's, or one you write here/);
-  assert.match(skillText('security-guard'), /Inside a Mission, its findings become criteria or assumptions/);
+  assert.match(skillText('security-guard'), /Inside a Mission, a finding becomes a criterion only when/);
   assert.match(text, /no technical alternative[^.\n]*does not invoke|does not invoke[^.\n]*no technical alternative/);
   const design = skillText('system-design');
   assert.match(design, /inside a Mission[^.\n]*Mission file/i);
@@ -363,10 +363,17 @@ test('inside a Mission, system-design asks no round of its own and hands back to
   assert.doesNotMatch(design, /belongs to an open Mission/);
   assert.match(skills.find((s) => s.name === 'system-design').front, /a Mission invokes it when/);
   assert.doesNotMatch(questionsText.split('\n').find((line) => line.startsWith('For every skill')), /system-design/);
-  assert.match(skillText('plan'), /each risk[^.\n]*security-guard or system-design[^.\n]*becomes a criterion/);
+  assert.match(skillText('plan'), /each risk found while reading the code or reported by system-design becomes a criterion/);
   const guard = skillText('security-guard');
   assert.match(guard, /Inside a Mission[^.\n]*offers no fix/);
   assert.match(guard, /no Mission invoked[^.\n]*offer to fix them through `ultramarine:start`/);
+});
+
+test('inside a Mission only a blocking security finding becomes a criterion', () => {
+  const guard = skillText('security-guard');
+  assert.match(guard, /a finding becomes a criterion only when it would let money be wrong, data leak, access be bypassed or data be lost/);
+  assert.match(guard, /every other finding is a note under \*Assumptions\*/);
+  assert.match(skillText('plan'), /security-guard's findings follow the rule in `ultramarine:security-guard`/);
 });
 
 test('changing a field of an existing module is not a new module', () => {

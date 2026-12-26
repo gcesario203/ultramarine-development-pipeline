@@ -7,7 +7,7 @@ description: Read-only security audit of a whole project, or of a part the user 
 
 Have the project read by an auditor with a clean context, check what it brings, and report. Change nothing: fixing is another request. Speak the user's language; only the severity names stay in English.
 
-Inside a Mission, its findings become criteria or assumptions in the Mission file, it changes nothing and offers no fix: the flow that invoked it goes on to `ultramarine:plan`.
+Inside a Mission it changes nothing and offers no fix, and the flow that invoked it goes on to `ultramarine:plan`. Inside a Mission, a finding becomes a criterion only when it would let money be wrong, data leak, access be bypassed or data be lost; every other finding is a note under *Assumptions* in the Mission file.
 
 In this session too:
 

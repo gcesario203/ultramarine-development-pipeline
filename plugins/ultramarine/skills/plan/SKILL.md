@@ -50,7 +50,7 @@ Tiers: `light` leaves nothing to decide, `standard` needs judgment, `strong` has
 - **Repetition**: an operation that can arrive twice or at once is made idempotent or locked.
 - **Logs and metrics**: only when a criterion or the user asks, or the Mission exists because a production problem could not be explained.
 
-**Risks**: each risk found while reading the code, or reported by security-guard or system-design, becomes a criterion with the test that proves it, not a note.
+**Risks**: each risk found while reading the code or reported by system-design becomes a criterion with the test that proves it, not a note; security-guard's findings follow the rule in `ultramarine:security-guard`.
 
 Doubts that would change something go to Assumptions, marked as `${CLAUDE_PLUGIN_ROOT}/references/questions.md` says.
 

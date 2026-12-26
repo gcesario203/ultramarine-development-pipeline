@@ -414,13 +414,16 @@ test('the map and the records describe the flow of 1.2', () => {
 
 test('a review sends only its questions first, with no verdict', () => {
   const patrol = patrolOf();
-  const sentence = patrol.split(/(?<=\.) /).find((s) => /review[^.\n]*written request/i.test(s));
+  const sentence = patrol.match(/A review of work[^\n]*?written request[^\n]*?the verdict comes after them\.[^\n]*?(?:never assumed\.)/i)?.[0];
   assert.ok(sentence, 'Patrol has a review sentence');
   assert.match(sentence, /only the questions/i);
   assert.match(sentence, /no verdict/i);
   assert.match(sentence, /wait/i);
   assert.doesNotMatch(sentence, /as assumptions/);
-  assert.match(section(questionsText, '### Assumptions'), /not (for|in) a review/i);
+  assert.match(sentence, /without its closing block of what stays open and what you will assume/);
+  assert.match(sentence, /without what you will do without an answer/);
+  assert.match(sentence, /not reviewed[^.\n]*never assumed/);
+  assert.match(patrol, /Mark in the answer \(outside a review\)/);
 });
 
 test('a review with nothing open gives its verdict at once', () => {

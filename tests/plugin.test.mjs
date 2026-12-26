@@ -271,6 +271,13 @@ test('a technical choice is one justified line before the sign-off', () => {
   assert.match(integrations, /\*Repetition\*[^.\n]*`ultramarine:plan`/);
 });
 
+test('a technical decision costs in the unit of the requirement, and a performance number gets its test', () => {
+  assert.match(readRef('references/mission-template.md'), /<cost> is in the unit of the requirement it touches[^.\n]*user's number/);
+  const rules = skillText('plan').match(/\*\*Rules\*\*[\s\S]*?\n\*\*Risks\*\*/)?.[0] ?? '';
+  assert.match(rules, /\*\*Performance\*\*: when the user gave a size, time or rate[^.\n]*test at that size or the largest the machine can run[^.\n]*reason/);
+  assert.match(rules, /\*\*Performance\*\*[^\n]*no such requirement[^.\n]*states its cost plainly[^.\n]*without an invented number/);
+});
+
 test('system-design runs in a Mission only when the design changes', () => {
   const text = skillText('intermission');
   assert.match(text, /`ultramarine:system-design`[^.\n]*creates a new service or module, or changes how parts connect/);

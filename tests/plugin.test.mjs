@@ -448,7 +448,7 @@ test('a review with nothing open gives its verdict at once', () => {
 });
 
 test('a written contract does not make the wanted result unknown; chapter needs 8+ tasks', () => {
-  assert.match(skillText('intermission'), /written contract, spec or issue that names the routes, files or modules settles the area[^.\n]*does not count as "the wanted result cannot be told"[^.\n]*unless an answer still could not settle it/);
+  assert.match(skillText('intermission'), /written contract, spec or issue does not count as "the wanted result cannot be told" unless an answer still could not settle it; one that names the routes, files or modules also settles the area/);
   const plan = skillText('plan');
   assert.match(plan, /Recommend `chapter` with 8\+ tasks, at least 3 independent, with no common file; otherwise `individual`/);
 });

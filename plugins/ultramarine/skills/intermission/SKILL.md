@@ -22,7 +22,7 @@ Then, whatever the risk, take the first that fits:
 - **Nothing is open, or the request is small and clear and every open point has a safe default**: the direct route, without asking.
 - **Anything else**, vague or not: ask, then the direct route.
 
-A written contract, spec or issue that names the routes, files or modules settles the area, and it does not count as "the wanted result cannot be told" unless an answer still could not settle it.
+A written contract, spec or issue does not count as "the wanted result cannot be told" unless an answer still could not settle it; one that names the routes, files or modules also settles the area.
 
 ## Ask before the plan
 

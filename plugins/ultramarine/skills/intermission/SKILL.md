@@ -18,9 +18,11 @@ Before you write any plan or Mission file, read `${CLAUDE_PLUGIN_ROOT}/reference
 Then, whatever the risk, take the first that fits:
 
 - **The request is only to map the project**: the map, written as `${CLAUDE_PLUGIN_ROOT}/references/map.md` says and sent alone.
-- **The wanted result cannot be told** (not even an answer about a value or a rule would settle it; a request that comes with a written contract, spec or issue does not count as "the wanted result cannot be told" unless an answer still could not settle it), **or more than one area fits**: the full flow, which does the asking.
+- **The wanted result cannot be told** (not even an answer about a value or a rule would settle it), **or more than one area fits**: the full flow, which does the asking.
 - **Nothing is open, or the request is small and clear and every open point has a safe default**: the direct route, without asking.
 - **Anything else**, vague or not: ask, then the direct route.
+
+A written contract, spec or issue that names the routes, files or modules settles the area, and it does not count as "the wanted result cannot be told" unless an answer still could not settle it.
 
 ## Ask before the plan
 

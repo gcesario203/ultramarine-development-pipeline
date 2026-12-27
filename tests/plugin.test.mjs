@@ -527,3 +527,27 @@ test('a small Mission cites the matching lessons under Assumptions, in one place
   const readme = readFileSync(join(ROOT, '..', '..', 'README.md'), 'utf8');
   assert.match(readme, /autenticação, dinheiro, dados pessoais ou migração/);
 });
+
+test('a recommendation serves who uses the result, and silence is no reason for it', () => {
+  const how = section(questionsText, '## How to ask');
+  assert.match(how, /what (they|the people)[^.\n]*(gain|avoid)/i);
+  assert.match(how, /(silent|does not forbid)[^.\n]*never the reason/i);
+  assert.match(how, /does not turn over a recommendation about another/i);
+  assert.match(how, /A fact gets no value/);
+});
+
+const planRule = (name) => section(skillText('plan'), '## Write').split('\n').find((line) => line.startsWith(`- **${name}**:`)) ?? '';
+
+test('an accepted recommendation is the least a criterion promises, without new abilities', () => {
+  const rule = planRule('Accepted recommendation');
+  assert.match(rule, /what the person can do with the result/i);
+  assert.match(rule, /new ability[^.\n]*(question|stays out)/i);
+});
+
+test('a message about a failure lets the person act, without personal data', () => {
+  const rule = planRule('Messages');
+  assert.match(rule, /what happened, where/i);
+  assert.match(rule, /what is accepted or what to do next/i);
+  assert.match(rule, /internal failure[^.\n]*recorded/i);
+  assert.match(rule, /personal data[^.\n]*secret/i);
+});

@@ -11,6 +11,8 @@ Send the questions in one message, numbered, at most 5; related ones that one an
 
 Say what "yes" does: it settles a technical choice; for a business choice it only lets you go on with your recommendation, which stays unconfirmed; it answers no fact, and "I do not know" does.
 
+A recommendation is the option you would defend in front of the people the result reaches, and its reason names what they gain or avoid. That a contract, a spec or the request is silent, or does not forbid it, is never the reason. If the best option costs more to build, recommend it still and say the cost. An answer that settles one rule does not turn over a recommendation about another: keep that one, or ask.
+
 A recommendation never drops information the user may need: do not offer a default that throws away or loses information, such as a value shown rounded or truncated when it could be shown as given.
 
 ### Assumptions

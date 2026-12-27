@@ -56,6 +56,8 @@ Toda Missão começa pela Intermissão, a fase que lê o pedido e o código que 
 - **Pedido com algo em aberto, em uma área conhecida, mesmo que vago**: antes de escrever o plano, o Ultramarine manda uma mensagem curta só com as perguntas, cada uma com o motivo e o que ele fará sem resposta, e o que vai supor. Você responde, ou diz "siga os seus padrões", e recebe o plano para o Visto, como no pedido claro. O que ficou sem resposta aparece no Visto como ainda em aberto. Se uma escolha só aparecer durante o planejamento, ela vem marcada como nova no topo do pedido de Visto.
 - **Pedido em que não dá para saber o resultado, ou em que cabe mais de uma área**: o Ultramarine diz qual é a decisão em aberto, escreve ou atualiza o mapa do projeto na própria Intermissão e segue por Definições e Planejamento. Você confirma o mapa do projeto e responde a poucas perguntas, em geral na mesma mensagem, dá o Visto no plano, com seu nome, e vêm a Execução, a revisão e a Finalização.
 
+Na Finalização, o README do projeto ganha, em poucas linhas, o que a Missão deixa: o que mudou para quem usa, os limites medidos com o teste que os mede, ou ditos como não medidos, e as decisões técnicas que continuam valendo, com o custo e quando mudar.
+
 Se a própria mudança abre uma brecha, o plano já a fecha quando a correção cabe no código tocado ou ao lado dele. Deixá-la aberta aparece no Visto como uma decisão sua. Problemas que já existiam são só avisados.
 
 Risco não é falta de clareza: um pedido claro que toca autenticação pode seguir o caminho direto, e a revisão, inclusive a de segurança, continua igual. Você pode trocar de caminho antes da Execução, é só pedir. Se surgir uma decisão em aberto durante a Execução, a Missão para e pede um novo Visto.

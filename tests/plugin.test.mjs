@@ -294,6 +294,11 @@ test('a performance criterion is proven by something delivered', () => {
   assert.match(result, /outside the repository[^.\n]*`partial`/);
 });
 
+test('the README says the Finalização updates the project README', () => {
+  const readme = readFileSync(join(ROOT, '..', '..', 'README.md'), 'utf8');
+  assert.match(readme, /Finaliza(ção|r)[^.\n]*README do projeto/);
+});
+
 test('finish brings the project README up to date before the Lessons', () => {
   const text = skillText('finish');
   assert.ok(text.indexOf('## Close') < text.indexOf('## Project documents'));

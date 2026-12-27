@@ -282,6 +282,18 @@ test('a technical decision costs in the unit of the requirement, and a performan
   assert.doesNotMatch(performance, /invented number/);
 });
 
+test('a performance criterion is proven by something delivered', () => {
+  const rules = skillText('plan').match(/\*\*Rules\*\*[\s\S]*?\n\*\*Risks\*\*/)?.[0] ?? '';
+  const performance = rules.split('\n').find((line) => line.includes('**Performance**')) ?? '';
+  assert.match(performance, /^- \*\*Performance\*\*: when the user gave a size, time or rate/);
+  assert.match(performance, /test at that size or the largest the machine can run[^.\n]*reason/);
+  assert.match(performance, /delivered in the repository/);
+  const text = skillText('execute');
+  const result = text.slice(text.indexOf('## Result'), text.indexOf('## When to stop'));
+  assert.match(result, /size, time or rate[^.\n]*test or script (delivered )?in the repository/i);
+  assert.match(result, /outside the repository[^.\n]*`partial`/);
+});
+
 test('finish brings the project README up to date before the Lessons', () => {
   const text = skillText('finish');
   assert.ok(text.indexOf('## Close') < text.indexOf('## Project documents'));

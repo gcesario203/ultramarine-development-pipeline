@@ -10,7 +10,7 @@ No code changes in this phase.
 Find the Mission: `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" list --all` prints them. If it cannot run, look in `docs/ultramarine/missions/`. If more than one fits, ask. If it is on another branch, switch before editing; if uncommitted changes block that, stop and say which.
 
 - **`draft` without a plan**: start here.
-- **`draft` with the plan written**: start at "Gaps the change opens".
+- **`draft` with the plan written**: apply the *Rules* to its criteria and tasks, then start at "Gaps the change opens".
 - **`approved`, `executing`, `stopped` or `partial`**: if the plan must change, edit it there and ask for the sign-off again; changed work gets a new task ID: execution skips those done. If only the sign-off is invalid or older than the plan, show the plan as it is and ask for a new one; say first what code was already written, if any, and write no more before the answer. Do not touch what is below the marker.
 - **No Mission, no criteria, or `route: full` without a plan**: invoke `ultramarine:define`.
 
@@ -44,13 +44,13 @@ Tiers: `light` leaves nothing to decide, `standard` needs judgment, `strong` has
 **Rules**, each one line:
 
 - **Proof**: each criterion a test can prove has one that fails if the behavior is missing; an observation only where no test can.
-- **Accepted recommendation**: it is the least the result must do. Its criterion says what the person can do with the result, not only what the recommendation named, and includes what serves that same purpose at little cost, shown at the sign-off. A new ability is not that: it is a question or stays out.
-- **Messages**: what a person reads when something fails says what happened, where, with the piece of what they gave that caused it, and what is accepted or what to do next. An internal failure is also recorded where whoever runs the project looks. The person may see again what they gave, except a secret; a record, or a message that others read, has no personal data or secret.
+- **Accepted recommendation**: the least the result must do; an accepted limit is exact. Its criterion says what the person can do with the result, and may add what serves that purpose at little cost: each addition is a `Decision: (new)`. A new ability is a question or stays out.
+- **Messages**: each failure the Mission adds or changes has, in its criterion, a message with what happened, where, with the piece the person gave that caused it, and what is accepted or what to do next; never internals, nor whether another person's account or data exists. They may see again what they gave, except a secret; a record, or a message that others read, has no personal data or secret. An internal failure is also recorded.
 - **Method**: if the user or the project asks for TDD, BDD or contract first, the tasks follow it; otherwise one test per criterion.
 - **Dependencies**: no new package for what a few lines do; a package already in the project is used as the project uses it.
 - **Performance**: when the user gave a size, time or rate, a criterion with a test at that size or the largest the machine can run, with the reason, its proof as `ultramarine:execute`'s *Result* says; each decision's cost is stated as the `Technical decision:` line of `${CLAUDE_PLUGIN_ROOT}/references/mission-template.md` says.
 - **Repetition**: an operation that can arrive twice or at once is made idempotent or locked.
-- **Logs and metrics**: only when a criterion or the user asks, or the Mission exists because a production problem could not be explained.
+- **Logs and metrics**: only when a criterion or the user asks, or the Mission exists because a production problem could not be explained, or for an internal failure (*Messages*).
 
 **Risks**: each risk found while reading the code or reported by system-design becomes a criterion with the test that proves it, not a note; security-guard's findings follow the rule in `ultramarine:security-guard`.
 

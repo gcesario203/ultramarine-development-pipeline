@@ -11,7 +11,7 @@ Send the questions in one message, numbered, at most 5; related ones that one an
 
 Say what "yes" does: it settles a technical choice; for a business choice it only lets you go on with your recommendation, which stays unconfirmed; it answers no fact, and "I do not know" does.
 
-A recommendation is the option you would defend in front of the people the result reaches, and its reason names what they gain or avoid. That a contract, a spec or the request is silent, or does not forbid it, is never the reason. If the best option costs more to build, recommend it still and say the cost. An answer that settles one rule does not turn over a recommendation about another: keep that one, or ask.
+A recommendation is the option you would defend in front of the people the result reaches and the user who answers for it, and its reason names what they gain or avoid. That a contract, a spec or the request is silent, or does not forbid it, is never the reason. If the best option costs more to build, recommend it still and say the cost. An answer that settles one rule does not turn over a recommendation about another, unless it makes that one wrong: then change it and say so.
 
 A recommendation never drops information the user may need: do not offer a default that throws away or loses information, such as a value shown rounded or truncated when it could be shown as given.
 
@@ -47,7 +47,7 @@ In a larger request, or when a value, rule or fact has no safe default, or anoth
 
 Ask as *How to ask* says, in the order above. For example:
 
-> 1. Who needs to export the report, and what should I know about them? It has names of customers. If you do not know, I recommend only finance, since today only they open this screen; the other way is any logged-in user. "Yes" goes on with mine, unconfirmed.
+> 1. Who needs to export the report, and what should I know about them? It has names of customers. If you do not know, I recommend only finance, so that customers' names reach only who needs them; the other way is any logged-in user. "Yes" goes on with mine, unconfirmed.
 > 2. Which number identifies the company in the accounting system? Their import refuses a file without it. Without an answer, the field stays empty. "Yes" does not answer this one; "I do not know" does.
 >
 > **Still open**: whether the file includes inactive customers. If nobody settles it, only active ones.

@@ -530,49 +530,56 @@ test('a small Mission cites the matching lessons under Assumptions, in one place
 
 test('a recommendation serves who uses the result, and silence is no reason for it', () => {
   const how = section(questionsText, '## How to ask');
-  assert.match(how, /what (they|the people)[^.\n]*(gain|avoid)/i);
-  assert.match(how, /(silent|does not forbid)[^.\n]*never the reason/i);
-  assert.match(how, /does not turn over a recommendation about another/i);
+  assert.match(how, /in front of the people the result reaches and the user who answers for it, and its reason names what they gain or avoid/);
+  assert.match(how, /is silent, or does not forbid it, is never the reason/);
+  assert.match(how, /best option costs more to build, recommend it still and say the cost/);
+  assert.match(how, /does not turn over a recommendation about another, unless it makes that one wrong: then change it and say so/);
   assert.match(how, /A fact gets no value/);
+  assert.match(questionsText, /I recommend only finance, so that/);
 });
 
 const planRule = (name) => section(skillText('plan'), '## Write').split('\n').find((line) => line.startsWith(`- **${name}**:`)) ?? '';
 
-test('an accepted recommendation is the least a criterion promises, without new abilities', () => {
+test('an accepted recommendation is the least a criterion promises; what is added is named, and a new ability is not added', () => {
   const rule = planRule('Accepted recommendation');
-  assert.match(rule, /what the person can do with the result/i);
-  assert.match(rule, /new ability[^.\n]*(question|stays out)/i);
+  assert.match(rule, /: the least the result must do; an accepted limit is exact/);
+  assert.match(rule, /criterion says what the person can do with the result/);
+  assert.match(rule, /each addition is a `Decision: \(new\)`/);
+  assert.match(rule, /A new ability is a question or stays out/);
 });
 
-test('a message about a failure lets the person act, without personal data', () => {
+test('a message about a failure lets the person act, and reveals nothing that is not theirs', () => {
   const rule = planRule('Messages');
-  assert.match(rule, /what happened, where/i);
-  assert.match(rule, /what is accepted or what to do next/i);
-  assert.match(rule, /internal failure[^.\n]*recorded/i);
-  assert.match(rule, /personal data[^.\n]*secret/i);
+  assert.match(rule, /each failure the Mission adds or changes has, in its criterion, a message/);
+  assert.match(rule, /what happened, where, with the piece the person gave that caused it, and what is accepted or what to do next/);
+  assert.match(rule, /never internals, nor whether another person's account or data exists/);
+  assert.match(rule, /may see again what they gave, except a secret; a record, or a message that others read, has no personal data or secret/);
+  assert.match(rule, /internal failure is also recorded/);
+  assert.match(planRule('Logs and metrics'), /for an internal failure \(\*Messages\*\)/);
 });
 
-test('a message gives back to the person what they gave, except a secret; a record has no personal data', () => {
-  assert.match(planRule('Messages'), /may see again what they gave, except a secret/i);
-  assert.match(planRule('Messages'), /record[^.\n]*others read[^.\n]*no personal data/i);
+test('a plan written by the Intermission goes through the Rules too', () => {
+  assert.match(skillText('plan'), /with the plan written\*\*: apply the \*Rules\* to its criteria and tasks, then start at "Gaps the change opens"/);
 });
 
 test('a review separates what blocks the merge from what can wait, most harmful first', () => {
-  const patrol = patrolOf();
-  assert.match(patrol, /blocks the merge/i);
-  assert.match(patrol, /can wait/i);
-  assert.match(patrol, /most harmful first/i);
-  assert.match(patrol, /missing or weak test[^.\n]*unless it is what was asked/i);
-  assert.match(patrol, /nothing can wait[^.\n]*say so/i);
+  const review = patrolOf().split('\n').find((line) => line.startsWith('- **Review**:')) ?? '';
+  assert.match(review, /two groups, most harmful first in each/);
+  assert.match(review, /What blocks the merge breaks what was asked, makes money wrong, lets someone past an access, loses or exposes data, or stops someone from using what they use today/);
+  assert.match(review, /missing or weak test can wait, unless it is what was asked/);
+  assert.match(review, /If nothing can wait, say so/);
 });
 
-test('inside a Mission a protection that could refuse who uses the project today is the user\'s to decide', () => {
+test('inside a Mission a fix that could refuse who uses the project today is the user\'s to decide, and a real hole is not recommended open', () => {
   const guard = skillText('security-guard');
   assert.match(guard, /a finding becomes a criterion only when it would let money be wrong, data leak, access be bypassed or data be lost/);
-  assert.match(guard, /could refuse someone who (reaches or )?uses the project today/i);
-  assert.match(guard, /`Decision: \(new\)`[^.\n]*who could be refused/i);
-  assert.match(guard, /malformed or hostile input/i);
-  assert.match(guard, /access rule[^.\n]*already states[^.\n]*applied/i);
+  assert.match(guard, /could refuse someone who today reaches or uses what already exists[^.\n]*, the user decides/);
+  assert.match(guard, /a question only in the full flow with a round left; otherwise `Decision: \(new\)` with who could be refused/);
+  assert.match(guard, /someone reaching data, money or actions that are not theirs, recommend closing it, in the way that refuses the fewest people/);
+  assert.match(guard, /Otherwise recommend leaving access as it is/);
+  assert.match(guard, /Refusing only malformed or hostile input is not such a barrier/);
+  assert.match(guard, /access rule that the user or the project already states is applied/);
+  assert.match(skillText('intermission'), /decides which findings become criteria or a decision of the user/);
 });
 
 test('Q54 and Q56 point to what completes them in 1.2.3', () => {

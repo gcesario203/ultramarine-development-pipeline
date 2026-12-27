@@ -55,7 +55,7 @@ Write or refresh the map as `${CLAUDE_PLUGIN_ROOT}/references/map.md` says, then
 The order, in both routes: answers, then the Mission file written with its assumptions, then this, then `ultramarine:plan`, then the sign-off. Their results land in that file:
 
 - Invoke `ultramarine:system-design` if the Mission creates a new service or module, or changes how parts connect, a new call to a system the project does not control included, and a technical alternative exists. Its result enters the Mission as a `Technical decision:` line, in the form of the template. A Mission with no technical alternative does not invoke it. Adding or changing a field of an existing module is not a new module.
-- Invoke `ultramarine:security-guard` if the Mission touches authentication, money, personal data or a migration (the risk floor), on the files and modules the Mission will change. Then security-guard's own rule decides which findings become criteria; the others are notes under *Assumptions*, all in the Mission file before the plan.
+- Invoke `ultramarine:security-guard` if the Mission touches authentication, money, personal data or a migration (the risk floor), on the files and modules the Mission will change. Then security-guard's own rule decides which findings become criteria or a decision of the user; the others are notes under *Assumptions*, all in the Mission file before the plan.
 
 Neither asks again what *How to ask* already settled. In the full flow, `ultramarine:define` writes the file and does this just before it invokes `ultramarine:plan`.
 

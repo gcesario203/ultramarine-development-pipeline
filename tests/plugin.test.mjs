@@ -282,6 +282,30 @@ test('a technical decision costs in the unit of the requirement, and a performan
   assert.doesNotMatch(performance, /invented number/);
 });
 
+test('finish brings the project README up to date before the Lessons', () => {
+  const text = skillText('finish');
+  assert.ok(text.indexOf('## Close') < text.indexOf('## Project documents'));
+  assert.ok(text.indexOf('## Project documents') < text.indexOf('## Lessons'));
+  const docs = text.slice(text.indexOf('## Project documents'), text.indexOf('## Lessons'));
+  assert.match(docs, /README/);
+  assert.match(docs, /what changed for who uses it/i);
+  assert.match(docs, /size, time or rate[^.\n]*number from the Result[^.\n]*test or command that measured it/i);
+  assert.match(docs, /not measured/i);
+  assert.match(docs, /`Technical decision:` line still in effect[^.\n]*when to change/i);
+  assert.match(docs, /estimated/i);
+  assert.match(docs, /leaves none of these writes nothing/i);
+  assert.match(docs, /create `README\.md` only when there is something to write/i);
+  assert.match(docs, /ADR[^.\n]*only if the user asked/i);
+});
+
+test('finish commits the README with the Mission and updates it on resume', () => {
+  const text = skillText('finish');
+  const deliver = text.slice(text.indexOf('## Deliver'), text.indexOf('## Report'));
+  assert.match(deliver, /commit the Mission file, the README if this Mission changed it/i);
+  const resume = text.split('\n').find((line) => line.startsWith('- **`done` or `partial`**')) ?? '';
+  assert.match(resume, /Project documents and the Lessons first/);
+});
+
 test('system-design runs in a Mission only when the design changes', () => {
   const text = skillText('intermission');
   assert.match(text, /`ultramarine:system-design`[^.\n]*creates a new service or module, or changes how parts connect/);

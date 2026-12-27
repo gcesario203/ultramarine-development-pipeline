@@ -21,7 +21,7 @@ If the plan changed after the approval, the sign-off no longer covers the work: 
 - **`executing`**: go on if all tasks are done, the reviews are logged and no blocker is open. Otherwise invoke `ultramarine:execute`. A review logged as impossible to run does not hold the Mission, but goes in the report.
 - **`stopped`**: go on only if the Log says that a named person accepted the remaining blocker. Otherwise deliver nothing. Say why it stopped and the way on: `ultramarine:plan` and a new sign-off or, if a blocker remained after the review, a person who gives their name accepts it, which `ultramarine:execute` records.
 - **`partial`, and the user brings the result of a pending check**: write in that row who saw what and when (ask if they did not say), and log it as below. No new sign-off is needed. If the check passed, close again. If it failed, mark the criterion `failed`, commit and invoke `ultramarine:plan`.
-- **`done` or `partial`** otherwise: if the final file is not committed yet, do the Lessons first. Then deliver, only what is missing.
+- **`done` or `partial`** otherwise: if the final file is not committed yet, do the Project documents and the Lessons first. Then deliver, only what is missing.
 - **`approved`**: the work is not done. Invoke `ultramarine:execute`.
 
 ```bash
@@ -40,6 +40,16 @@ When it exits with 0, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" stat
 
 - `done`: every criterion is resolved.
 - `partial`: some criterion is partial or failed, and either a person accepted that or nothing more can be done within the approved scope. If more could be done, ask first: accept it, or go back to `ultramarine:plan`?
+
+## Project documents
+
+Whoever keeps this code reads the README, not the Mission file. Bring the project's README up to date, in its language and in a few lines, with what this Mission leaves:
+
+- What changed for who uses it, and how to use it.
+- Each limit of size, time or rate, with the number from the Result and the test or command that measured it; a limit with no such evidence is written as not measured.
+- Each `Technical decision:` line still in effect: the choice, its cost as measured, or marked as estimated, and when to change it.
+
+Write only from the Mission file and the code. A Mission that leaves none of these writes nothing; create `README.md` only when there is something to write. An ADR is written only if the user asked for one.
 
 ## Lessons
 
@@ -63,7 +73,7 @@ If a Lesson would help any project, show the user a text for Ultramarine, withou
 
 ## Deliver
 
-1. On the Mission branch, commit the Mission file and, if they exist, `lessons.md` and `recon.md`, by name. Never commit `docs/ultramarine/campaigns/`. If that branch is gone, create one from the default branch.
+1. On the Mission branch, commit the Mission file, the README if this Mission changed it and, if they exist, `lessons.md` and `recon.md`, by name. Never commit `docs/ultramarine/campaigns/`. If that branch is gone, create one from the default branch.
 2. If there is no remote, say that the branch is only local, and end here.
 3. Push the Mission branch, and open the PR with the criteria and their results, only if `authorizes` includes each one. First look at what the push publishes: `git log <remote>/<base>..HEAD`, where the base is the `Base:` of the plan or the default branch (use the local one if the remote does not have it). If any commit is not of this Mission, push nothing: say which, and ask. Name the remote and the branch in the command. Never force. The title has no quotes, `$` or backticks, and the body goes on standard input, so that the shell runs nothing it quotes:
 

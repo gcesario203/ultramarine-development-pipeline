@@ -112,7 +112,7 @@ const HOW_TO_ASK = '*How to ask* in `${CLAUDE_PLUGIN_ROOT}/references/questions.
 const questionsText = readFileSync(join(ROOT, 'references/questions.md'), 'utf8').replace(/\r\n/g, '\n');
 const section = (text, title) => {
   const start = text.indexOf(`\n${title}\n`);
-  assert.ok(start >= 0, `questions.md has no section "${title}"`);
+  assert.ok(start >= 0, `no section "${title}"`);
   // Up to the next heading of the same or a higher level.
   const level = title.match(/^#+/)[0].length;
   const next = text.slice(start + 1).search(new RegExp(`\\n#{1,${level}} `));
@@ -287,10 +287,10 @@ test('a performance criterion is proven by something delivered', () => {
   const performance = rules.split('\n').find((line) => line.includes('**Performance**')) ?? '';
   assert.match(performance, /^- \*\*Performance\*\*: when the user gave a size, time or rate/);
   assert.match(performance, /test at that size or the largest the machine can run[^.\n]*reason/);
-  assert.match(performance, /delivered in the repository/);
-  const text = skillText('execute');
-  const result = text.slice(text.indexOf('## Result'), text.indexOf('## When to stop'));
-  assert.match(result, /size, time or rate[^.\n]*test or script (delivered )?in the repository/i);
+  assert.match(performance, /its proof as `ultramarine:execute`'s \*Result\* says/);
+  assert.doesNotMatch(performance, /in the repository/);
+  const result = section(skillText('execute'), '## Result');
+  assert.match(result, /size, time or rate[^.\n]*test or script in the repository/i);
   assert.match(result, /outside the repository[^.\n]*`partial`/);
 });
 
@@ -301,32 +301,33 @@ test('the README says the Finalização updates the project README', () => {
 
 test('finish brings the project README up to date before the Lessons', () => {
   const text = skillText('finish');
-  assert.ok(text.indexOf('## Close') < text.indexOf('## Project documents'));
-  assert.ok(text.indexOf('## Project documents') < text.indexOf('## Lessons'));
-  const docs = text.slice(text.indexOf('## Project documents'), text.indexOf('## Lessons'));
-  assert.match(docs, /README/);
+  assert.ok(text.indexOf('## Close') < text.indexOf('\n## README\n'));
+  assert.ok(text.indexOf('\n## README\n') < text.indexOf('## Lessons'));
+  const docs = section(text, '## README');
   assert.match(docs, /what changed for who uses it/i);
-  assert.match(docs, /size, time or rate[^.\n]*number from the Result[^.\n]*test or command in the repository that measured it/i);
+  assert.match(docs, /size, time or rate[^.\n]*number from the Result[^.\n]*test or script in the repository that measured it/i);
   assert.match(docs, /any other limit is written as not measured/i);
-  assert.match(docs, /`Technical decision:` line still in effect[^.\n]*when to change/i);
-  assert.match(docs, /estimated/i);
+  assert.match(docs, /`Technical decision:` line still in effect[^.\n]*its cost from the Result if it measured it, otherwise as the line has it[^.\n]*when to change/i);
   assert.match(docs, /leaves none of these writes nothing/i);
   assert.match(docs, /create `README\.md` only when there is something to write/i);
   assert.match(docs, /in its language, or the user's if the README is new/i);
   assert.match(docs, /add or change only these lines[^.\n]*leave the rest of the README as it is/i);
   assert.match(docs, /only what the Result shows as `resolved`[^.\n]*`partial` or `failed`[^.\n]*pending/i);
-  assert.match(docs, /No ADR here[^.\n]*`ultramarine:system-design`/);
-  assert.doesNotMatch(docs, /only if the user asked/i);
-  const report = text.slice(text.indexOf('## Report'));
-  assert.match(report, /whether the README changed/);
+  assert.match(docs, /An ADR only if the user asks, through `ultramarine:system-design`/);
+  assert.match(section(text, '## Report'), /whether the README changed/);
 });
 
 test('finish commits the README with the Mission and updates it on resume', () => {
   const text = skillText('finish');
-  const deliver = text.slice(text.indexOf('## Deliver'), text.indexOf('## Report'));
-  assert.match(deliver, /commit the Mission file, the README if this Mission changed it/i);
+  assert.match(section(text, '## Deliver'), /commit the Mission file, the README if this Mission changed it/i);
   const resume = text.split('\n').find((line) => line.startsWith('- **`done` or `partial`**')) ?? '';
-  assert.match(resume, /Project documents and the Lessons first/);
+  assert.match(resume, /do the README and the Lessons first/);
+});
+
+test('Q55 points to Q60, which completes it', () => {
+  const records = readFileSync(join(ROOT, '..', '..', 'docs/fredo/ultramarine-pipeline/requirements.md'), 'utf8');
+  const q55 = records.split('\n').find((line) => line.startsWith('- Q55 ')) ?? '';
+  assert.match(q55.trimEnd(), /na Q60$/);
 });
 
 test('system-design runs in a Mission only when the design changes', () => {

@@ -70,7 +70,7 @@ Fill the Result table, one row per criterion, from the final code:
 
 - **Status**: `resolved`, `partial` or `failed`; in Portuguese, `resolvido`, `parcial` or `falhou`.
 - **Evidence**: a command and what it printed, or something you observed.
-- **A criterion of size, time or rate**: its evidence is a test or script delivered in the repository, run at the criterion's size, and what it printed. A measurement by a file outside the repository may be reported, but leaves the criterion `partial`.
+- **A criterion of size, time or rate**: its evidence is a test or script in the repository, run at the criterion's size, and what it printed. A measurement by a file outside the repository may be reported, but leaves the criterion `partial`.
 
 What could not run here, or needs a person, is `partial`: say what is missing and how to check it. A remaining blocker means not `resolved`.
 

@@ -21,7 +21,7 @@ If the plan changed after the approval, the sign-off no longer covers the work: 
 - **`executing`**: go on if all tasks are done, the reviews are logged and no blocker is open. Otherwise invoke `ultramarine:execute`. A review logged as impossible to run does not hold the Mission, but goes in the report.
 - **`stopped`**: go on only if the Log says that a named person accepted the remaining blocker. Otherwise deliver nothing. Say why it stopped and the way on: `ultramarine:plan` and a new sign-off or, if a blocker remained after the review, a person who gives their name accepts it, which `ultramarine:execute` records.
 - **`partial`, and the user brings the result of a pending check**: write in that row who saw what and when (ask if they did not say), and log it as below. No new sign-off is needed. If the check passed, close again. If it failed, mark the criterion `failed`, commit and invoke `ultramarine:plan`.
-- **`done` or `partial`** otherwise: if the final file is not committed yet, do the Project documents and the Lessons first. Then deliver, only what is missing.
+- **`done` or `partial`** otherwise: if the final file is not committed yet, do the README and the Lessons first. Then deliver, only what is missing.
 - **`approved`**: the work is not done. Invoke `ultramarine:execute`.
 
 ```bash
@@ -41,15 +41,15 @@ When it exits with 0, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" stat
 - `done`: every criterion is resolved.
 - `partial`: some criterion is partial or failed, and either a person accepted that or nothing more can be done within the approved scope. If more could be done, ask first: accept it, or go back to `ultramarine:plan`?
 
-## Project documents
+## README
 
 Whoever keeps this code reads the README, not the Mission file. Bring the project's README up to date, in its language, or the user's if the README is new, and in a few lines, with what this Mission leaves:
 
 - What changed for who uses it, and how to use it: only what the Result shows as `resolved`; a criterion `partial` or `failed` is written as pending or left out.
-- Each limit of size, time or rate, with the number from the Result and the test or command in the repository that measured it (`ultramarine:execute`'s *Result*); any other limit is written as not measured.
-- Each `Technical decision:` line still in effect: the choice, its cost as measured, or marked as estimated, and when to change it.
+- Each limit of size, time or rate, with the number from the Result and the test or script in the repository that measured it (`ultramarine:execute`'s *Result*); any other limit is written as not measured.
+- Each `Technical decision:` line still in effect: the choice, its cost from the Result if it measured it, otherwise as the line has it, and when to change it.
 
-Write only from the Mission file and the code; add or change only these lines, and leave the rest of the README as it is. A Mission that leaves none of these writes nothing; create `README.md` only when there is something to write. No ADR here: that stays with `ultramarine:system-design`.
+Write only from the Mission file and the code; add or change only these lines, and leave the rest of the README as it is. A Mission that leaves none of these writes nothing; create `README.md` only when there is something to write. An ADR only if the user asks, through `ultramarine:system-design`.
 
 ## Lessons
 

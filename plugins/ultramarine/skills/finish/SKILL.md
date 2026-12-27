@@ -43,13 +43,13 @@ When it exits with 0, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" stat
 
 ## Project documents
 
-Whoever keeps this code reads the README, not the Mission file. Bring the project's README up to date, in its language and in a few lines, with what this Mission leaves:
+Whoever keeps this code reads the README, not the Mission file. Bring the project's README up to date, in its language, or the user's if the README is new, and in a few lines, with what this Mission leaves:
 
-- What changed for who uses it, and how to use it.
-- Each limit of size, time or rate, with the number from the Result and the test or command that measured it; a limit with no such evidence is written as not measured.
+- What changed for who uses it, and how to use it: only what the Result shows as `resolved`; a criterion `partial` or `failed` is written as pending or left out.
+- Each limit of size, time or rate, with the number from the Result and the test or command in the repository that measured it (`ultramarine:execute`'s *Result*); any other limit is written as not measured.
 - Each `Technical decision:` line still in effect: the choice, its cost as measured, or marked as estimated, and when to change it.
 
-Write only from the Mission file and the code. A Mission that leaves none of these writes nothing; create `README.md` only when there is something to write. An ADR is written only if the user asked for one.
+Write only from the Mission file and the code; add or change only these lines, and leave the rest of the README as it is. A Mission that leaves none of these writes nothing; create `README.md` only when there is something to write. No ADR here: that stays with `ultramarine:system-design`.
 
 ## Lessons
 
@@ -87,6 +87,6 @@ Merge, deploy, publishing, migration of a shared database and data deletion are 
 
 ## Report
 
-Start with what is not solved, not delivered or needs a person; for each pending check, say how to do it and ask the user to come back with the result. Next, any choices that the Log says were made during the execution. Then the result of each criterion in one line, where the code is (branch, push, PR), the Lessons and any skill proposal.
+Start with what is not solved, not delivered or needs a person; for each pending check, say how to do it and ask the user to come back with the result. Next, any choices that the Log says were made during the execution. Then the result of each criterion in one line, where the code is (branch, push, PR), whether the README changed, the Lessons and any skill proposal.
 
 Last, one sentence in the voice of `${CLAUDE_PLUGIN_ROOT}/references/voice.md`.

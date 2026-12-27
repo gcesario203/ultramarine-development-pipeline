@@ -306,13 +306,19 @@ test('finish brings the project README up to date before the Lessons', () => {
   const docs = text.slice(text.indexOf('## Project documents'), text.indexOf('## Lessons'));
   assert.match(docs, /README/);
   assert.match(docs, /what changed for who uses it/i);
-  assert.match(docs, /size, time or rate[^.\n]*number from the Result[^.\n]*test or command that measured it/i);
-  assert.match(docs, /not measured/i);
+  assert.match(docs, /size, time or rate[^.\n]*number from the Result[^.\n]*test or command in the repository that measured it/i);
+  assert.match(docs, /any other limit is written as not measured/i);
   assert.match(docs, /`Technical decision:` line still in effect[^.\n]*when to change/i);
   assert.match(docs, /estimated/i);
   assert.match(docs, /leaves none of these writes nothing/i);
   assert.match(docs, /create `README\.md` only when there is something to write/i);
-  assert.match(docs, /ADR[^.\n]*only if the user asked/i);
+  assert.match(docs, /in its language, or the user's if the README is new/i);
+  assert.match(docs, /add or change only these lines[^.\n]*leave the rest of the README as it is/i);
+  assert.match(docs, /only what the Result shows as `resolved`[^.\n]*`partial` or `failed`[^.\n]*pending/i);
+  assert.match(docs, /No ADR here[^.\n]*`ultramarine:system-design`/);
+  assert.doesNotMatch(docs, /only if the user asked/i);
+  const report = text.slice(text.indexOf('## Report'));
+  assert.match(report, /whether the README changed/);
 });
 
 test('finish commits the README with the Mission and updates it on resume', () => {

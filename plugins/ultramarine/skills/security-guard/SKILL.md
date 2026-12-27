@@ -9,6 +9,8 @@ Have the project read by an auditor with a clean context, check what it brings, 
 
 Inside a Mission it changes nothing and offers no fix; a finding becomes a criterion only when it would let money be wrong, data leak, access be bypassed or data be lost, every other finding is a note under *Assumptions* in the Mission file, and the flow that invoked it goes on to `ultramarine:plan`.
 
+One such finding is not a criterion yet: when its fix could refuse someone who reaches or uses the project today (by address or host name, login, permission or rate), the user decides. It is a question if the Mission still has a round; otherwise `Decision: (new)` with who could be refused, the risk of leaving it open and the recommendation to leave access as it is until they answer. Refusing only malformed or hostile input is not such a barrier, and an access rule that the user or the project already states is applied.
+
 In this session too:
 
 - Run only read-only Git and search commands, never the project's code, tests, migrations or installers.

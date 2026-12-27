@@ -565,3 +565,12 @@ test('a review separates what blocks the merge from what can wait, most harmful 
   assert.match(patrol, /missing or weak test[^.\n]*unless it is what was asked/i);
   assert.match(patrol, /nothing can wait[^.\n]*say so/i);
 });
+
+test('inside a Mission a protection that could refuse who uses the project today is the user\'s to decide', () => {
+  const guard = skillText('security-guard');
+  assert.match(guard, /a finding becomes a criterion only when it would let money be wrong, data leak, access be bypassed or data be lost/);
+  assert.match(guard, /could refuse someone who (reaches or )?uses the project today/i);
+  assert.match(guard, /`Decision: \(new\)`[^.\n]*who could be refused/i);
+  assert.match(guard, /malformed or hostile input/i);
+  assert.match(guard, /access rule[^.\n]*already states[^.\n]*applied/i);
+});

@@ -574,3 +574,11 @@ test('inside a Mission a protection that could refuse who uses the project today
   assert.match(guard, /malformed or hostile input/i);
   assert.match(guard, /access rule[^.\n]*already states[^.\n]*applied/i);
 });
+
+test('Q54 and Q56 point to what completes them in 1.2.3', () => {
+  const requirements = readFileSync(join(ROOT, '..', '..', 'docs', 'fredo', 'ultramarine-pipeline', 'requirements.md'), 'utf8').split(/\r?\n/);
+  for (const [from, to] of [['Q54', 'Q64'], ['Q56', 'Q65']]) {
+    assert.match(requirements.find((line) => line.startsWith(`- ${from} `)) ?? '', new RegExp(`na ${to}$`));
+    assert.ok(requirements.some((line) => line.startsWith(`- ${to} `)), to);
+  }
+});

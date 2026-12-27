@@ -551,3 +551,17 @@ test('a message about a failure lets the person act, without personal data', () 
   assert.match(rule, /internal failure[^.\n]*recorded/i);
   assert.match(rule, /personal data[^.\n]*secret/i);
 });
+
+test('a message gives back to the person what they gave, except a secret; a record has no personal data', () => {
+  assert.match(planRule('Messages'), /may see again what they gave, except a secret/i);
+  assert.match(planRule('Messages'), /record[^.\n]*others read[^.\n]*no personal data/i);
+});
+
+test('a review separates what blocks the merge from what can wait, most harmful first', () => {
+  const patrol = patrolOf();
+  assert.match(patrol, /blocks the merge/i);
+  assert.match(patrol, /can wait/i);
+  assert.match(patrol, /most harmful first/i);
+  assert.match(patrol, /missing or weak test[^.\n]*unless it is what was asked/i);
+  assert.match(patrol, /nothing can wait[^.\n]*say so/i);
+});

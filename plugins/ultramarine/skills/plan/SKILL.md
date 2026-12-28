@@ -72,9 +72,9 @@ In one message (in Portuguese, the sign-off is the Visto), show:
 
 1. At the top, each `(new)` and `(yes only)`, named as such, and each `(ask again)` as a direct question. Then, if `route: direct`, the level, with the reason if it changed, what you understood and the criteria.
 2. The approach, the tasks and each gap they close, in a few lines, with the file's path.
-3. Each `Technical decision:` line, as the Mission file has it. Every other assumption and risk. Signing accepts them. Set apart each other `Decision:`, which the user decides by signing, each other `Unanswered:`, still open, and the older problems you found.
+3. Each `Technical decision:` line, as the Mission file has it. Every other assumption and risk. Signing accepts them. Set apart, beyond the top, each `Decision:`, which the user decides by signing, each `Unanswered:`, still open, and the older problems you found.
 4. What the sign-off authorizes: commits on an own branch, push and PR, unless they leave these out. If there is a `Base:`, name it, say why and that a push also publishes that branch's commits. Merge, deploy, publishing, migration of a shared database, data deletion and change of scope are never included.
-5. The **name** of who approves and the mode: `individual`, this session does the tasks one by one; `chapter`, up to 3 agents work in parallel. Recommend one and say the name alone accepts it.
+5. Ask the **name** of who approves and the mode: `individual`, this session does the tasks one by one; `chapter`, up to 3 agents work in parallel. Recommend one and say the name alone accepts it.
 
 Then wait. **Only an answer to this message signs the plan.** An approval, name or mode given before it, even with the answers, does not: ask anyway. If the request named the approver, show that name in the question, and a yes to it is enough.
 

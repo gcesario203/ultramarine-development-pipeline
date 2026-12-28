@@ -618,13 +618,19 @@ test('the plan and the Patrol correct by the same rule as a recommendation', () 
 
 test('a fact the result depends on is asked again at the sign-off, and what is delivered works without it', () => {
   const rule = section(questionsText, '### How it enters the Mission file').split('\n').find((line) => line.startsWith('- **Fact still missing that the result depends on**')) ?? '';
-  assert.match(rule, /not answered or answered only in part, without which the result is wrong or does not work in ordinary use: `Unanswered: \(ask again\)`/);
+  assert.match(rule, /not answered, answered only in part or never asked, without which the result is wrong or does not work in ordinary use: `Unanswered: \(ask again\)`/);
   assert.match(rule, /Every sign-off request asks for exactly what is missing until the user answers, "I do not know" included, or signs without answering/);
   assert.match(rule, /the value you will use otherwise, which respects what they did answer, and what goes wrong if it is another/);
   assert.match(rule, /Build with that value: never leave it for someone to set before the first use/);
-  assert.match(rule, /no value could be right, as with an account number or a secret, say instead what will not work until it is set, and never ask for the secret itself/);
+  assert.match(rule, /This is not a round/);
+  assert.match(rule, /Only a secret, or an identifier that someone else issued, such as an account number, gets no value; being unsure of a value is not this case/);
+  assert.match(rule, /Say then what will not work until it is set, keep the rest working, and never ask for the secret itself/);
+  assert.match(questionsText, /^- \*\*Fact not answered\*\*, when the next line does not apply/m);
+  assert.match(questionsText, /`Unanswered: \(new\)` for a fact the result does not depend on/);
+  assert.match(questionsText, /^- \*\*Fact answered with "I do not know"\*\*[^\n]*If the result depends on it, build with that value, as the line on `\(ask again\)` says/m);
   const plan = skillText('plan');
   assert.match(plan, /^1\. At the top, [^\n]*each `\(ask again\)` as a direct question/m);
-  assert.match(plan, /each other `Unanswered:`, still open/);
-  assert.match(section(skillText('finish'), '## Report'), /each fact still `\(ask again\)`, with the value used and where to change it/);
+  assert.match(plan, /Set apart, beyond the top, each `Decision:`, which the user decides by signing, each `Unanswered:`, still open/);
+  assert.match(plan, /^5\. Ask the \*\*name\*\* of who approves/m);
+  assert.match(section(skillText('finish'), '## Report'), /each fact the result depends on that is still `\(ask again\)` or got "I do not know", with the value used, or what does not work until it is set, and where to change it/);
 });

@@ -70,18 +70,20 @@ function append(text, entry) {
   return `${text}${text.endsWith('\n') ? '' : eol}- ${entry}${eol}`;
 }
 
-export function log(text, { entry, date }) {
+function addEntry(text, { entry, date }, label = '') {
   const broken = structureErrors(text);
   if (broken.length) throw new Error(broken.join('; '));
   const line = (entry ?? '').replace(/\s*[\r\n\u2028\u2029]\s*/g, ' ').trim();
   if (!line) throw new Error('the text of the entry is required');
-  if (/^[^\p{L}\p{N}]*(\d{4}-\d{2}-\d{2}[^\p{L}\p{N}]*)?sign-off[^\p{L}\p{N}]*:/iu.test(line)) throw new Error('only `approve` records a sign-off');
-  return append(text, `${date} ${line}`);
+  const forged = line.match(/^[^\p{L}\p{N}]*(?:\d{4}-\d{2}-\d{2}[^\p{L}\p{N}]*)?(sign-off|correction asked)[^\p{L}\p{N}]*:/iu)?.[1].toLowerCase();
+  if (forged) throw new Error(forged === 'sign-off' ? 'only `approve` records a sign-off' : 'only `correction` records who asked for one');
+  return append(text, `${date} ${label}${line}`);
 }
 
+export const log = (text, given) => addEntry(text, given);
+
 // Rewrites only the `state:` line of the frontmatter, keeping its line ending. It never stands in for a sign-off:
-// `approved` comes only from `approve`; `executing` only follows it, or a Mission that stopped or closed and whose signed plan is unchanged,
-// for a correction the user asked for; and `done` or `partial` only follow execution:
+// `approved` comes only from `approve`, `executing` only follows it, and `done` or `partial` only follow execution:
 // from `executing`, from `stopped` (a person accepted the remaining blocker) or from a closed state (a pending check came back).
 export function setState(text, state) {
   if (!STATES.includes(state)) throw new Error(`unknown state "${state ?? ''}": use ${STATES.join(', ')}`);
@@ -91,12 +93,22 @@ export function setState(text, state) {
   const front = text.match(FRONTMATTER)[0];
   if (!/^state:/m.test(front)) throw new Error('no state line in the frontmatter');
   const current = parse(text).meta.state;
-  const signed = () => ['stopped', ...CLOSED].includes(current) && !gate(text.replace(/^state:.*$/m, 'state: approved')).length;
-  if (state === 'executing' && !OPEN_STATES.includes(current) && !signed())
+  if (state === 'executing' && !OPEN_STATES.includes(current))
     throw new Error(`state "${current}" cannot become executing: it needs a new sign-off (ultramarine:plan)`);
   if (CLOSED.includes(state) && !['executing', 'stopped', ...CLOSED].includes(current))
     throw new Error(`state "${current}" cannot become ${state}: only a Mission that went through execution closes`);
   return front.replace(/^state:.*?(\r?)$/m, `state: ${state}$1`) + text.slice(front.length);
+}
+
+// What the user asks for after a stop or the delivery, and a signed criterion already promises. It is the only way back to `executing` without a new
+// sign-off: what was signed must be unchanged, and the Log keeps who asked. Execution counts reviews and rounds after this line too.
+export function correction(text, entry) {
+  const { state } = parse(text).meta;
+  if (!['stopped', ...CLOSED].includes(state)) throw new Error(`state "${state ?? ''}": only a Mission that stopped or closed takes a correction`);
+  const back = text.replace(/^state:.*?(\r?)$/m, 'state: executing$1');
+  const errors = gate(back);
+  if (errors.length) throw new Error(`it needs a new sign-off (ultramarine:plan): ${errors.join('; ')}`);
+  return addEntry(back, entry, 'correction asked: ');
 }
 
 export function gate(text) {
@@ -248,15 +260,15 @@ async function main(args) {
     for (const line of listMissions(process.cwd(), values.all)) console.log(line);
     return [];
   }
-  if (!['approve', 'gate', 'close', 'lessons', 'log', 'state'].includes(command) || !file || extra.length > (command === 'state' ? 1 : 0))
-    throw new Error(`usage: mission.mjs approve <file> (name:, mode: and authorizes: lines on standard input) | log <file> (text on standard input) | state <file> <${STATES.filter((state) => state !== 'approved').join('|')}> | gate|close|lessons <file> | list [--all]`);
+  if (!['approve', 'gate', 'close', 'lessons', 'log', 'correction', 'state'].includes(command) || !file || extra.length > (command === 'state' ? 1 : 0))
+    throw new Error(`usage: mission.mjs approve <file> (name:, mode: and authorizes: lines on standard input) | log|correction <file> (text on standard input) | state <file> <${STATES.filter((state) => state !== 'approved').join('|')}> | gate|close|lessons <file> | list [--all]`);
   const text = readFileSync(file, 'utf8');
   if (command === 'approve') {
     writeFileSync(file, approve(text, { ...signOffFields(await input()), date: today() }));
     return [];
   }
-  if (command === 'log') {
-    writeFileSync(file, log(text, { entry: await input(), date: today() }));
+  if (command === 'log' || command === 'correction') {
+    writeFileSync(file, (command === 'log' ? log : correction)(text, { entry: await input(), date: today() }));
     return [];
   }
   if (command === 'state') {

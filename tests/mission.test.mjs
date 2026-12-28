@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parse, planHash, approve, gate, closeCheck, lessonsCheck, listMissions, log, setState } from '../plugins/ultramarine/scripts/mission.mjs';
+import { parse, planHash, approve, gate, closeCheck, correction, lessonsCheck, listMissions, log, setState } from '../plugins/ultramarine/scripts/mission.mjs';
 
 const path = (rel) => fileURLToPath(new URL(rel, import.meta.url));
 const SCRIPT = path('../plugins/ultramarine/scripts/mission.mjs');
@@ -422,8 +422,10 @@ test('state never signs: it refuses approved, and executing only follows a sign-
   const signed = approve(MISSION, OK);
   assert.throws(() => setState(signed, 'approved'), /only `approve`/);
   const executing = setState(signed, 'executing');
+  for (const from of ['draft', 'stopped', 'partial', 'done'])
+    assert.throws(() => setState(setState(executing, from), 'executing'), /executing/, from);
   assert.deepEqual(gate(setState(setState(signed, 'executing'), 'executing')), []);
-  // The gate refuses a stopped Mission until someone sends it back.
+  // The gate refuses a stopped Mission until it is signed again, or the user asks for a correction.
   assert.match(gate(setState(signed, 'stopped')).join(), /does not allow execution/);
   assert.deepEqual(gate(setState(approve(setState(signed, 'stopped'), OK), 'executing')), []);
 });
@@ -483,18 +485,36 @@ test('CLI state: rewrites the line, exits non-zero with unknown state', () => {
   }
 });
 
-test('state: a stopped or closed Mission goes back to executing only while what was signed is unchanged', () => {
+test('correction: a stopped or closed Mission goes back to executing with who asked in the Log, only while what was signed is unchanged', () => {
   const signed = approve(MISSION, OK);
   const executing = setState(signed, 'executing');
+  const asked = { entry: 'Test Person: errors are not shown', date: '2026-12-23' };
   for (const from of ['stopped', 'partial', 'done']) {
     const ended = setState(executing, from);
-    assert.deepEqual(gate(setState(ended, 'executing')), [], from);
-    const other = ended.replace('login works', 'login works twice');
-    assert.throws(() => setState(other, 'executing'), /needs a new sign-off/, `${from}, plan changed`);
-    assert.throws(() => setState(ended.replace(/^authorizes:.*$/m, 'authorizes: push'), 'executing'), /needs a new sign-off/, `${from}, authorizes changed`);
-    assert.throws(() => setState(ended.replace(/^approved_by:.*$/m, 'approved_by:'), 'executing'), /needs a new sign-off/, `${from}, never signed`);
-    assert.throws(() => setState(ended.replace(/^approved_plan:.*$/m, 'approved_plan:'), 'executing'), /needs a new sign-off/, `${from}, no hash`);
+    const back = correction(ended, asked);
+    assert.deepEqual([parse(back).meta.state, gate(back)], ['executing', []], from);
+    assert.match(back, /\n- 2026-12-23 correction asked: Test Person: errors are not shown\n$/);
+    for (const [what, text] of Object.entries({
+      plan: ended.replace('login works', 'login works twice'), authorizes: ended.replace(/^authorizes:.*$/m, 'authorizes: push'),
+      name: ended.replace(/^approved_by:.*$/m, 'approved_by:'), hash: ended.replace(/^approved_plan:.*$/m, 'approved_plan:'),
+    })) assert.throws(() => correction(text, asked), /needs a new sign-off/, `${from}: ${what}`);
+    assert.throws(() => correction(ended, { ...asked, entry: ' ' }), /text of the entry/);
   }
-  assert.throws(() => setState(setState(executing, 'draft'), 'executing'), /needs a new sign-off/);
-  assert.throws(() => setState(MISSION, 'executing'), /needs a new sign-off/);
+  for (const text of [MISSION, setState(executing, 'draft')]) assert.throws(() => correction(text, asked), /only a Mission that stopped or closed/);
+  assert.throws(() => correction(executing, asked), /only a Mission that stopped or closed/);
+  // The Log cannot pretend that someone asked.
+  assert.throws(() => log(executing, { entry: 'correction asked: Test Person', date: '2026-12-23' }), /only `correction` records/);
+});
+test('correction on the command line takes the text from standard input', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ultramarine-correction-'));
+  const file = join(dir, 'mission.md');
+  try {
+    writeFileSync(file, setState(setState(approve(MISSION, OK), 'executing'), 'done'));
+    const run = spawnSync(process.execPath, [SCRIPT, 'correction', file], { encoding: 'utf8', input: "Ana's request: $(x)\n" });
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+    const text = readFileSync(file, 'utf8');
+    assert.deepEqual([parse(text).meta.state, /correction asked: Ana's request: \$\(x\)/.test(text)], ['executing', true]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

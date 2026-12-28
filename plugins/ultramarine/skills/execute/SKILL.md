@@ -16,7 +16,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" list
 node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" gate "<file>"
 ```
 
-If the gate, run from the root, fails or cannot run, change no code, say which sign-off is missing or stale, and point to `ultramarine:plan`; if the state is `stopped`, give the choices under "When to stop". A sign-off older than the plan, by the Log or this conversation, is missing too. Never repair the approval yourself.
+If the gate, run from the root, fails or cannot run, change no code, say which sign-off is missing or stale, and point to `ultramarine:plan`; if the state is `stopped`, give the choices under "When to stop". If only the state fails and the user asks for what a signed criterion already promises, go to *Correction the user asks for*. A sign-off older than the plan, by the Log or this conversation, is missing too. Never repair the approval yourself.
 
 If the Mission has no branch yet (`working tree`, or a branch whose name does not end with the slug), in this order, before any code:
 
@@ -28,7 +28,7 @@ If it already has one, uncommitted changes in the files of an unfinished task ar
 
 Any other uncommitted change outside `docs/ultramarine` is the user's: leave it or, if in the way, stop and say which.
 
-A task is done when it is committed; do not redo it. Failures, new routes, reviews and correction rounds count only if they come after the last `sign-off:` line. If all are done, run only the reviews still missing after that line; with none missing and no blocker left, go to the Result.
+A task is done when it is committed; do not redo it. Failures, new routes, reviews and correction rounds count only if they come after the last `sign-off:` or `correction asked:` line. After a `correction asked:` line, the work is that correction: it is done when its fix and the review of that fix are logged. If all are done, run only the reviews still missing after that line; with none missing and no blocker left, go to the Result.
 
 Write every Log entry with this command in the Bash tool, never by editing. Keep `EOF` quoted.
 
@@ -60,11 +60,12 @@ With all tasks committed, dispatch one `ultramarine:reviewer`. Add `ultramarine:
 
 - the command that shows the diff from the same base: `git diff <base>...HEAD -- ":/" ":(top,exclude)docs/ultramarine"`
 - the criteria, copied
+- for a criterion of size, time or rate, the number the user gave, or that nobody gave one
 - the accepted decisions, copied: approach and assumptions
 
-A criterion with no test, unless its row names an observation, or with a finding against it, is a BLOCKER that stops the delivery like any other blocker. Leave out how the work went. Log the verdict and the notes, which cause no work. Fix any blockers in one round, each in every form its input can take, by the simplest rule that covers them all, not only the examples given; run the checks and commit. Then send the reviewer that raised each one only that blocker and the diff of the fix, asking whether it is solved and, if not, which input still breaks it, whether ordinary use brings that input and who gains from it.
+A criterion with no test, unless its row names an observation, or with a finding against it, is a BLOCKER that stops the delivery like any other blocker. Leave out how the work went. Log the verdict and the notes, which cause no work. Fix any blockers in one round, each in every form its input can take, by the simplest rule that covers them all, not only the examples given; run the checks and commit. Then send the reviewer that raised each one only that blocker and the diff of the fix, asking whether it is solved and, if not, which input still breaks it, whether ordinary use brings that input, what harm it does, and who gets data, money or access that is not theirs, a reader of a log included.
 
-There is no second round of your own. What is still not solved is a blocker that remains, with one exception: when that reviewer says that only an input someone would have to build on purpose still breaks it, and that nobody gains data, money or access that is not theirs, it is no blocker: mark the criterion `partial`, with the input and the harm in its evidence, and go on. If the review cannot run, log that and tell the user.
+There is no second round of your own: what is not solved remains a blocker. One exception: when that reviewer says that only an input someone would have to build on purpose still breaks it, and that nobody gets data, money or access that is not theirs, it is no blocker: log that answer, mark the criterion `partial`, with the input and the harm in its evidence, and go on. If the review cannot run, log that and tell the user.
 
 ## Result
 
@@ -72,7 +73,7 @@ Fill the Result table, one row per criterion, from the final code:
 
 - **Status**: `resolved`, `partial` or `failed`; in Portuguese, `resolvido`, `parcial` or `falhou`.
 - **Evidence**: a command and what it printed, or something you observed.
-- **A criterion of size, time or rate**: its evidence is a test or script in the repository, run at the criterion's size, and what it printed. A measurement by a file outside the repository may be reported, but leaves the criterion `partial`. The number is the one the user gave. A tighter margin of your own, or a number nobody gave, fails no test, leaves no criterion `partial` and stops nothing: report what was measured beside it.
+- **A criterion of size, time or rate**: its evidence is a test or script in the repository, run at the criterion's size, and what it printed. A measurement by a file outside the repository may be reported, but leaves the criterion `partial`. A tighter margin of your own, or a number nobody gave, fails no test, leaves no criterion `partial` and stops nothing: report what was measured beside it.
 
 What could not run here, or needs a person, is `partial`: say what is missing and how to check it. A remaining blocker means not `resolved`.
 
@@ -84,12 +85,20 @@ Commit the Mission file and, unless you must stop, invoke `ultramarine:finish`.
 - A criterion or the scope must change, even if nothing has failed.
 - A blocker remains after the correction round. Fill the Result first.
 
-Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" state "<file>" stopped`, log the reason or blocker, and commit the Mission file without failing code. Tell the user what each attempt showed, the cause and the options. The way on is *Correction the user asks for*, or `ultramarine:plan` and a new sign-off.
+Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" state "<file>" stopped`, log the reason or blocker, and commit the Mission file without failing code. Tell the user what each attempt showed, the cause and the ways on: *Correction the user asks for*; `ultramarine:plan` and a new sign-off; or, for a blocker, a person who gives their name accepts it.
 
-A person who gives their name can also accept a remaining blocker: log who accepted what, mark the affected criterion `partial`, commit, and invoke `ultramarine:finish`.
+When someone accepts a blocker: log who accepted what, mark the affected criterion `partial`, commit, and invoke `ultramarine:finish`.
 
 ## Correction the user asks for
 
-When, after a stop or the delivery, the user asks for what a signed criterion already promises, a remaining blocker included, it needs no new sign-off: leave everything above the marker as it is, log who asked and for what, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" state "<file>" executing`, do one round, as in *Review once*, update the Result and invoke `ultramarine:finish`.
+When, after a stop or the delivery, the user asks for what a signed criterion already promises, a remaining blocker included, it needs no new sign-off. Leave everything above the marker as it is and run:
 
-A new ability, another criterion or scope, or a fix that costs something the user asked for goes to `ultramarine:plan`. So does a file the script refuses to send back.
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" correction "<file>" <<'EOF'
+<who asked, and for what>
+EOF
+```
+
+Then do one round, as in *Review once*: send the fix to the reviewer that raised it or, if none did, to `ultramarine:reviewer`, and to `ultramarine:security-reviewer` when the fix touches what calls for it. Log the verdict, update the Result and invoke `ultramarine:finish`.
+
+If the same answer asks for something else too, do the correction first. A new ability, another criterion or scope, a fix that costs something the user asked for, or a file this command refuses goes to `ultramarine:plan` or, if the Mission is `done`, to a new one by `ultramarine:start`. For what was already told as *What cannot be done here*, say it again in one line and ask nothing.

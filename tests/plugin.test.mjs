@@ -647,21 +647,29 @@ test('the sign-off request shows what the Mission will not do', () => {
   assert.match(not, /Each is also in the file: under \*Out of scope\*, or under Assumptions where the Mission leaves that section empty/);
   assert.match(not, /nobody was asked about and that would change the result is a `Decision: \(new\)`/);
   assert.match(not, /Leave out what the request itself excluded and what nobody would expect/);
-  assert.match(skillText('plan'), /say first any code already written/);
   assert.match(skillText('plan'), /^2\. [^\n]*\*What the Mission will not do\* of `[^`]*questions\.md`/m);
 });
 
-test('a limit no work here can remove is told once and does not hold the sign-off', () => {
-  const how = section(questionsText, '### A limit');
-  assert.match(how, /^A limit is what no work in this project can do, whatever it costs/m);
-  assert.match(how, /Explain it once, with the reason, what stays uncovered and who could cover it, and write it under Assumptions; each later sign-off request names it in one line/);
-  assert.match(how, /the plan does not change for it: add no part for it, read no new rule into the words/);
-  assert.match(how, /Any other change in the answer follows \*A change\* of `ultramarine:plan`/);
-  assert.match(how, /build it only if the user picks it/);
-  assert.match(how, /ask one question: go on with the limit, or stop\?/);
-  assert.match(how, /After that question, an approval with the name signs the plan even if it asks for it again, unless it also changes something else/);
-  assert.match(how, /An answer that says the approval depends on it, or refuses to go on without it, is no approval: set the Mission `stopped`, with the reason in the Log/);
-  assert.match(how, /`authorizes:` names the limit/);
-  assert.match(skillText('plan'), /^- \*\*A change\*\*[^\n]*show what changed and ask again; what no work here can do follows \*A limit\*/m);
-  assert.match(section(skillText('finish'), '## Report'), /each limit \(\*A limit\* of `[^`]*questions\.md`\) the user was told of/);
+test('what cannot be done here is told once and does not hold the sign-off', () => {
+  const rule = section(questionsText, '### What cannot be done here');
+  assert.match(rule, /^What no work in this project can do, whatever it costs, is explained once, with the reason, what stays uncovered and who could cover it, and written under Assumptions; each later sign-off request names it in one line/m);
+  const bullet = (start) => rule.split('\n').find((line) => line.startsWith(`- **${start}`)) ?? '';
+  const again = bullet('Asked for again');
+  assert.match(again, /also as "approved, as long as it does that"/);
+  assert.match(again, /the plan does not change for it: add no part for it, read no new rule into the words/);
+  assert.match(again, /Ask one question, once: go on without it, or stop\?/);
+  assert.match(again, /build it only if the user picks it/);
+  assert.match(bullet('Another change in the same answer'), /follows \*A change\* of `ultramarine:plan`/);
+  assert.match(bullet('Approved with the name'), /^[^\n]*after that question[^\n]*signs the plan, even if it asks for it again, unless it also changes something else/);
+  assert.match(bullet('Approval that depends on it'), /after that question[^\n]*no approval: set the Mission `stopped`, with the reason in the Log/);
+  assert.match(bullet('Only asked for again'), /after that question[^\n]*do not ask it again: say that the work waits for the name or for a stop/);
+  assert.match(rule, /`authorizes:` names it, and the delivery says it again/);
+  // The rule for outside a Mission points here instead of saying something else.
+  assert.match(section(questionsText, '## How to ask'), /What only another system or team can close is told, and built only if the user asks; inside a Mission, as \*What cannot be done here\* says/);
+  assert.match(skillText('plan'), /^- \*\*A change\*\*[^\n]*show what changed and ask again; \*What cannot be done here\* of `questions\.md` is another case/m);
+  assert.match(section(skillText('finish'), '## Report'), /each thing told to the user as \*What cannot be done here\* of `[^`]*questions\.md`/);
+});
+
+test('a new sign-off for a Mission with code says first that the code exists', () => {
+  assert.match(skillText('plan'), /ask for a new one; say first any code already written, and write no more before the answer/);
 });

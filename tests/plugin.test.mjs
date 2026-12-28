@@ -641,7 +641,9 @@ test('the sign-off request shows what the Mission will not do', () => {
   assert.match(not, /each item the file puts out of scope/);
   assert.match(not, /needs a restart or a manual step to change/);
   assert.match(not, /leaves no record/);
-  assert.match(not, /turned away when something is missing/);
+  assert.match(not, /who or what is turned away: name each field, file or value that does it when missing or wrong, and what then happens to who depends on it/);
+  assert.match(not, /names with the same effect may share one/);
+  assert.match(not, /When the user corrects one for a reason that would hold for others, the next request names those others and asks whether they change too/);
   assert.match(not, /never softened, reduced to a technical term or left only in the file/);
   assert.match(not, /also in a small Mission/);
   assert.match(not, /Each is also in the file: under \*Out of scope\*, or under Assumptions where the Mission leaves that section empty/);
@@ -657,8 +659,8 @@ test('what cannot be done here is told once and does not hold the sign-off', () 
   const again = bullet('Asked for again');
   assert.match(again, /also as "approved, as long as it does that"/);
   assert.match(again, /the plan does not change for it: add no part for it, read no new rule into the words/);
-  assert.match(again, /Ask one question, once: go on without it, or stop\?/);
-  assert.match(again, /build it only if the user picks it/);
+  assert.match(rule, /If a part built here would help another system cover it, offer that part in the same explanation, with its cost, and build it only if the user picks it/);
+  assert.match(again, /Ask one question, once: go on without it, with the part you offered, if any, or stop\?/);
   assert.match(bullet('Another change in the same answer'), /follows \*A change\* of `ultramarine:plan`/);
   assert.match(bullet('Approved with the name'), /^[^\n]*after that question[^\n]*signs the plan, even if it asks for it again, unless it also changes something else/);
   assert.match(bullet('Approval that depends on it'), /after that question[^\n]*no approval: set the Mission `stopped`, with the reason in the Log/);

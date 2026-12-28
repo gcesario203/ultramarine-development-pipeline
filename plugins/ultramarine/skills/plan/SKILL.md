@@ -11,7 +11,7 @@ Find the Mission: `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" list --all` 
 
 - **`draft` without a plan**: start here.
 - **`draft` with the plan written**: apply the *Rules* to its criteria and tasks, then start at "Gaps the change opens".
-- **`approved`, `executing`, `stopped` or `partial`**: if the plan must change, edit it there and ask for the sign-off again; changed work gets a new task ID: execution skips those done. If only the sign-off is invalid or older than the plan, show the plan as it is and ask for a new one; say first what code exists, and write no more before the answer. Touch nothing below the marker.
+- **`approved`, `executing`, `stopped` or `partial`**: if the plan must change, edit it there and ask for the sign-off again; changed work gets a new task ID: execution skips those done. If only the sign-off is invalid or older than the plan, show the plan as it is and ask for a new one; say first any code already written, and write no more before the answer. Touch nothing below the marker.
 - **No Mission, no criteria, or `route: full` without a plan**: invoke `ultramarine:define`.
 
 If this session's model is weaker than the `strong` of `docs/ultramarine/recon.md`, say so and continue.
@@ -27,7 +27,7 @@ If this session's model is weaker than the `strong` of `docs/ultramarine/recon.m
 
 Fill the Plan section, above the marker, short, in the user's language:
 
-- **Scale**: a proof of concept, or how many users and how much data? If nobody said, assume the smallest that fits, under Assumptions, as `Unanswered: (new)` unless it was asked or the user called this skill directly. Design for that scale, no bigger.
+- **Scale**: a proof of concept, or how many users and how much data? If nobody said, assume the smallest that fits, under Assumptions, as `Unanswered: (new)` unless it was asked or the user called this skill directly. Design no bigger than that.
 - **Approach** (not in a small Mission): what will be done and why, including the rules below and those of a Lesson.
 - **Rejected alternative** (not in a small Mission): one real option and why it lost.
 - **Base**: the Mission branch starts from the default branch, so check that what the plan uses exists there. If it depends on unmerged work, add `Base: <branch>` with the reason.
@@ -71,7 +71,7 @@ Recommend `chapter` with 8+ tasks, at least 3 independent, with no common file; 
 In one message (in Portuguese, the sign-off is the Visto), show:
 
 1. At the top, each `(new)` and `(yes only)`, named as such, and each `(ask again)` as a direct question. Then, if `route: direct`, the level, with the reason if it changed, what you understood and the criteria.
-2. The approach, tasks, each gap they close and *What the Mission will not do* of `${CLAUDE_PLUGIN_ROOT}/references/questions.md`, in a few lines, with the file's path.
+2. The approach, tasks and each gap they close, in a few lines, with the file's path; *What the Mission will not do* of `${CLAUDE_PLUGIN_ROOT}/references/questions.md`.
 3. Each `Technical decision:` line, as the Mission file has it. Every other assumption and risk. Signing accepts them. Set apart, unless named above, each `Decision:`, which the user decides by signing, each `Unanswered:`, still open, and the older problems you found.
 4. What the sign-off authorizes: commits on an own branch, push and PR, unless they leave these out. Name any `Base:`, why, and that a push also publishes its commits. Merge, deploy, publishing, migration of a shared database, data deletion and change of scope are never included.
 5. Ask the **name** of who approves and the mode: `individual`, this session does the tasks one by one; `chapter`, up to 3 agents work in parallel. Recommend one and say the name alone accepts it.

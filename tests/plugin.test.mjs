@@ -644,17 +644,24 @@ test('the sign-off request shows what the Mission will not do', () => {
   assert.match(not, /turned away when something is missing/);
   assert.match(not, /never softened, reduced to a technical term or left only in the file/);
   assert.match(not, /also in a small Mission/);
+  assert.match(not, /Each is also in the file: under \*Out of scope\*, or under Assumptions where the Mission leaves that section empty/);
+  assert.match(not, /nobody was asked about and that would change the result is a `Decision: \(new\)`/);
+  assert.match(not, /Leave out what the request itself excluded and what nobody would expect/);
+  assert.match(skillText('plan'), /say first any code already written/);
   assert.match(skillText('plan'), /^2\. [^\n]*\*What the Mission will not do\* of `[^`]*questions\.md`/m);
 });
 
 test('a limit no work here can remove is told once and does not hold the sign-off', () => {
   const how = section(questionsText, '### A limit');
   assert.match(how, /^A limit is what no work in this project can do, whatever it costs/m);
-  assert.match(how, /add no part for it, read no new rule into the words/);
+  assert.match(how, /Explain it once, with the reason, what stays uncovered and who could cover it, and write it under Assumptions; each later sign-off request names it in one line/);
+  assert.match(how, /the plan does not change for it: add no part for it, read no new rule into the words/);
+  assert.match(how, /Any other change in the answer follows \*A change\* of `ultramarine:plan`/);
+  assert.match(how, /build it only if the user picks it/);
   assert.match(how, /ask one question: go on with the limit, or stop\?/);
-  assert.match(how, /The next answer that approves signs the plan, even if it asks again/);
-  assert.match(how, /one that refuses to go on without it stops the Mission/);
+  assert.match(how, /After that question, an approval with the name signs the plan even if it asks for it again, unless it also changes something else/);
+  assert.match(how, /An answer that says the approval depends on it, or refuses to go on without it, is no approval: set the Mission `stopped`, with the reason in the Log/);
   assert.match(how, /`authorizes:` names the limit/);
   assert.match(skillText('plan'), /^- \*\*A change\*\*[^\n]*show what changed and ask again; what no work here can do follows \*A limit\*/m);
-  assert.match(section(skillText('finish'), '## Report'), /each limit the user was told of/);
+  assert.match(section(skillText('finish'), '## Report'), /each limit \(\*A limit\* of `[^`]*questions\.md`\) the user was told of/);
 });

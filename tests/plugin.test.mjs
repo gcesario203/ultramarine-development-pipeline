@@ -554,7 +554,7 @@ test('a message about a failure lets the person act, and reveals nothing that is
   assert.match(rule, /what happened, where, the stretch the person gave that caused it, quoted \(a line, column or field alone is not enough; its test looks for the stretch\), and what is accepted or what to do next/);
   assert.match(rule, /never internals, nor whether another person's account or data exists/);
   assert.match(rule, /may see again what they gave, except a secret; a record, or a message that others read, has no personal data or secret/);
-  assert.match(rule, /If nothing was given, name what is missing; shorten a long stretch/);
+  assert.match(rule, /If nothing given caused it, quote nothing; name anything missing\. Shorten a long stretch/);
   assert.match(rule, /internal failure is also recorded/);
   assert.match(planRule('Logs and metrics'), /for an internal failure \(\*Messages\*\)/);
 });
@@ -576,16 +576,16 @@ test('inside a Mission a fix that could refuse who uses the project today is the
   assert.match(guard, /a finding becomes a criterion only when it would let money be wrong, data leak, access be bypassed or data be lost/);
   assert.match(guard, /could refuse someone who today reaches or uses what already exists[^.\n]*, the user decides/);
   assert.match(guard, /a question only in the full flow with a round left; otherwise `Decision: \(new\)` with who could be refused/);
-  assert.match(guard, /someone reaching data, money or actions that are not theirs, recommend closing it, in the way that refuses the fewest people/);
+  assert.match(guard, /a hole or gap that \*A correction\* in \*How to ask\* of `[^`]*questions\.md` says is no rare case, recommend closing it, in the way that refuses the fewest people/);
   assert.match(guard, /Otherwise recommend leaving access as it is/);
   assert.match(guard, /Refusing only malformed or hostile input is not such a barrier/);
   assert.match(guard, /access rule that the user or the project already states is applied/);
   assert.match(skillText('intermission'), /decides which findings become criteria or a decision of the user/);
 });
 
-test('Q54 and Q56 point to what completes them in 1.2.3', () => {
+test('a record completed or changed by a later one points to it', () => {
   const requirements = readFileSync(join(ROOT, '..', '..', 'docs', 'fredo', 'ultramarine-pipeline', 'requirements.md'), 'utf8').split(/\r?\n/);
-  for (const [from, to] of [['Q54', 'Q64'], ['Q56', 'Q65']]) {
+  for (const [from, to] of [['Q54', 'Q64'], ['Q56', 'Q65'], ['Q61', 'Q67'], ['Q63', 'Q68'], ['Q64', 'Q66'], ['Q65', 'Q67']]) {
     assert.match(requirements.find((line) => line.startsWith(`- ${from} `)) ?? '', new RegExp(`na ${to}$`));
     assert.ok(requirements.some((line) => line.startsWith(`- ${to} `)), to);
   }
@@ -601,27 +601,17 @@ test('each finding of a review says where it is and how to see it', () => {
 
 test('a correction keeps what was asked before it, and still closes a real hole', () => {
   const how = section(questionsText, '## How to ask');
-  assert.match(how, /would cost something the user asked for, recommend what keeps both/);
-  assert.match(how, /keeps both in every case the project's documents and code allow/);
+  assert.match(how, /would cost something the user asked for, recommend what keeps both in every case the project's documents and code allow/);
   assert.match(how, /leave open only the rare case, and say what would have to happen for it and the harm it would do/);
-  assert.match(how, /ordinary case for one that someone would have to build on purpose/);
-  assert.match(how, /Never give up the ordinary case/);
-  assert.match(how, /nor narrow a format the project leaves free/);
+  assert.match(how, /Never give up the ordinary case for one that someone would have to build on purpose, nor narrow a format the project says is free/);
   assert.match(how, /only another system or team can close is told, and built only if the user asks/);
-  assert.match(how, /reaches data, money or actions that are not theirs, or a gap that leaves money wrong or loses data, is no rare case: recommend closing it, in the way that costs the least of what was asked/);
+  assert.match(how, /reaches data, money or actions that are not theirs, or a gap that in ordinary use leaves money wrong or loses data, is no rare case: recommend closing it, in the way that costs the least of what was asked/);
   assert.match(how, /if the user still chooses to close the rest, build it/);
   assert.match(how, /A recommendation never drops information/);
-});
-
-test('Q61, Q63 and Q64 point to what completes them in 1.2.4', () => {
-  const requirements = readFileSync(join(ROOT, '..', '..', 'docs', 'fredo', 'ultramarine-pipeline', 'requirements.md'), 'utf8').split(/\r?\n/);
-  for (const [from, to] of [['Q61', 'Q67'], ['Q63', 'Q68'], ['Q64', 'Q66']]) {
-    assert.match(requirements.find((line) => line.startsWith(`- ${from} `)) ?? '', new RegExp(`na ${to}$`));
-    assert.ok(requirements.some((line) => line.startsWith(`- ${to} `)), to);
-  }
+  assert.match(questionsText, /beside it: the plan closes it, keeping what was asked, as \*A correction\* above says/);
 });
 
 test('the plan and the Patrol correct by the same rule as a recommendation', () => {
-  assert.match(section(skillText('plan'), '## Gaps the change opens'), /the plan closes the gap, keeping what was asked \(\*How to ask\*\), with a criterion that proves it\. One left open is a `Decision: \(new\)`, with its consequence/);
+  assert.match(section(skillText('plan'), '## Gaps the change opens'), /the plan closes the gap, keeping what was asked \(\*How to ask\* of `[^`]*questions\.md`\), with a criterion that proves it\. One left open, or closed at the cost of something asked, is a `Decision: \(new\)`, with its consequence and what closing costs/);
   assert.match(patrolOf(), /A fix you recommend or make keeps what was asked before it, as \*A correction\* in \*How to ask\* of `[^`]*questions\.md` says: read it first/);
 });

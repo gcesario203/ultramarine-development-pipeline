@@ -11,7 +11,7 @@ Find the Mission: `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" list --all` 
 
 - **`draft` without a plan**: start here.
 - **`draft` with the plan written**: apply the *Rules* to its criteria and tasks, then start at "Gaps the change opens".
-- **`approved`, `executing`, `stopped` or `partial`**: if the plan must change, edit it there and ask for the sign-off again; changed work gets a new task ID: execution skips those done. If only the sign-off is invalid or older than the plan, show the plan as it is and ask for a new one; say first what code was already written and write no more before the answer. Do not touch what is below the marker.
+- **`approved`, `executing`, `stopped` or `partial`**: if the plan must change, edit it there and ask for the sign-off again; changed work gets a new task ID: execution skips those done. If only the sign-off is invalid or older than the plan, show the plan as it is and ask for a new one; say first what code was already written, if any, and write no more before the answer. Do not touch anything below the marker.
 - **No Mission, no criteria, or `route: full` without a plan**: invoke `ultramarine:define`.
 
 If this session's model is weaker than the `strong` of `docs/ultramarine/recon.md`, say so and continue.
@@ -19,7 +19,7 @@ If this session's model is weaker than the `strong` of `docs/ultramarine/recon.m
 ## Gather
 
 - **Code**: what the Mission touches, starting from `recon.md`, if any.
-- **Lessons**: if `docs/ultramarine/lessons.md` exists, use only rows whose trigger matches, citing their IDs in the approach or, in a small Mission (no approach), under *Assumptions*.
+- **Lessons**: if `docs/ultramarine/lessons.md` exists, use only rows whose trigger matches, citing their IDs in the approach or, in a small Mission, under *Assumptions*.
 - **Technical decisions**: read the `Technical decision:` lines of the Mission file, in the form of the template; every technical choice with a real alternative has its decision line: system-design's, or one you write here; shown in the sign-off request.
 - **Screen**: if the Mission creates or redesigns one, invoke `ultramarine:ui-ux-handler` once, only to decide; reuse decisions already in the file. The task that builds the screen lists the states, texts and components it must have: its builder receives only the task. What the skill proposes goes to Assumptions as `Decision:`, or `Decision: (new)` for a business choice nobody was asked about.
 
@@ -45,7 +45,7 @@ Tiers: `light` leaves nothing to decide, `standard` needs judgment, `strong` has
 
 - **Proof**: each criterion a test can prove has one that fails if the behavior is missing; an observation only where no test can.
 - **Accepted recommendation**: the least the result must do; an accepted limit is exact. Its criterion says what the person can do with the result, and may add what serves that purpose at little cost: each addition is a `Decision: (new)`. A new ability is a question or stays out.
-- **Messages**: each failure the Mission adds or changes has, in its criterion, a message with what happened, where, the stretch the person gave that caused it, quoted (a line, column or field alone is not enough; its test looks for the stretch), and what is accepted or what to do next; never internals, nor whether another person's account or data exists. They may see again what they gave, except a secret; a record, or a message that others read, has no personal data or secret. If nothing was given, name what is missing; shorten a long stretch. An internal failure is also recorded.
+- **Messages**: each failure the Mission adds or changes has, in its criterion, a message with what happened, where, the stretch the person gave that caused it, quoted (a line, column or field alone is not enough; its test looks for the stretch), and what is accepted or what to do next; never internals, nor whether another person's account or data exists. They may see again what they gave, except a secret; a record, or a message that others read, has no personal data or secret. If nothing given caused it, quote nothing; name anything missing. Shorten a long stretch. An internal failure is also recorded.
 - **Method**: if the user or the project asks for TDD, BDD or contract first, the tasks follow it; otherwise one test per criterion.
 - **Dependencies**: no new package for what a few lines do; one already in the project is used as the project uses it.
 - **Performance**: when the user gave a size, time or rate, a criterion with a test at that size or the largest the machine can run, with the reason, its proof as `ultramarine:execute`'s *Result* says; each decision's cost as the `Technical decision:` line of `${CLAUDE_PLUGIN_ROOT}/references/mission-template.md` says.
@@ -58,11 +58,11 @@ Doubts that change something go to Assumptions as `${CLAUDE_PLUGIN_ROOT}/referen
 
 ## Review once
 
-Reread the plan as its executor, without this conversation. Does every criterion have a task that proves it? Do independent tasks stay out of each other's files? Is anything missing that would force a guess, or present without a criterion? Fix what you find.
+Reread the plan as its executor, without this conversation. Does a task prove every criterion? Do independent tasks stay out of each other's files? Is anything missing that would force a guess, or present without a criterion? Fix what you find.
 
 ## Gaps the change opens
 
-Before every sign-off, combine each new ability with what the same person can already do: what becomes possible or easier, and what else reads what changes? When the fix is in the code the tasks touch or beside it, the plan closes the gap, keeping what was asked (*How to ask*), with a criterion that proves it. One left open is a `Decision: (new)`, with its consequence and the cost of closing it. An older problem that gets no worse is only told.
+Before every sign-off, combine each new ability with what the same person can already do: what becomes possible or easier, and what else reads what changes? When the fix is in the code the tasks touch or beside it, the plan closes the gap, keeping what was asked (*How to ask* of `${CLAUDE_PLUGIN_ROOT}/references/questions.md`), with a criterion that proves it. One left open, or closed at the cost of something asked, is a `Decision: (new)`, with its consequence and what closing costs. An older problem that gets no worse is only told.
 
 ## Ask for the sign-off
 
@@ -72,11 +72,11 @@ In one message (in Portuguese, the sign-off is the Visto), show:
 
 1. At the top, each `(new)` and `(yes only)`, named as such. Then, if `route: direct`, the level, with the reason if it changed, what you understood and the criteria.
 2. The approach, the tasks and each gap they close, in a few lines, with the file's path.
-3. Each `Technical decision:` line, as the Mission file has it, one line each. Every other assumption and risk. Signing accepts them. Set apart each other `Decision:`, which the user decides by signing (a `(yes only)` is named only at the top), each `Unanswered:`, still open, and the older problems you found.
+3. Each `Technical decision:` line, as the Mission file has it. Every other assumption and risk. Signing accepts them. Set apart each other `Decision:`, which the user decides by signing (a `(yes only)` is named only at the top), each `Unanswered:`, still open, and the older problems you found.
 4. What the sign-off authorizes: commits on an own branch, push and PR, unless they leave these out. If there is a `Base:`, name it, say why and that a push also publishes that branch's commits. Merge, deploy, publishing, migration of a shared database, data deletion and change of scope are never included.
 5. One question: the **name** of who approves and the mode: `individual`, this session does the tasks one by one; `chapter`, up to 3 agents work in parallel. Recommend one and say the name alone accepts it.
 
-Then wait. **Only an answer to this message signs the plan.** An approval, name or mode given before it, even with the answers to the questions, does not: ask anyway. If the request named the approver, show that name in the question, and a yes to it is enough.
+Then wait. **Only an answer to this message signs the plan.** An approval, name or mode given before it, even with the answers, does not: ask anyway. If the request named the approver, show that name in the question, and a yes to it is enough.
 
 The answer may be:
 

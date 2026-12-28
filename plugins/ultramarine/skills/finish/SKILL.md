@@ -87,6 +87,6 @@ Merge, deploy, publishing, migration of a shared database and data deletion are 
 
 ## Report
 
-Start with what is not solved, not delivered or needs a person; for each pending check, say how to do it and ask the user to come back with the result. Next, any choices that the Log says were made during the execution. Then the result of each criterion in one line, where the code is (branch, push, PR), whether the README changed, the Lessons and any skill proposal.
+Start with what is not solved, not delivered or needs a person, and each fact still `(ask again)`, with the value used and where to change it; for each pending check, say how to do it and ask the user to come back with the result. Next, any choices that the Log says were made during the execution. Then the result of each criterion in one line, where the code is (branch, push, PR), whether the README changed, the Lessons and any skill proposal.
 
 Last, one sentence in the voice of `${CLAUDE_PLUGIN_ROOT}/references/voice.md`.

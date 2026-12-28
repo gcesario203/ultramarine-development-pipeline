@@ -615,3 +615,16 @@ test('the plan and the Patrol correct by the same rule as a recommendation', () 
   assert.match(section(skillText('plan'), '## Gaps the change opens'), /the plan closes the gap, keeping what was asked \(\*How to ask\* of `[^`]*questions\.md`\), with a criterion that proves it\. One left open, or closed at the cost of something asked, is a `Decision: \(new\)`, with its consequence and what closing costs/);
   assert.match(patrolOf(), /A fix you recommend or make keeps what was asked before it, as \*A correction\* in \*How to ask\* of `[^`]*questions\.md` says: read it first/);
 });
+
+test('a fact the result depends on is asked again at the sign-off, and what is delivered works without it', () => {
+  const rule = section(questionsText, '### How it enters the Mission file').split('\n').find((line) => line.startsWith('- **Fact still missing that the result depends on**')) ?? '';
+  assert.match(rule, /not answered or answered only in part, without which the result is wrong or does not work in ordinary use: `Unanswered: \(ask again\)`/);
+  assert.match(rule, /Every sign-off request asks for exactly what is missing until the user answers, "I do not know" included, or signs without answering/);
+  assert.match(rule, /the value you will use otherwise, which respects what they did answer, and what goes wrong if it is another/);
+  assert.match(rule, /Build with that value: never leave it for someone to set before the first use/);
+  assert.match(rule, /no value could be right, as with an account number or a secret, say instead what will not work until it is set, and never ask for the secret itself/);
+  const plan = skillText('plan');
+  assert.match(plan, /^1\. At the top, [^\n]*each `\(ask again\)` as a direct question/m);
+  assert.match(plan, /each other `Unanswered:`, still open/);
+  assert.match(section(skillText('finish'), '## Report'), /each fact still `\(ask again\)`, with the value used and where to change it/);
+});

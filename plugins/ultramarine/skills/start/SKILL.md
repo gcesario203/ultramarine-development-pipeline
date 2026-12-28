@@ -33,6 +33,8 @@ Create no pipeline file and call no reviewer. First read the code and documents 
 - **Question or diagnosis**: answer with evidence, change nothing, offer the fix.
 - **Change**: make it, prove it with the smallest check that would fail if wrong, and answer with what you saw. If the change contradicts a criterion of this branch's closed Mission (`list --all` in section 3), add to its Log who asked and what changed, with the `log` command, and edit nothing else in it. If its `authorizes` covers commits, commit both together, by name, on this branch; otherwise leave both uncommitted and say so. Publish nothing.
 
+A fix you recommend or make keeps what was asked before it, as *A correction* in *How to ask* of `${CLAUDE_PLUGIN_ROOT}/references/questions.md` says: read it first.
+
 Mark in the answer (outside a review) what rests on a fact nobody gave or a bare "yes". Scratch files go only in the system's temporary folder; remove them and say what was left, or that nothing was.
 
 ## 3. Missions that already exist

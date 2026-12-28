@@ -554,6 +554,7 @@ test('a message about a failure lets the person act, and reveals nothing that is
   assert.match(rule, /what happened, where, the stretch the person gave that caused it, quoted \(a line, column or field alone is not enough; its test looks for the stretch\), and what is accepted or what to do next/);
   assert.match(rule, /never internals, nor whether another person's account or data exists/);
   assert.match(rule, /may see again what they gave, except a secret; a record, or a message that others read, has no personal data or secret/);
+  assert.match(rule, /If nothing was given, name what is missing; shorten a long stretch/);
   assert.match(rule, /internal failure is also recorded/);
   assert.match(planRule('Logs and metrics'), /for an internal failure \(\*Messages\*\)/);
 });
@@ -601,11 +602,14 @@ test('each finding of a review says where it is and how to see it', () => {
 test('a correction keeps what was asked before it, and still closes a real hole', () => {
   const how = section(questionsText, '## How to ask');
   assert.match(how, /would cost something the user asked for, recommend what keeps both/);
-  assert.match(how, /leave open only the rare case, and say what would have to happen for it/);
+  assert.match(how, /keeps both in every case the project's documents and code allow/);
+  assert.match(how, /leave open only the rare case, and say what would have to happen for it and the harm it would do/);
+  assert.match(how, /ordinary case for one that someone would have to build on purpose/);
   assert.match(how, /Never give up the ordinary case/);
   assert.match(how, /nor narrow a format the project leaves free/);
   assert.match(how, /only another system or team can close is told, and built only if the user asks/);
-  assert.match(how, /reaches what is not theirs is no rare case: recommend closing it/);
+  assert.match(how, /reaches data, money or actions that are not theirs, or a gap that leaves money wrong or loses data, is no rare case: recommend closing it, in the way that costs the least of what was asked/);
+  assert.match(how, /if the user still chooses to close the rest, build it/);
   assert.match(how, /A recommendation never drops information/);
 });
 
@@ -615,4 +619,9 @@ test('Q61, Q63 and Q64 point to what completes them in 1.2.4', () => {
     assert.match(requirements.find((line) => line.startsWith(`- ${from} `)) ?? '', new RegExp(`na ${to}$`));
     assert.ok(requirements.some((line) => line.startsWith(`- ${to} `)), to);
   }
+});
+
+test('the plan and the Patrol correct by the same rule as a recommendation', () => {
+  assert.match(section(skillText('plan'), '## Gaps the change opens'), /the plan closes the gap, keeping what was asked \(\*How to ask\*\), with a criterion that proves it\. One left open is a `Decision: \(new\)`, with its consequence/);
+  assert.match(patrolOf(), /A fix you recommend or make keeps what was asked before it, as \*A correction\* in \*How to ask\* of `[^`]*questions\.md` says: read it first/);
 });

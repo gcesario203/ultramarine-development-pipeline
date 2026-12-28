@@ -11,7 +11,7 @@ Find the Mission: `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" list --all` 
 
 - **`draft` without a plan**: start here.
 - **`draft` with the plan written**: apply the *Rules* to its criteria and tasks, then start at "Gaps the change opens".
-- **`approved`, `executing`, `stopped` or `partial`**: if the plan must change, edit it there and ask for the sign-off again; changed work gets a new task ID: execution skips those done. If only the sign-off is invalid or older than the plan, show the plan as it is and ask for a new one; say first any code already written, and write no more before the answer. Touch nothing below the marker.
+- **`approved`, `executing`, `stopped` or `partial`**: if the plan must change, edit it there and ask for the sign-off again; changed work gets a new task ID. If only the sign-off is invalid or older than the plan, show the plan as it is and ask for a new one; say first any code already written, and write no more before the answer. Touch nothing below the marker.
 - **No Mission, no criteria, or `route: full` without a plan**: invoke `ultramarine:define`.
 
 If this session's model is weaker than the `strong` of `docs/ultramarine/recon.md`, say so and continue.
@@ -48,7 +48,7 @@ Tiers: `light` leaves nothing to decide, `standard` needs judgment, `strong` has
 - **Messages**: each failure the Mission adds or changes has, in its criterion, a message with what happened, where, the stretch the person gave that caused it, quoted (a line, column or field alone is not enough; its test looks for the stretch), and what is accepted or what to do next; never internals, nor whether another person's account or data exists. They may see again what they gave, except a secret; a record, or a message that others read, has no personal data or secret. If nothing given caused it, quote nothing; name anything missing. Shorten a long stretch. An internal failure is also recorded.
 - **Method**: if the user or the project asks for TDD, BDD or contract first, the tasks follow it; otherwise one test per criterion.
 - **Dependencies**: no new package for what a few lines do; one already in the project is used as the project uses it.
-- **Performance**: when the user gave a size, time or rate, a criterion with a test at that size or the largest the machine can run, with the reason, its proof as `ultramarine:execute`'s *Result* says; each decision's cost as the `Technical decision:` line of `${CLAUDE_PLUGIN_ROOT}/references/mission-template.md` says.
+- **Performance**: when the user gave a size, time or rate, a criterion with that number, no tighter, and a test at that size or the largest the machine can run, with the reason, its proof as `ultramarine:execute`'s *Result* says; each decision's cost as the `Technical decision:` line of `${CLAUDE_PLUGIN_ROOT}/references/mission-template.md` says.
 - **Repetition**: an operation that can arrive twice or at once is made idempotent or locked.
 - **Logs and metrics**: only when a criterion or the user asks, or the Mission exists because a production problem could not be explained, or for an internal failure (*Messages*).
 

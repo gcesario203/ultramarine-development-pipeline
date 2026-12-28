@@ -675,3 +675,10 @@ test('what cannot be done here is told once and does not hold the sign-off', () 
 test('a new sign-off for a Mission with code says first that the code exists', () => {
   assert.match(skillText('plan'), /ask for a new one; say first any code already written, and write no more before the answer/);
 });
+
+test('the number the user gave is the requirement, and a margin of its own is only a warning', () => {
+  const performance = skillText('plan').split('\n').find((line) => line.startsWith('- **Performance**')) ?? '';
+  assert.match(performance, /a criterion with that number, no tighter,/);
+  const result = section(skillText('execute'), '## Result');
+  assert.match(result, /A tighter margin of your own, or a number nobody gave, fails no test, leaves no criterion `partial` and stops nothing: report what was measured beside it/);
+});

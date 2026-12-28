@@ -646,3 +646,15 @@ test('the sign-off request shows what the Mission will not do', () => {
   assert.match(not, /also in a small Mission/);
   assert.match(skillText('plan'), /^2\. [^\n]*\*What the Mission will not do\* of `[^`]*questions\.md`/m);
 });
+
+test('a limit no work here can remove is told once and does not hold the sign-off', () => {
+  const how = section(questionsText, '### A limit');
+  assert.match(how, /^A limit is what no work in this project can do, whatever it costs/m);
+  assert.match(how, /add no part for it, read no new rule into the words/);
+  assert.match(how, /ask one question: go on with the limit, or stop\?/);
+  assert.match(how, /The next answer that approves signs the plan, even if it asks again/);
+  assert.match(how, /one that refuses to go on without it stops the Mission/);
+  assert.match(how, /`authorizes:` names the limit/);
+  assert.match(skillText('plan'), /^- \*\*A change\*\*[^\n]*show what changed and ask again; what no work here can do follows \*A limit\*/m);
+  assert.match(section(skillText('finish'), '## Report'), /each limit the user was told of/);
+});

@@ -81,7 +81,7 @@ Then wait. **Only an answer to this message signs the plan.** An approval, name 
 The answer may be:
 
 - **A yes, with no name in it or in your question**: not a sign-off yet. Ask only for the name. Never offer or accept one from git, the system, an e-mail or the map confirmation.
-- **A change**, a fact's value included, or one you made after showing the plan: edit it, show what changed and ask again.
+- **A change**, a fact's value included, or one you made after showing the plan: edit it, show what changed and ask again; what no work here can do follows *A limit* of `questions.md`.
 - **The other route**: invoke `ultramarine:intermission` with `<file>` as argument.
 
 With the name, record the approval in the Bash tool, keeping `EOF` quoted:

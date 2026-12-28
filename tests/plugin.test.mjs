@@ -608,3 +608,11 @@ test('a correction keeps what was asked before it, and still closes a real hole'
   assert.match(how, /reaches what is not theirs is no rare case: recommend closing it/);
   assert.match(how, /A recommendation never drops information/);
 });
+
+test('Q61, Q63 and Q64 point to what completes them in 1.2.4', () => {
+  const requirements = readFileSync(join(ROOT, '..', '..', 'docs', 'fredo', 'ultramarine-pipeline', 'requirements.md'), 'utf8').split(/\r?\n/);
+  for (const [from, to] of [['Q61', 'Q67'], ['Q63', 'Q68'], ['Q64', 'Q66']]) {
+    assert.match(requirements.find((line) => line.startsWith(`- ${from} `)) ?? '', new RegExp(`na ${to}$`));
+    assert.ok(requirements.some((line) => line.startsWith(`- ${to} `)), to);
+  }
+});

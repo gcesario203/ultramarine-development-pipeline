@@ -589,3 +589,11 @@ test('Q54 and Q56 point to what completes them in 1.2.3', () => {
     assert.ok(requirements.some((line) => line.startsWith(`- ${to} `)), to);
   }
 });
+
+test('each finding of a review says where it is and how to see it', () => {
+  const review = patrolOf().split('\n').find((line) => line.startsWith('- **Review**:')) ?? '';
+  assert.match(review, /Each finding, in both groups, names its place/);
+  assert.match(review, /file and function or line/);
+  assert.match(review, /something missing[^.\n]*where it should be/);
+  assert.match(review, /the input or steps[^.\n]*what happens and what should/);
+});

@@ -635,3 +635,14 @@ test('a fact the result depends on is asked again at the sign-off, and what is d
   assert.match(plan, /^- \*\*A change\*\*, a fact's value included, or one you made after showing the plan: edit it, show what changed and ask again/m);
   assert.match(section(skillText('finish'), '## Report'), /each fact the result depends on that is still `\(ask again\)` or got "I do not know", with the value used, or what does not work until it is set, and where to change it/);
 });
+
+test('the sign-off request shows what the Mission will not do', () => {
+  const not = section(questionsText, '### What the Mission will not do');
+  assert.match(not, /each item the file puts out of scope/);
+  assert.match(not, /needs a restart or a manual step to change/);
+  assert.match(not, /leaves no record/);
+  assert.match(not, /turned away when something is missing/);
+  assert.match(not, /never softened, reduced to a technical term or left only in the file/);
+  assert.match(not, /also in a small Mission/);
+  assert.match(skillText('plan'), /^2\. [^\n]*\*What the Mission will not do\* of `[^`]*questions\.md`/m);
+});

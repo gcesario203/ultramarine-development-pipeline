@@ -551,7 +551,7 @@ test('an accepted recommendation is the least a criterion promises; what is adde
 test('a message about a failure lets the person act, and reveals nothing that is not theirs', () => {
   const rule = planRule('Messages');
   assert.match(rule, /each failure the Mission adds or changes has, in its criterion, a message/);
-  assert.match(rule, /what happened, where, with the piece the person gave that caused it, and what is accepted or what to do next/);
+  assert.match(rule, /what happened, where, the stretch the person gave that caused it, quoted \(a line, column or field alone is not enough; its test looks for the stretch\), and what is accepted or what to do next/);
   assert.match(rule, /never internals, nor whether another person's account or data exists/);
   assert.match(rule, /may see again what they gave, except a secret; a record, or a message that others read, has no personal data or secret/);
   assert.match(rule, /internal failure is also recorded/);

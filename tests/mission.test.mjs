@@ -422,10 +422,8 @@ test('state never signs: it refuses approved, and executing only follows a sign-
   const signed = approve(MISSION, OK);
   assert.throws(() => setState(signed, 'approved'), /only `approve`/);
   const executing = setState(signed, 'executing');
-  for (const from of ['draft', 'stopped', 'partial', 'done'])
-    assert.throws(() => setState(setState(executing, from), 'executing'), /executing/, from);
   assert.deepEqual(gate(setState(setState(signed, 'executing'), 'executing')), []);
-  // A stopped Mission whose plan did not change still needs a new sign-off.
+  // The gate refuses a stopped Mission until someone sends it back.
   assert.match(gate(setState(signed, 'stopped')).join(), /does not allow execution/);
   assert.deepEqual(gate(setState(approve(setState(signed, 'stopped'), OK), 'executing')), []);
 });
@@ -483,4 +481,20 @@ test('CLI state: rewrites the line, exits non-zero with unknown state', () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('state: a stopped or closed Mission goes back to executing only while what was signed is unchanged', () => {
+  const signed = approve(MISSION, OK);
+  const executing = setState(signed, 'executing');
+  for (const from of ['stopped', 'partial', 'done']) {
+    const ended = setState(executing, from);
+    assert.deepEqual(gate(setState(ended, 'executing')), [], from);
+    const other = ended.replace('login works', 'login works twice');
+    assert.throws(() => setState(other, 'executing'), /needs a new sign-off/, `${from}, plan changed`);
+    assert.throws(() => setState(ended.replace(/^authorizes:.*$/m, 'authorizes: push'), 'executing'), /needs a new sign-off/, `${from}, authorizes changed`);
+    assert.throws(() => setState(ended.replace(/^approved_by:.*$/m, 'approved_by:'), 'executing'), /needs a new sign-off/, `${from}, never signed`);
+    assert.throws(() => setState(ended.replace(/^approved_plan:.*$/m, 'approved_plan:'), 'executing'), /needs a new sign-off/, `${from}, no hash`);
+  }
+  assert.throws(() => setState(setState(executing, 'draft'), 'executing'), /needs a new sign-off/);
+  assert.throws(() => setState(MISSION, 'executing'), /needs a new sign-off/);
 });

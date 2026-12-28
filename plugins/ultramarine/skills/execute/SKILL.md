@@ -62,7 +62,9 @@ With all tasks committed, dispatch one `ultramarine:reviewer`. Add `ultramarine:
 - the criteria, copied
 - the accepted decisions, copied: approach and assumptions
 
-A criterion with no test, unless its row names an observation, or with a finding against it, is a BLOCKER that stops the delivery like any other blocker. Leave out how the work went. Log the verdict and the notes, which cause no work. Fix any blockers in one round, run the checks and commit. Then send the reviewer that raised each one only that blocker and the diff of the fix. There is no second round. If the review cannot run, log that and tell the user.
+A criterion with no test, unless its row names an observation, or with a finding against it, is a BLOCKER that stops the delivery like any other blocker. Leave out how the work went. Log the verdict and the notes, which cause no work. Fix any blockers in one round, each in every form its input can take, by the simplest rule that covers them all, not only the examples given; run the checks and commit. Then send the reviewer that raised each one only that blocker and the diff of the fix, asking whether it is solved and, if not, which input still breaks it, whether ordinary use brings that input and who gains from it.
+
+There is no second round of your own. What is still not solved is a blocker that remains, with one exception: when that reviewer says that only an input someone would have to build on purpose still breaks it, and that nobody gains data, money or access that is not theirs, it is no blocker: mark the criterion `partial`, with the input and the harm in its evidence, and go on. If the review cannot run, log that and tell the user.
 
 ## Result
 
@@ -82,6 +84,12 @@ Commit the Mission file and, unless you must stop, invoke `ultramarine:finish`.
 - A criterion or the scope must change, even if nothing has failed.
 - A blocker remains after the correction round. Fill the Result first.
 
-Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" state "<file>" stopped`, log the reason or blocker, and commit the Mission file without failing code. Tell the user what each attempt showed, the cause and the options. The way on is `ultramarine:plan` and a new sign-off.
+Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" state "<file>" stopped`, log the reason or blocker, and commit the Mission file without failing code. Tell the user what each attempt showed, the cause and the options. The way on is *Correction the user asks for*, or `ultramarine:plan` and a new sign-off.
 
 A person who gives their name can also accept a remaining blocker: log who accepted what, mark the affected criterion `partial`, commit, and invoke `ultramarine:finish`.
+
+## Correction the user asks for
+
+When, after a stop or the delivery, the user asks for what a signed criterion already promises, a remaining blocker included, it needs no new sign-off: leave everything above the marker as it is, log who asked and for what, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" state "<file>" executing`, do one round, as in *Review once*, update the Result and invoke `ultramarine:finish`.
+
+A new ability, another criterion or scope, or a fix that costs something the user asked for goes to `ultramarine:plan`. So does a file the script refuses to send back.

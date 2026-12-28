@@ -13,7 +13,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/skills/security-guard/checklist.md` and apply only t
 
 A `BLOCKER` has a path you can describe: who does what, and what they get. A weakness without such a path is a `NOTE`. An accepted decision that opens such a path is still a blocker, because the person who accepted it may not have seen the risk. What you checked and found right is not a `NOTE`: leave it out.
 
-If you are asked to check a correction, look only at the blockers listed.
+If you are asked to check a correction, look only at the blockers listed. If not, which input still breaks it, does ordinary use bring that input, and who gains from it?
 
 One line per finding, then the verdict alone on the last line, `BLOCK` only if there is a blocker:
 

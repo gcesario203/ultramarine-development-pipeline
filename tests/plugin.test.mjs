@@ -682,3 +682,28 @@ test('the number the user gave is the requirement, and a margin of its own is on
   const result = section(skillText('execute'), '## Result');
   assert.match(result, /A tighter margin of your own, or a number nobody gave, fails no test, leaves no criterion `partial` and stops nothing: report what was measured beside it/);
 });
+
+test('a gap is closed whole in one round, and the rare case left is told, not asked', () => {
+  const review = section(skillText('execute'), '## Review once');
+  assert.match(review, /each in every form its input can take, by the simplest rule that covers them all, not only the examples given/);
+  assert.match(review, /asking whether it is solved and, if not, which input still breaks it, whether ordinary use brings that input and who gains from it/);
+  assert.match(review, /no second round of your own/);
+  assert.match(review, /when that reviewer says that only an input someone would have to build on purpose still breaks it, and that nobody gains data, money or access that is not theirs, it is no blocker: mark the criterion `partial`, with the input and the harm in its evidence, and go on/);
+  assert.match(section(skillText('finish'), '## Close'), /one left `partial` as a rare case by `ultramarine:execute`'s \*Review once\* is told, never asked/);
+  for (const name of ['reviewer', 'security-reviewer']) assert.match(agents.find((one) => one.name === name).text, /If not, which input still breaks it, does ordinary use bring that input, and who gains from it\?/, name);
+});
+
+test('what the user asks for and already signed is corrected without a new sign-off', () => {
+  const again = section(skillText('execute'), '## Correction the user asks for');
+  assert.match(again, /after a stop or the delivery/);
+  assert.match(again, /what a signed criterion already promises/);
+  assert.match(again, /no new sign-off/);
+  assert.match(again, /leave everything above the marker as it is/);
+  assert.match(again, /log who asked and for what/);
+  assert.match(again, /state "<file>" executing/);
+  assert.match(again, /one round, as in \*Review once\*/);
+  assert.match(again, /A new ability, another criterion or scope, or a fix that costs something the user asked for goes to `ultramarine:plan`/);
+  assert.match(section(skillText('execute'), '## When to stop'), /\*Correction the user asks for\*, or `ultramarine:plan` and a new sign-off/);
+  assert.match(skillText('finish'), /asks for what a signed criterion already promises\*\*: invoke `ultramarine:execute`, \*Correction the user asks for\*/);
+  assert.match(skillText('start'), /`stopped`:[^\n]*\*Correction the user asks for\*/);
+});

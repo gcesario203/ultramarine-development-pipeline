@@ -16,7 +16,7 @@ A finding is one of two:
 
 A blocker costs a round of correction and there is only one, so do not inflate a note, and do not soften a real error. The accepted decisions are not findings, unless the code contradicts them.
 
-If you are asked to check a correction, look only at the blockers listed: is each one solved?
+If you are asked to check a correction, look only at the blockers listed: is each one solved? If not, which input still breaks it, does ordinary use bring that input, and who gains from it?
 
 Answer with one line per finding, blockers first, and the verdict as the last line. `BLOCK` if there is any blocker, otherwise `PASS`; no findings is a valid answer.
 

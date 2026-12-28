@@ -57,7 +57,7 @@ To resume:
 
 - `draft`: `ultramarine:define` if the criteria are incomplete or `route: full` has no plan, otherwise `ultramarine:plan`
 - `approved` or `executing`: `ultramarine:execute`, even if every criterion has a result
-- `stopped`: `ultramarine:finish` if the Log says a named person accepted the blocker. Otherwise say why it stopped. Then `ultramarine:plan` and a new sign-off or, if a blocker remained after the review, `ultramarine:execute`, which records a named person's acceptance
+- `stopped`: `ultramarine:finish` if the Log says a named person accepted the blocker. Otherwise say why it stopped. Then `ultramarine:execute`, *Correction the user asks for*, `ultramarine:plan` and a new sign-off or, if a blocker remained after the review, `ultramarine:execute`, which records a named person's acceptance
 
 If the newest Mission is `done` or `partial` and no Log says whether defects appeared after that delivery, ask once, in the new Mission's first message that asks something, outside its question limit. Once the new file exists, log the answer there, never in the old one:
 

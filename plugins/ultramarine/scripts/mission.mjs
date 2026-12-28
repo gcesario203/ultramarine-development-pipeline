@@ -80,7 +80,8 @@ export function log(text, { entry, date }) {
 }
 
 // Rewrites only the `state:` line of the frontmatter, keeping its line ending. It never stands in for a sign-off:
-// `approved` comes only from `approve`, `executing` only follows it, and `done` or `partial` only follow execution:
+// `approved` comes only from `approve`; `executing` only follows it, or a Mission that stopped or closed and whose signed plan is unchanged,
+// for a correction the user asked for; and `done` or `partial` only follow execution:
 // from `executing`, from `stopped` (a person accepted the remaining blocker) or from a closed state (a pending check came back).
 export function setState(text, state) {
   if (!STATES.includes(state)) throw new Error(`unknown state "${state ?? ''}": use ${STATES.join(', ')}`);
@@ -90,7 +91,8 @@ export function setState(text, state) {
   const front = text.match(FRONTMATTER)[0];
   if (!/^state:/m.test(front)) throw new Error('no state line in the frontmatter');
   const current = parse(text).meta.state;
-  if (state === 'executing' && !OPEN_STATES.includes(current))
+  const signed = () => ['stopped', ...CLOSED].includes(current) && !gate(text.replace(/^state:.*$/m, 'state: approved')).length;
+  if (state === 'executing' && !OPEN_STATES.includes(current) && !signed())
     throw new Error(`state "${current}" cannot become executing: it needs a new sign-off (ultramarine:plan)`);
   if (CLOSED.includes(state) && !['executing', 'stopped', ...CLOSED].includes(current))
     throw new Error(`state "${current}" cannot become ${state}: only a Mission that went through execution closes`);

@@ -585,7 +585,7 @@ test('inside a Mission a fix that could refuse who uses the project today is the
 
 test('a record completed or changed by a later one points to it', () => {
   const requirements = readFileSync(join(ROOT, '..', '..', 'docs', 'fredo', 'ultramarine-pipeline', 'requirements.md'), 'utf8').split(/\r?\n/);
-  for (const [from, to] of [['Q54', 'Q64'], ['Q56', 'Q65'], ['Q61', 'Q67'], ['Q63', 'Q68'], ['Q64', 'Q66'], ['Q65', 'Q67']]) {
+  for (const [from, to] of [['Q54', 'Q64'], ['Q56', 'Q65'], ['Q61', 'Q67'], ['Q63', 'Q68'], ['Q64', 'Q66'], ['Q65', 'Q67'], ['Q35', 'Q69']]) {
     assert.match(requirements.find((line) => line.startsWith(`- ${from} `)) ?? '', new RegExp(`na ${to}$`));
     assert.ok(requirements.some((line) => line.startsWith(`- ${to} `)), to);
   }
@@ -617,20 +617,21 @@ test('the plan and the Patrol correct by the same rule as a recommendation', () 
 });
 
 test('a fact the result depends on is asked again at the sign-off, and what is delivered works without it', () => {
-  const rule = section(questionsText, '### How it enters the Mission file').split('\n').find((line) => line.startsWith('- **Fact still missing that the result depends on**')) ?? '';
-  assert.match(rule, /not answered, answered only in part or never asked, without which the result is wrong or does not work in ordinary use: `Unanswered: \(ask again\)`/);
-  assert.match(rule, /Every sign-off request asks for exactly what is missing until the user answers, "I do not know" included, or signs without answering/);
-  assert.match(rule, /the value you will use otherwise, which respects what they did answer, and what goes wrong if it is another/);
-  assert.match(rule, /Build with that value: never leave it for someone to set before the first use/);
-  assert.match(rule, /This is not a round/);
-  assert.match(rule, /Only a secret, or an identifier that someone else issued, such as an account number, gets no value; being unsure of a value is not this case/);
-  assert.match(rule, /Say then what will not work until it is set, keep the rest working, and never ask for the secret itself/);
-  assert.match(questionsText, /^- \*\*Fact not answered\*\*, when the next line does not apply/m);
-  assert.match(questionsText, /`Unanswered: \(new\)` for a fact the result does not depend on/);
-  assert.match(questionsText, /^- \*\*Fact answered with "I do not know"\*\*[^\n]*If the result depends on it, build with that value, as the line on `\(ask again\)` says/m);
+  const entries = section(questionsText, '### How it enters the Mission file');
+  const rule = entries.split('\n').find((line) => line.startsWith('- **Fact still missing that the result depends on**')) ?? '';
+  assert.match(rule, /not answered, answered only in part or never asked, without which the result is wrong or does not work in ordinary use: `Unanswered: \(ask again\)` under Assumptions/);
+  assert.match(rule, /Every sign-off request asks for exactly what is missing, which is not a round, until the user answers, "I do not know" included, or signs without answering: then the marker stays, and it is not asked again/);
+  assert.match(rule, /The request says the value you will use otherwise, which respects what they did answer, and what goes wrong if it is another/);
+  assert.match(rule, /Build with that value: never leave it for someone to set before the first use\. The delivery says it again/);
+  assert.match(entries, /^  - Only a secret, or a value that points to a real account, person, e-mail or web address and that nothing you read gives, gets no value; being unsure of any other value is not this case/m);
+  assert.match(entries, /Say then what will not work until it is set, keep the rest working, and never ask for the secret itself/);
+  assert.match(entries, /^- \*\*Fact not answered\*\*, when the next line does not apply/m);
+  assert.match(entries, /`Unanswered: \(new\)` for a fact the result does not depend on/);
+  assert.match(entries, /^- \*\*Fact answered with "I do not know"\*\*[^\n]*If the result depends on it, build with that value, as the line on `\(ask again\)` says/m);
   const plan = skillText('plan');
   assert.match(plan, /^1\. At the top, [^\n]*each `\(ask again\)` as a direct question/m);
-  assert.match(plan, /Set apart, beyond the top, each `Decision:`, which the user decides by signing, each `Unanswered:`, still open/);
+  assert.match(plan, /Set apart, unless named above, each `Decision:`, which the user decides by signing, each `Unanswered:`, still open/);
   assert.match(plan, /^5\. Ask the \*\*name\*\* of who approves/m);
+  assert.match(plan, /^- \*\*A change\*\*, a fact's value included, or one you made after showing the plan: edit it, show what changed and ask again/m);
   assert.match(section(skillText('finish'), '## Report'), /each fact the result depends on that is still `\(ask again\)` or got "I do not know", with the value used, or what does not work until it is set, and where to change it/);
 });

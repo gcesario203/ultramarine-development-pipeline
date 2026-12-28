@@ -597,3 +597,14 @@ test('each finding of a review says where it is and how to see it', () => {
   assert.match(review, /something missing[^.\n]*where it should be/);
   assert.match(review, /the input or steps[^.\n]*what happens and what should/);
 });
+
+test('a correction keeps what was asked before it, and still closes a real hole', () => {
+  const how = section(questionsText, '## How to ask');
+  assert.match(how, /would cost something the user asked for, recommend what keeps both/);
+  assert.match(how, /leave open only the rare case, and say what would have to happen for it/);
+  assert.match(how, /Never give up the ordinary case/);
+  assert.match(how, /nor narrow a format the project leaves free/);
+  assert.match(how, /only another system or team can close is told, and built only if the user asks/);
+  assert.match(how, /reaches what is not theirs is no rare case: recommend closing it/);
+  assert.match(how, /A recommendation never drops information/);
+});

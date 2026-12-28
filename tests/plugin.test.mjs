@@ -585,7 +585,7 @@ test('inside a Mission a fix that could refuse who uses the project today is the
 
 test('a record completed or changed by a later one points to it', () => {
   const requirements = readFileSync(join(ROOT, '..', '..', 'docs', 'fredo', 'ultramarine-pipeline', 'requirements.md'), 'utf8').split(/\r?\n/);
-  for (const [from, to] of [['Q54', 'Q64'], ['Q56', 'Q65'], ['Q61', 'Q67'], ['Q63', 'Q68'], ['Q64', 'Q66'], ['Q65', 'Q67'], ['Q35', 'Q69'], ['Q67', 'Q71']]) {
+  for (const [from, to] of [['Q54', 'Q64'], ['Q56', 'Q65'], ['Q61', 'Q67'], ['Q63', 'Q68'], ['Q64', 'Q66'], ['Q65', 'Q67'], ['Q35', 'Q69'], ['Q67', 'Q71'], ['Q70', 'Q72'], ['Q71', 'Q75']]) {
     assert.match(requirements.find((line) => line.startsWith(`- ${from} `)) ?? '', new RegExp(`na ${to}$`));
     assert.ok(requirements.some((line) => line.startsWith(`- ${to} `)), to);
   }

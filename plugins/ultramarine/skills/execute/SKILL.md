@@ -26,7 +26,7 @@ If the Mission has no branch yet (`working tree`, or a branch whose name does no
 
 If it has one, uncommitted changes in the files of an unfinished task are interrupted work: build on them. If the state is `approved`, the plan was signed again: empty the old Result and run the command of step 3 above.
 
-Others outside `docs/ultramarine` are the user's: leave them or, if in the way, say which and stop.
+Other changes outside `docs/ultramarine` are the user's: leave them or, if in the way, say which and stop.
 
 A task is done when committed; do not redo it. Failures, new routes, reviews and correction rounds count only if they come after the last `sign-off:` or `correction asked:` line. After a `correction asked:` line, the work is that correction: it is done when its fix and the review of that fix are logged. If all are done, run only the reviews missing after that line; with none, and no blocker left, go to the Result.
 

@@ -16,7 +16,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" list
 node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" gate "<file>"
 ```
 
-If the gate, run from the root, fails or cannot run, change no code, say which sign-off is missing or stale, and point to `ultramarine:plan`; if `stopped`, give the choices under "When to stop". If only the state fails and the user asks for what a signed criterion already promises, go to *Correction the user asks for*. A sign-off older than the plan, by the Log or this conversation, is missing too. Never repair the approval yourself.
+If the gate, run from the root, fails or cannot run, change no code, say which sign-off is missing or stale, and point to `ultramarine:plan`; if `stopped`, give the choices under "When to stop". If only the state fails and the user asks for what a signed criterion already promises, go to *Correction the user asks for*. A sign-off older than the plan, by the Log or this conversation, is missing too. Never repair it yourself.
 
 If the Mission has no branch yet (`working tree`, or a branch whose name does not end with the slug), in this order, before any code:
 

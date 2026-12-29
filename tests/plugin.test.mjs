@@ -684,6 +684,15 @@ test('the number the user gave is the requirement, and a margin of its own is on
   assert.match(result, /A tighter margin of your own, or a number nobody gave, fails no test, leaves no criterion `partial` and stops nothing: report what was measured beside it/);
 });
 
+test('closing a hole does not stop what is in use while another way closes it', () => {
+  const how = section(questionsText, '## How to ask');
+  assert.match(how, /A way that stops what people or another system use today, or breaks a written contract they follow, is recommended only when no other way closes it/);
+  assert.match(how, /that also counts one outside this project that cannot be checked from here/);
+  assert.match(how, /who must do it, how to check it, and what anyone can do until then/);
+  assert.match(readFileSync(join(ROOT, '..', '..', 'docs', 'fredo', 'ultramarine-pipeline', 'requirements.md'), 'utf8'), /^- Q67 .*completada na Q79 e na Q71\r?$/m);
+  assert.match(skillText('security-guard'), /in the way that refuses the fewest people, and never one that stops what is in use while another closes it/);
+});
+
 test('a gap is closed whole in one round, and the rare case left is told, not asked', () => {
   const review = section(skillText('execute'), '## Review once');
   assert.match(review, /each in every form its input can take, by the simplest rule that covers them all, not only the examples given/);

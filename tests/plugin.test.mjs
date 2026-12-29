@@ -586,8 +586,8 @@ test('inside a Mission a fix that could refuse who uses the project today is the
 
 test('a record completed or changed by a later one points to it', () => {
   const requirements = readFileSync(join(ROOT, '..', '..', 'docs', 'fredo', 'ultramarine-pipeline', 'requirements.md'), 'utf8').split(/\r?\n/);
-  for (const [from, to] of [['Q54', 'Q64'], ['Q56', 'Q65'], ['Q61', 'Q67'], ['Q63', 'Q68'], ['Q64', 'Q66'], ['Q65', 'Q67'], ['Q35', 'Q69'], ['Q67', 'Q71'], ['Q70', 'Q72'], ['Q71', 'Q75'], ['Q4', 'Q74']]) {
-    assert.match(requirements.find((line) => line.startsWith(`- ${from} `)) ?? '', new RegExp(`na ${to}$`));
+  for (const [from, to] of [['Q54', 'Q64'], ['Q56', 'Q65'], ['Q61', 'Q67'], ['Q63', 'Q68'], ['Q64', 'Q66'], ['Q65', 'Q67'], ['Q35', 'Q69'], ['Q67', 'Q71'], ['Q67', 'Q79'], ['Q70', 'Q72'], ['Q71', 'Q75'], ['Q4', 'Q74']]) {
+    assert.match(requirements.find((line) => line.startsWith(`- ${from} `)) ?? '', new RegExp(`na ${to}(?: e na Q\\d+)*$`));
     assert.ok(requirements.some((line) => line.startsWith(`- ${to} `)), to);
   }
 });
@@ -686,11 +686,11 @@ test('the number the user gave is the requirement, and a margin of its own is on
 
 test('closing a hole does not stop what is in use while another way closes it', () => {
   const how = section(questionsText, '## How to ask');
-  assert.match(how, /A way that stops what people or another system use today, or breaks a written contract they follow, is recommended only when no other way closes it/);
+  assert.match(how, /For a hole through which someone reaches what is not theirs, a way that stops what people or another system use today, or breaks a written contract they follow, is recommended only when no other way closes it/);
   assert.match(how, /that also counts one outside this project that cannot be checked from here/);
-  assert.match(how, /who must do it, how to check it, and what anyone can do until then/);
-  assert.match(readFileSync(join(ROOT, '..', '..', 'docs', 'fredo', 'ultramarine-pipeline', 'requirements.md'), 'utf8'), /^- Q67 .*completada na Q79 e na Q71\r?$/m);
-  assert.match(skillText('security-guard'), /in the way that refuses the fewest people, and never one that stops what is in use while another closes it/);
+  assert.match(how, /who must do it, how to check it, and what anyone can do until then: all three with the recommendation, under Assumptions and again in the delivery/);
+  assert.match(section(skillText('finish'), '## Report'), /each hole left for someone outside this project to close, with who must do it, how to check it and what anyone can do until then, as Assumptions says/);
+  assert.match(skillText('security-guard'), /in the way that refuses the fewest people, and, when someone reaches what is not theirs, never one that stops what is in use while another closes it/);
 });
 
 test('a gap is closed whole in one round, and the rare case left is told, not asked', () => {
@@ -746,7 +746,7 @@ test('a protection is taken out to see its test fail, before the task is committ
   assert.match(step, /see its test fail/);
   // The task is not committed yet: git would throw the work away with the protection.
   assert.match(step, /put it back by hand, never with git/);
-  assert.match(step, /\(in `chapter` mode, only while no marine works\)/);
+  assert.match(step, /\(in `chapter` mode, wait until no marine works\)/);
   assert.match(step, /If it still passes, correct the test/);
   assert.ok(tasks.indexOf('take the protection out') < tasks.indexOf('Commit only the files of that task'), 'before the commit');
   assert.match(tasks, /Log it, with what the check printed and which test failed without which protection/);
@@ -770,4 +770,8 @@ test('a large Mission is offered a division once, and the name alone keeps it wh
   assert.match(rule, /own draft Mission file[^.\n]*criteria, tasks and decisions/);
   assert.match(rule, /ask for the sign-off of the first again/);
   assert.match(skillText('plan'), /^2\. [^\n]*questions\.md` and its \*Dividing a large Mission\*/m);
+  assert.match(rule, /Before that request, write under Assumptions that the division was offered: a Mission with that line is not offered it again/);
+  assert.match(rule, /under Assumptions, the part it depends on/);
+  assert.match(rule, /The parts are Missions, not a Campaign: write no index/);
+  assert.match(rule, /signs it whole, in the mode recommended for the whole/);
 });

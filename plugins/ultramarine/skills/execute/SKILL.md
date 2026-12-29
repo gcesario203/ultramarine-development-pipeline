@@ -24,7 +24,7 @@ If the Mission has no branch yet (`working tree`, or a branch whose name does no
 2. Create the branch from the plan's `Base:` or, without one, from the default branch. Its name ends with the slug (the file name without the date), after this project's prefix. If you cannot, stop and say so.
 3. Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" state "<file>" executing` and commit the Mission file alone.
 
-If it has one, uncommitted changes in the files of an unfinished task are interrupted work: build on them. If the state is `approved`, the plan was signed again: empty the old Result and run the command of step 3 above.
+If it has one, uncommitted changes in the files of an unfinished task are interrupted work: check and build on them. If the state is `approved`, the plan was signed again: empty the old Result and run the command of step 3.
 
 Other changes outside `docs/ultramarine` are the user's: leave them or, if in the way, say which and stop.
 
@@ -40,20 +40,20 @@ EOF
 
 ## Tasks
 
-In `individual` mode, do the tasks yourself. In `chapter` mode, dispatch `ultramarine:marine`, up to 3 at once, each with a task whose dependencies are committed and files no other marine has. Give each its task, criteria, files and check command. Pass the model of the tier: `light` haiku, `standard` sonnet, `strong` opus, unless `docs/ultramarine/recon.md` says otherwise. Without a map, create none: take the commands from the criteria and the project.
+In `individual` mode, do them yourself. In `chapter` mode, dispatch `ultramarine:marine`, up to 3 at once, each with a task whose dependencies are committed and files no other marine has. Give each its task, criteria, files and check command. Pass the model of the tier: `light` haiku, `standard` sonnet, `strong` opus, unless `docs/ultramarine/recon.md` says otherwise. Without a map, create none: take the commands from the criteria and the project.
 
-With `route: direct`, before the code of each task, name the choices the Mission file leaves open. If the signer could fairly say the result is not what they approved, the choice is theirs: stop as below and ask it as *How to ask* in `${CLAUDE_PLUGIN_ROOT}/references/questions.md` says. Otherwise do as the project does, log the choice and go on.
+With `route: direct`, before the code of each task, name the choices the Mission file leaves open. If the signer could fairly say the result is not what they approved, the choice is theirs: stop as below and ask it as *How to ask* in `${CLAUDE_PLUGIN_ROOT}/references/questions.md` says. Otherwise do as the project does and log the choice.
 
 For each task:
 
 1. Run its check yourself and read the diff. Undo only what a marine edited outside its files.
-2. For a criterion on what must never happen, a lock or an order, or what a log or message says, take the protection out, see its test fail, and put it back by hand, never with git (in `chapter` mode, only while no marine works). If it still passes, correct the test.
+2. For a criterion on what must never happen, a lock or an order, or what a log or message says, take the protection out, see its test fail, and put it back by hand, never with git (in `chapter` mode, wait until no marine works). If it still passes, correct the test.
 3. Log it, with what the check printed and which test failed without which protection.
 4. Commit only the files of that task and the Mission file, with the task ID in the message.
 
 Write in `models` which model did it.
 
-Log each failure: a check that does not pass once the task was considered ready, a marine's included. One that cannot run here is not a failure: log it and go on. After two in a row on a task, find and log the cause, and take one new route inside the approved scope.
+Log each failure: a check that does not pass once the task was considered ready, a marine's included. One that cannot run here is no failure: log it and go on. After two in a row on a task, find and log the cause, and take one new route inside the approved scope.
 
 ## Review once
 
@@ -74,7 +74,7 @@ Fill the Result, one row per criterion, from the final code; a run that proves s
 
 - **Status**: `resolved`, `partial` or `failed`; in Portuguese, `resolvido`, `parcial` or `falhou`.
 - **Evidence**: a command and what it printed, or something you observed.
-- **A criterion of size, time or rate**: its evidence is a test or script in the repository, run at the criterion's size, and what it printed. A measurement by a file outside the repository leaves it `partial`. A tighter margin of your own, or a number nobody gave, fails no test, leaves no criterion `partial` and stops nothing: report what was measured beside it.
+- **A criterion of size, time or rate**: its evidence is a test or script in the repository, run at the criterion's size, and what it printed. A measurement by a file outside the repository may be reported, but leaves it `partial`. A tighter margin of your own, or a number nobody gave, fails no test, leaves no criterion `partial` and stops nothing: report what was measured beside it.
 
 What could not run here, or needs a person, is `partial`: say what is missing and how to check it. A remaining blocker means not `resolved`.
 
@@ -83,7 +83,7 @@ Commit the Mission file and, unless you must stop, invoke `ultramarine:finish`.
 ## When to stop
 
 - The new route failed too.
-- A criterion or the scope must change, even if nothing has failed.
+- A criterion or the scope must change, even if nothing failed.
 - A blocker remains after the correction round. Fill the Result first.
 
 Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" state "<file>" stopped`, log the reason or blocker, and commit the Mission file without failing code. Tell the user what each attempt showed, the cause and the ways on: *Correction the user asks for*; `ultramarine:plan` and a new sign-off; or, for a blocker, a person who gives their name accepts it.

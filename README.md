@@ -113,18 +113,18 @@ São 7 textos curtos em `plugins/ultramarine/skills/system-design/references/`, 
 
 ## 📊 Vale a pena?
 
-Depende do pedido. Medimos a 1.2.7 contra o Claude puro em quatro casos, conduzidos pelo Sonnet 5.6, em dezembro de 2026. Os números são médias:
+Depende do pedido. Medimos a 1.2.8 contra o Claude puro em quatro casos, conduzidos pelo Sonnet 5.6, em dezembro de 2026. Os números são médias:
 
 | Caso | Testes escondidos<br>Ultramarine × puro | Qualidade<br>Ultramarine × puro | Custo |
 |---|---|---|---|
-| Pontuação de fraude | **10,5** × 7,5 de 11 | **9** × 7,3 de 12 | 7× |
-| Visualizador de JSON | **9** × 8 de 9 | **12** × 9,3 de 14 | 8× |
-| Horários de cardápio | 9 × 9 de 10 | 9 × **9,5** de 12 | 4× |
-| Revisão de uma tarefa | **4** × 3,5 de 5 | **12** × 11,3 de 12 | 1,6× |
+| Pontuação de fraude | **10,5** × 7,5 de 11 | **8,8** × 7,3 de 12 | 7× |
+| Visualizador de JSON | **9** × 8 de 9 | **13,5** × 9,3 de 14 | 9× |
+| Horários de cardápio | **9,3** × 9 de 10 | 9,5 × 9,5 de 12 | 4× |
+| Revisão de uma tarefa | **4** × 3,5 de 5 | **12** × 11,3 de 12 | 1,8× |
 
 **Use** quando as regras do negócio estão na sua cabeça e um erro sai caro. **Não use** para o que é pequeno e já está claro: o Claude puro resolve por menos.
 
-> São só duas a quatro execuções por caso, e as versões foram ajustadas olhando para estes mesmos casos. Leia como indício, não como garantia. O registro completo dessa medição ainda não está nesta branch. O defeito mais constante da 1.2.7 é escrever código a mais.
+> São só duas a quatro execuções por caso, e as versões foram ajustadas olhando para estes mesmos casos. Leia como indício, não como garantia. Em "Horários de cardápio", valem as quatro execuções feitas depois de corrigir um defeito que, antes, deixou uma entrega com 1 de 10. O texto da versão ainda mudou depois dessas medições. O [registro completo](docs/benchmarks/2026-12-29-versao-1.2.8.md) conta isso e o que não melhorou: ele ainda escreve código a mais com frequência.
 
 ## 🎭 Roleplay
 

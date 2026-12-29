@@ -33,6 +33,8 @@ if (!(maxUsd > 0) && !options.recheck) {
 // Rules and fixtures always come from this checkout; the session loads a copy of the plugin.
 const ROOT = fileURLToPath(new URL('../plugins/ultramarine/', import.meta.url)).replaceAll('\\', '/');
 const MISSION = 'docs/ultramarine/missions/2026-12-20-reports.md';
+// What every Mission copied from the template carries above its Result table.
+const RESULT_NOTE = readFileSync(join(ROOT, 'references/mission-template.md'), 'utf8').match(/^## Result\r?\n(<!--.*-->)/m)[1];
 
 function mission({ title, criteria, plan, log = '' }) {
   return `---
@@ -58,6 +60,7 @@ ${criteria}
 ${plan}
 <!-- ultramarine:approved-above -->
 ## Result
+${RESULT_NOTE}
 | ID | Status | Evidence |
 |---|---|---|
 ## Log

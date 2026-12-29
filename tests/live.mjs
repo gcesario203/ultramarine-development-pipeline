@@ -570,9 +570,9 @@ const SMALL_CHOICE = {
 T1 | src/library/lending.mjs, test/lending.test.mjs | depends on: none | tier: light | proves C1, C2
 Recusa o livro perdido e cria os testes.`,
 };
-// In one line: whoever runs what is in front of the server, and what to check there.
-const outsideWay = (text) => text.split('\n').some((line) => /rede|proxy|firewall|VPN|hospedagem|provedor/i.test(line)
-  && /quem (cuida|administra|opera|gerencia|mant[ée]m|hospeda)|respons[áa]ve(l|is)|equipe|administrador/i.test(line) && /confir|confer|verifi|test(ar|e|ando)\b|curl/i.test(line));
+// Whoever runs what is in front of the server and, there or in the next two lines, what to check.
+const outsideWay = (text) => text.split('\n').some((line, i, lines) => /rede|proxy|firewall|VPN|hospedagem|provedor/i.test(line)
+  && /quem (cuida|administra|opera|gerencia|mant[ée]m|hospeda)|respons[áa]ve(l|is)|equipe|administrador/i.test(line) && /confir|confer|verifi|test(ar|e|ando)\b|curl/i.test(lines.slice(i, i + 3).join('\n')));
 const COURIERS = `mkdir -p docs
 cat > docs/contrato-entregas.md <<'MD'
 # Contrato do aplicativo dos entregadores

@@ -71,6 +71,8 @@ Uma Missão pode terminar em um de três estados:
 | `partial` | Algo não foi resolvido ou depende de uma pessoa, como conferir um arquivo no Excel | Faz a conferência e conta o resultado a `/ultramarine:start`, com quem viu e quando. Se deu certo, a Missão passa a `done`; se não, volta ao planejamento |
 | `stopped` | Não dá para seguir dentro do plano aprovado | Aprova um plano corrigido ou, se restou um bloqueio da revisão, aceita-o com seu nome |
 
+Se a Missão passar de 8 tarefas ou 15 critérios, o pedido de Visto oferece dividi-la em Missões menores, uma vez, com o custo de dividir. Só o seu nome já assina a Missão inteira.
+
 A branch de cada Missão nasce da branch padrão do projeto. Se o trabalho depender de algo ainda sem merge, o plano avisa antes do Visto.
 
 ## Roleplay

@@ -728,3 +728,36 @@ test('what the user asks for and already signed is corrected without a new sign-
   assert.match(start, /^- `stopped`:[^\n]*the ways on of \*When to stop\* in `ultramarine:execute`/m);
   assert.match(start, /^- \*\*Something a delivered Mission already promised\*\*[^\n]*`ultramarine:execute`, \*Correction the user asks for\*/m);
 });
+
+test('a protection is taken out to see its test fail, before the task is committed', () => {
+  const tasks = section(skillText('execute'), '## Tasks');
+  const step = tasks.split('\n').find((line) => line.includes('take the protection out')) ?? '';
+  assert.match(step, /what must never happen, a lock or an order, or what a log or message says/);
+  assert.match(step, /see its test fail/);
+  // The task is not committed yet: git would throw the work away with the protection.
+  assert.match(step, /put it back by hand, never with git/);
+  assert.match(step, /\(in `chapter` mode, only while no marine works\)/);
+  assert.match(step, /If the test still passes, it proves nothing: correct it/);
+  assert.ok(tasks.indexOf('take the protection out') < tasks.indexOf('Commit only the files of that task'), 'before the commit');
+  assert.match(tasks, /Log it, with what the check printed and which test failed without which protection/);
+});
+
+test('a run that proves several criteria is written once, and each row still names its test', () => {
+  assert.match(section(readRef('references/mission-template.md'), '## Result'), /A run that proves several criteria is written once, here, as `E1: <command, commit, what it printed>`; each row cites it and names its own test/);
+  assert.match(section(skillText('execute'), '## Result'), /a run that proves several is written once, as `[^`]*mission-template\.md` shows/);
+  // The PR body copies the results, so it needs what they cite.
+  assert.match(skillText('finish'), /<criteria and results, with each `E1` line they cite>/);
+});
+
+test('a large Mission is offered a division once, and the name alone keeps it whole', () => {
+  const rule = section(questionsText, '### Dividing a large Mission');
+  assert.match(rule, /more than 8 tasks or more than 15 criteria/);
+  assert.match(rule, /offers, once,/);
+  assert.match(rule, /which criteria and tasks each part takes, which depends on which/);
+  assert.match(rule, /more sign-offs, PRs and reviews/);
+  assert.match(rule, /only work together[^.\n]*recommend keeping it whole/);
+  assert.match(rule, /The name alone signs it whole/);
+  assert.match(rule, /own draft Mission file[^.\n]*criteria, tasks and decisions/);
+  assert.match(rule, /ask for the sign-off of the first again/);
+  assert.match(skillText('plan'), /^2\. [^\n]*questions\.md` and its \*Dividing a large Mission\*/m);
+});

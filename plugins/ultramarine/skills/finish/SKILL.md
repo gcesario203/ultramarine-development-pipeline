@@ -80,7 +80,7 @@ If a Lesson would help any project, show the user a text for Ultramarine, withou
 
 ```bash
 gh pr create --base <base> --title "<title>" --body-file - <<'PR_BODY_END'
-<criteria and results>
+<criteria and results, with each `E1` line they cite>
 PR_BODY_END
 ```
 

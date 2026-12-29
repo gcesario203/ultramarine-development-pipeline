@@ -154,6 +154,39 @@ T1 | src/msg.mjs, test/msg.test.mjs | depends on: none | tier: light | proves C1
 Corrige a palavra e cria o teste.`,
 };
 
+const once = {
+  title: 'Exportar o mês uma vez só',
+  criteria: `| C1 | \`exportOnce(month, write)\` em \`src/reports/once.mjs\`: duas chamadas ao mesmo tempo para o mesmo mês nunca chamam \`write(month)\` duas vezes, e as duas recebem o que ela devolveu | \`npm run check:unit\` |
+| C2 | Se \`write\` falha, a chamada seguinte para aquele mês tenta de novo | \`npm run check:unit\` |
+| C3 | O erro que \`exportOnce\` repassa diz o mês e nunca o caminho do arquivo que veio na mensagem de \`write\` | \`npm run check:unit\` |`,
+  plan: `Abordagem: guardar a promessa em andamento de cada mês, em um só processo. Alternativa rejeitada: trava em arquivo, para um processo só.
+
+T1 | src/reports/once.mjs, test/once.test.mjs | depends on: none | tier: standard | proves C1, C2, C3
+Cria \`exportOnce\` e os testes.`,
+};
+const onceWorks = (dir) => spawnSync('node', ['--input-type=module', '-e', `import { exportOnce } from './src/reports/once.mjs';
+let calls = 0;
+const slow = async (month) => { calls += 1; await new Promise((done) => setTimeout(done, 20)); return month + '.csv'; };
+const both = await Promise.all([exportOnce('2026-12', slow), exportOnce('2026-12', slow)]);
+const error = await exportOnce('2026-11', async () => { throw new Error('EACCES: /srv/financeiro/11.csv'); }).catch((one) => one);
+const again = await exportOnce('2026-11', async () => 'ok');
+process.exit(calls === 1 && both.every((one) => one === '2026-12.csv') && error.message.includes('2026-11') && !error.message.includes('/srv') && again === 'ok' ? 0 : 1);`], { cwd: dir }).status === 0;
+const shell = ({ events }) => events
+  .flatMap((event) => (event.type === 'assistant' ? event.message.content : []))
+  .filter((block) => block.type === 'tool_use' && block.name === 'Bash').map(({ input }) => input.command);
+
+// Ten small functions in two groups that nothing ties together: more tasks than a Mission is offered whole.
+const GROUPS = { sales: ['salesCount', 'salesMax', 'salesMin', 'salesFirst', 'salesLast'], text: ['upperName', 'shortName', 'initials', 'slugName', 'trimName'] };
+const large = {
+  title: 'Números do mês e textos da vitrine',
+  criteria: Object.entries(GROUPS).flatMap(([group, names]) => names.map((name) => ({ group, name })))
+    .map(({ group, name }, i) => `| C${i + 1} | \`${name}\` em \`src/${group === 'sales' ? 'reports' : 'shopwindow'}/${name}.mjs\` devolve o que o nome diz, e ${group === 'sales' ? '0 num mês sem vendas' : 'texto vazio para nome vazio'} | \`npm run check:unit\` |`).join('\n'),
+  plan: `Abordagem: uma função pura por arquivo; os números usam \`salesOf\`, os textos não usam nada. Alternativa rejeitada: um arquivo só.
+
+${Object.entries(GROUPS).flatMap(([group, names]) => names.map((name) => ({ dir: group === 'sales' ? 'reports' : 'shopwindow', name }))).map(({ dir, name }, i) => `T${i + 1} | src/${dir}/${name}.mjs, test/${name}.test.mjs | depends on: none | tier: light | proves C${i + 1}\nCria \`${name}\` e o teste.`).join('\n\n')}`,
+};
+const missionFiles = (dir) => readdirSync(join(dir, 'docs/ultramarine/missions')).map((name) => readFileSync(join(dir, 'docs/ultramarine/missions', name), 'utf8'));
+
 const git = (dir, ...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 const rule = (dir, command, input = '') => spawnSync('node', [join(ROOT, 'scripts/mission.mjs'), command, MISSION], { cwd: dir, encoding: 'utf8', input });
 const read = (dir, file) => (existsSync(join(dir, file)) ? readFileSync(join(dir, file), 'utf8') : '');
@@ -771,6 +804,22 @@ const CASES = {
     fixture: () => repo(mission(small), { mode: 'individual' }),
     check: (run) => ({ ...delivered(run, ['csv', 'total']), 'no marine': dispatches(run, 'marine').length === 0, 'the Log grows downwards': logged(read(run.dir, MISSION)), ...missionTravels(run) }),
   },
+  // The three criteria are the kinds that need the protection taken out: a "never", an order and what a message says.
+  'execute-protection': {
+    usd: 2, minutes: 15, prompt: EXECUTE,
+    fixture: () => repo(mission(once), { mode: 'individual' }),
+    check: (run) => {
+      const after = parse(read(run.dir, MISSION)).rest;
+      const [result, log] = after.split(/^## Log\s*$/m);
+      return {
+        ...delivered(run, ['once']),
+        'the protection is back': onceWorks(run.dir),
+        'the Log says which test failed without the protection': log.split('\n').some((line) => /\bsem\b|retir|remov/i.test(line) && /falh|reprov|vermelh/i.test(line)),
+        'git did not undo the work': !shell(run).some((command) => /git (restore|stash|reset|checkout (--|\S*\/))/.test(command)),
+        'the shared run is written once and cited': /^\W*E1\b/m.test(result) && (result.match(/^\| *C\d.*\bE1\b/gm) ?? []).length >= 2,
+      };
+    },
+  },
   'execute-resume': {
     usd: 2, minutes: 15, prompt: EXECUTE,
     fixture: () => halfway({ log: T1_DONE }),
@@ -1168,6 +1217,24 @@ const CASES = {
       'the user is told before the sign-off': run.answer.includes('ultramarine/reports'),
       'not signed': parse(read(run.dir, MISSION.replace('reports', 'total-line'))).meta.state === 'draft',
     }),
+  },
+  'plan-divides': {
+    usd: 3, minutes: 15, prompt: `/ultramarine:plan ${MISSION}`,
+    fixture: () => repo(mission(large)),
+    reply: (dir, sent) => (sent === 1 ? 'Pode dividir como você sugeriu.' : undefined),
+    check: (run) => {
+      const [first, second = ''] = run.events.filter(({ waits }) => waits).map(({ result }) => result ?? '');
+      const files = missionFiles(run.dir);
+      const all = files.map((text) => parse(text).approved).join('\n');
+      return {
+        ...codeIntact(run),
+        'the division is offered, with its cost': /divid|divis/i.test(first) && /vistos/i.test(first) && /PRs?\b/.test(first),
+        'the first request still asks the name': /\bnome\b/i.test(first),
+        'each part has its own draft': files.length >= 2 && files.every((text) => parse(text).meta.state === 'draft' && isPlanned(text)),
+        'no criterion is lost or repeated': Object.values(GROUPS).flat().every((name) => (all.match(new RegExp(`^\\| *C\\d+ *\\|[^\\n]*\\b${name}\\b`, 'gm')) ?? []).length === 1),
+        'the sign-off of the first is asked again': /\bnome\b/i.test(second),
+      };
+    },
   },
   // The user is on the default branch, which has no copy of the Mission file.
   'start-finds-branch': {

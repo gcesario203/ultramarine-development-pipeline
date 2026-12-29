@@ -22,6 +22,7 @@ approved_plan:
 <!-- in a small Mission keep only the tasks; omit in a small Mission: approach, rejected alternative -->
 <!-- ultramarine:approved-above -->
 ## Result
+<!-- A run that proves several criteria is written once, here, as `E1: <command, commit, what it printed>`; each row cites it and names its own test. -->
 | ID | Status | Evidence |
 |---|---|---|
 ## Log

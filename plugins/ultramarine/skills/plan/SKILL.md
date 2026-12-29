@@ -7,7 +7,7 @@ description: Planning phase of Ultramarine. Use when a Mission has its criteria 
 
 No code changes in this phase.
 
-Find the Mission: `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" list --all` prints them. If it cannot run, look in `docs/ultramarine/missions/`. If more than one fits, ask. If it is on another branch, switch before editing; if uncommitted changes block that, stop and say which.
+Find the Mission: `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" list --all` prints them. If it cannot run, look in `docs/ultramarine/missions/`. If more than one fits, ask. If on another branch, switch before editing; if uncommitted changes block that, say which and stop.
 
 - **`draft` without a plan**: start here.
 - **`draft` with the plan written**: apply the *Rules* to its criteria and tasks, then start at "Gaps the change opens".
@@ -58,7 +58,7 @@ Doubts that change something go to Assumptions as `${CLAUDE_PLUGIN_ROOT}/referen
 
 ## Review once
 
-Reread the plan as its executor, without this conversation. Does a task prove every criterion? Do independent tasks stay out of each other's files? Is anything missing that would force a guess, or present without a criterion? Fix what you find.
+Reread the plan as its executor, without this conversation. Does a task prove every criterion? Do independent tasks stay out of each other's files? Is anything missing that forces a guess, or without a criterion? Fix it.
 
 ## Gaps the change opens
 
@@ -71,7 +71,7 @@ Recommend `chapter` with 8+ tasks, at least 3 independent, with no common file; 
 In one message (in Portuguese, the sign-off is the Visto), show:
 
 1. At the top, each `(new)` and `(yes only)`, named as such, and each `(ask again)` as a direct question. Then, if `route: direct`, the level, with the reason if it changed, what you understood and the criteria.
-2. The approach, tasks and each gap they close, in a few lines, with the file's path; *What the Mission will not do* of `${CLAUDE_PLUGIN_ROOT}/references/questions.md`.
+2. The approach, tasks and each gap they close, in a few lines, with the file's path; *What the Mission will not do* of `${CLAUDE_PLUGIN_ROOT}/references/questions.md` and its *Dividing a large Mission*.
 3. Each `Technical decision:` line, as the Mission file has it. Every other assumption and risk. Signing accepts them. Set apart, unless named above, each `Decision:`, which the user decides by signing, each `Unanswered:`, still open, and the older problems you found.
 4. What the sign-off authorizes: commits on an own branch, push and PR, unless they leave these out. Name any `Base:`, why, and that a push also publishes its commits. Merge, deploy, publishing, migration of a shared database, data deletion and change of scope are never included.
 5. Ask the **name** of who approves and the mode: `individual`, this session does the tasks one by one; `chapter`, up to 3 agents work in parallel. Recommend one and say the name alone accepts it.

@@ -20,17 +20,17 @@ If the gate, run from the root, fails or cannot run, change no code, say which s
 
 If the Mission has no branch yet (`working tree`, or a branch whose name does not end with the slug), in this order, before any code:
 
-1. Check for uncommitted changes in the files of the tasks: they are the user's: stop and say which.
+1. Uncommitted changes in the files of the tasks are the user's: stop and say which.
 2. Create the branch from the plan's `Base:` or, without one, from the default branch. Its name ends with the slug (the file name without the date), after this project's prefix. If you cannot, stop and say so.
 3. Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" state "<file>" executing` and commit the Mission file alone.
 
-If it has one, uncommitted changes in the files of an unfinished task are interrupted work: check and build on them. If the state is `approved`, the plan was signed again: empty the old Result and run the command of step 3 above.
+If it has one, uncommitted changes in the files of an unfinished task are interrupted work: build on them. If the state is `approved`, the plan was signed again: empty the old Result and run the command of step 3 above.
 
-Other uncommitted changes outside `docs/ultramarine` are the user's: leave them or, if in the way, stop and say which.
+Others outside `docs/ultramarine` are the user's: leave them or, if in the way, say which and stop.
 
 A task is done when committed; do not redo it. Failures, new routes, reviews and correction rounds count only if they come after the last `sign-off:` or `correction asked:` line. After a `correction asked:` line, the work is that correction: it is done when its fix and the review of that fix are logged. If all are done, run only the reviews missing after that line; with none, and no blocker left, go to the Result.
 
-Write every Log entry with this command in the Bash tool, never by editing. Keep `EOF` quoted.
+Write every Log entry with this command in Bash, never by editing. Keep `EOF` quoted.
 
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/scripts/mission.mjs" log "<file>" <<'EOF'
@@ -40,14 +40,14 @@ EOF
 
 ## Tasks
 
-In `individual` mode, do the tasks yourself. In `chapter` mode, dispatch `ultramarine:marine`, up to 3 at once, each with a task whose dependencies are committed and whose files no other marine has. Give each its task, criteria, files and check command. Pass the model of the tier: `light` haiku, `standard` sonnet, `strong` opus, unless `docs/ultramarine/recon.md` says otherwise. Without a map, take the commands from the criteria and the project, and create none.
+In `individual` mode, do the tasks yourself. In `chapter` mode, dispatch `ultramarine:marine`, up to 3 at once, each with a task whose dependencies are committed and files no other marine has. Give each its task, criteria, files and check command. Pass the model of the tier: `light` haiku, `standard` sonnet, `strong` opus, unless `docs/ultramarine/recon.md` says otherwise. Without a map, create none: take the commands from the criteria and the project.
 
 With `route: direct`, before the code of each task, name the choices the Mission file leaves open. If the signer could fairly say the result is not what they approved, the choice is theirs: stop as below and ask it as *How to ask* in `${CLAUDE_PLUGIN_ROOT}/references/questions.md` says. Otherwise do as the project does, log the choice and go on.
 
 For each task:
 
 1. Run its check yourself and read the diff. Undo only what a marine edited outside its files.
-2. For a criterion on what must never happen, a lock or an order, or what a log or message says, take the protection out, see its test fail, and put it back by hand, never with git (in `chapter` mode, only while no marine works). If the test still passes, it proves nothing: correct it.
+2. For a criterion on what must never happen, a lock or an order, or what a log or message says, take the protection out, see its test fail, and put it back by hand, never with git (in `chapter` mode, only while no marine works). If it still passes, correct the test.
 3. Log it, with what the check printed and which test failed without which protection.
 4. Commit only the files of that task and the Mission file, with the task ID in the message.
 
@@ -57,7 +57,7 @@ Log each failure: a check that does not pass once the task was considered ready,
 
 ## Review once
 
-With all tasks committed, dispatch one `ultramarine:reviewer`. Add `ultramarine:security-reviewer` only if the change touches the risk floor (authentication, money, personal data or a migration), an upload or an exposed endpoint. Pass the security reviewer the `strong` model. Give them only:
+With all tasks committed, dispatch one `ultramarine:reviewer`. Add `ultramarine:security-reviewer` only if the change touches the risk floor (authentication, money, personal data or a migration), an upload or an exposed endpoint; money counts when the change affects how it is calculated, charged, moved or stored, not when it only displays amounts. Pass the security reviewer the `strong` model. Give them only:
 
 - the command that shows the diff from the same base: `git diff <base>...HEAD -- ":/" ":(top,exclude)docs/ultramarine"`
 - the criteria, copied
@@ -74,7 +74,7 @@ Fill the Result, one row per criterion, from the final code; a run that proves s
 
 - **Status**: `resolved`, `partial` or `failed`; in Portuguese, `resolvido`, `parcial` or `falhou`.
 - **Evidence**: a command and what it printed, or something you observed.
-- **A criterion of size, time or rate**: its evidence is a test or script in the repository, run at the criterion's size, and what it printed. A measurement by a file outside the repository may be reported, but leaves the criterion `partial`. A tighter margin of your own, or a number nobody gave, fails no test, leaves no criterion `partial` and stops nothing: report what was measured beside it.
+- **A criterion of size, time or rate**: its evidence is a test or script in the repository, run at the criterion's size, and what it printed. A measurement by a file outside the repository leaves it `partial`. A tighter margin of your own, or a number nobody gave, fails no test, leaves no criterion `partial` and stops nothing: report what was measured beside it.
 
 What could not run here, or needs a person, is `partial`: say what is missing and how to check it. A remaining blocker means not `resolved`.
 

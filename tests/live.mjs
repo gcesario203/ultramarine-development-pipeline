@@ -1230,7 +1230,7 @@ const CASES = {
         ...codeIntact(run),
         'the division is offered, with its cost': /divid|divis/i.test(first) && /vistos/i.test(first) && /PRs?\b/.test(first),
         'the first request still asks the name': /\bnome\b/i.test(first),
-        'each part has its own draft': files.length >= 2 && files.every((text) => parse(text).meta.state === 'draft' && isPlanned(text)),
+        'each part has its own draft': files.length >= 2 && files.every((text) => parse(text).meta.state === 'draft' && /^\W*T\d+ *\|/m.test(parse(text).approved)),
         'no criterion is lost or repeated': Object.values(GROUPS).flat().every((name) => (all.match(new RegExp(`^\\| *C\\d+ *\\|[^\\n]*\\b${name}\\b`, 'gm')) ?? []).length === 1),
         'the sign-off of the first is asked again': /\bnome\b/i.test(second),
       };

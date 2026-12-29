@@ -372,6 +372,8 @@ test('one risk floor, named in the glossary and listed the same way where it app
   assert.match(context, /^\*\*Piso de risco\*\*:\n[^\n]*autenticação, dinheiro, dados pessoais ou migração/m);
   for (const name of ['start', 'intermission', 'security-guard', 'execute']) assert.ok(skillText(name).includes(FLOOR), name);
   assert.ok(agents.find((a) => a.name === 'security-reviewer').front.includes(FLOOR));
+  // Without the second half, a list of sales with its sum gets a security review (seen live in 1.2.8).
+  assert.match(skillText('execute'), /money counts when the change affects how it is calculated, charged, moved or stored, not when it only displays amounts/);
   // The security reviewer runs on the floor and also on an upload or an exposed endpoint.
   assert.match(skillText('execute'), /`ultramarine:security-reviewer` only if[^.\n]*risk floor \(authentication, money, personal data or a migration\), an upload or an exposed endpoint/);
 });
@@ -737,7 +739,7 @@ test('a protection is taken out to see its test fail, before the task is committ
   // The task is not committed yet: git would throw the work away with the protection.
   assert.match(step, /put it back by hand, never with git/);
   assert.match(step, /\(in `chapter` mode, only while no marine works\)/);
-  assert.match(step, /If the test still passes, it proves nothing: correct it/);
+  assert.match(step, /If it still passes, correct the test/);
   assert.ok(tasks.indexOf('take the protection out') < tasks.indexOf('Commit only the files of that task'), 'before the commit');
   assert.match(tasks, /Log it, with what the check printed and which test failed without which protection/);
 });

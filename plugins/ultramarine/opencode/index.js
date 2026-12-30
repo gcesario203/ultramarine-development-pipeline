@@ -11,11 +11,13 @@ const TIERS = Object.keys(DEFAULTS);
 const TIER_OF = { haiku: 'light', sonnet: 'standard', opus: 'strong' };
 const SESSION = 'the model of this session';
 
+const GUARD = 'ultramarine_guard';
 const rule = (action, resource, effect) => ({ action, resource, effect });
 const ACTION_OF = { Read: 'read', Grep: 'grep', Glob: 'glob', Bash: 'shell' };
 // An agent that declares its tools gets only them. The last rule that matches wins.
 const permissionsFor = (tools) => [
   rule('*', '*', 'deny'),
+  rule(GUARD, '*', 'ask'), // or its dangerous command would be refused without asking anyone
   ...tools.map((tool) => rule(ACTION_OF[tool], '*', 'allow')),
   rule('read', '*.env', 'deny'), rule('read', '*.env.*', 'deny'), rule('read', '*.env.example', 'allow'),
   rule('external_directory', `${ROOT}/*`, 'allow'), // its checklist
@@ -85,14 +87,12 @@ function agentsFrom(models) {
   });
 }
 
-const GUARD = 'ultramarine_guard';
 const POWERSHELL = /(^|[\\/])(pwsh|powershell|cmd)(\.exe)?$/i;
 
 // Asks a human before the commands that hooks/guard.mjs knows, in the main session and in subagents.
 async function guard(ctx) {
   let shell; // known after the first command; until then a command is read as both kinds of shell would
   await ctx.shell.hook('create.before', (event) => { shell = event.shell; });
-  // An agent that is denied everything else is asked too, not refused in silence.
   await ctx.permission.hook('evaluate', (event) => {
     if (event.action === GUARD) Object.assign(event, { effect: 'ask', message: event.metadata?.reason });
   });

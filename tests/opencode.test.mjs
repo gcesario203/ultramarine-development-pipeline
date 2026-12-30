@@ -24,10 +24,10 @@ async function load({ options = {}, models = offered(...Object.values(GO)), answ
     skill: { transform: async (change) => change({ add: (skill) => skills.set(skill.id, skill) }) },
     agent: { transform: async (change) => change({ update: (id, edit) => { const agent = agents.get(id) ?? { id, mode: 'primary', permissions: [{ action: '*', resource: '*', effect: 'allow' }] }; edit(agent); agents.set(id, agent); } }) },
     permission: { hook: async (name, run) => { hooks[name] = run; },
-      // As OpenCode does: the hook may change the effect, and --auto approves what asks, unless it is required.
+      // As OpenCode does: a deny of the agent is final, the hook may change any other effect, and --auto approves what asks, unless it is required.
       assert: async (request) => {
-        const evaluation = { ...request, effect: 'deny' };
-        hooks.evaluate(evaluation);
+        const evaluation = { ...request, effect: agents.has(request.agent) ? effect(agents.get(request.agent), request.action, request.resources[0]) : 'allow' };
+        if (evaluation.effect !== 'deny') hooks.evaluate(evaluation);
         asked.push(evaluation);
         const approved = evaluation.effect === 'allow' || (evaluation.effect === 'ask' && (answer === 'allow' || (answer === 'auto' && evaluation.metadata?.required !== true)));
         if (!approved) throw new Error('rejected');
@@ -35,7 +35,7 @@ async function load({ options = {}, models = offered(...Object.values(GO)), answ
     },
     tool: { hook: async (name, run) => { hooks[name] = run; } },
   });
-  const run = (input, tool = 'shell') => hooks['execute.before']({ tool, input, sessionID: 's', agent: 'a', messageID: 'm', id: 'c' });
+  const run = (input, tool = 'shell', agent = 'build') => hooks['execute.before']({ tool, input, sessionID: 's', agent, messageID: 'm', id: 'c' });
   return { skills, agents, hooks, asked, run, note: skills.get('ultramarine:start')?.content.split('\n\n---\n\n')[0] };
 }
 const modelOf = (agent) => agent.model && `${agent.model.providerID}/${agent.model.id}${agent.model.variant ? `#${agent.model.variant}` : ''}`;
@@ -151,6 +151,12 @@ test('a dangerous command asks a human with the reason, and runs only with a yes
   }
 });
 
+test('every agent asks too, instead of being refused in silence', async () => {
+  const { run, asked, agents } = await load();
+  for (const id of agents.keys()) await run({ command: 'git merge x' }, 'shell', id);
+  assert.deepEqual(asked.map(({ agent, effect: result }) => [agent, result]), [...agents.keys()].map((id) => [id, 'ask']));
+});
+
 test('--auto does not answer for the human', async () => {
   const { run, asked } = await load({ answer: 'auto' });
   for (const command of Object.keys(DANGEROUS)) await assert.rejects(run({ command }), /rejected/, command);
@@ -205,4 +211,13 @@ test('a plugin that cannot read its skills keeps the guard on and says what happ
     console.error = log;
     rmSync(folder, { recursive: true, force: true });
   }
+});
+
+test('the guide gives the models in use, the folder that OpenCode loads and how to check the guard', () => {
+  const guide = readFileSync(join(ROOT, '../../docs/guia.md'), 'utf8').replace(/\r\n/g, '\n');
+  const part = guide.slice(guide.indexOf('\n## OpenCode\n'), guide.indexOf('\n## Uso\n'));
+  for (const [tier, name] of Object.entries(GO)) assert.match(part, new RegExp(`\\| \\\`${tier}\\\` \\|.*\\\`${name}\\\` \\|`), tier);
+  assert.ok(part.includes('plugins/ultramarine/opencode"'));
+  for (const text of ['ultramarine_guard', '--auto', 'opencode service restart', 'opencode plugin list', 'git pull', '"models"']) assert.ok(part.includes(text), text);
+  assert.match(readFileSync(join(ROOT, '../../README.md'), 'utf8'), /docs\/guia\.md#opencode/);
 });

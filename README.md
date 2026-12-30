@@ -4,7 +4,7 @@
 
 **Nenhuma ação sem reflexão. Nenhuma reflexão sem ação.**
 
-Um plugin do Claude Code que leva uma mudança de software do pedido à entrega:<br>
+Um plugin do Claude Code e do OpenCode que leva uma mudança de software do pedido à entrega:<br>
 pergunta antes de supor, espera a sua aprovação e prova o que entregou.
 
 [Começar](#-começar) · [Como funciona](#-como-funciona) · [Vale a pena?](#-vale-a-pena) · [Guia completo](docs/guia.md) · [Termos](CONTEXT.md)
@@ -43,6 +43,8 @@ Abra uma sessão nova na raiz do projeto e peça:
 ```
 
 É a única entrada de que você precisa para mudar o software. Para retomar um trabalho aberto, chame de novo. Atualização e teste da instalação estão no [guia](docs/guia.md#instalação).
+
+Usa o **OpenCode**, com os modelos do Go ou outros? O pedido é o mesmo, e a instalação está no [guia](docs/guia.md#opencode).
 
 ## 🧭 Como funciona
 

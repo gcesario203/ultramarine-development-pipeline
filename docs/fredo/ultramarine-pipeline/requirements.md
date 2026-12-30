@@ -97,6 +97,7 @@ O Ultramarine substitui esse fluxo por skills próprias, guiadas pela doutrina T
 - Q77 — 2026-12-29, versão 1.2.8: com mais de 8 tarefas ou mais de 15 critérios, também quando a Missão cresceu depois de um primeiro pedido, o pedido de Visto oferece uma vez dividi-la: o que fica em cada parte, qual depende de qual e o custo (mais Vistos, PRs e revisões); se as partes só funcionam juntas, recomenda manter inteira; o nome sozinho assina a Missão inteira; se o usuário divide, a primeira parte fica no arquivo, as outras viram rascunhos próprios com critérios, tarefas e decisões, e o Visto da primeira é pedido de novo, com o modo que serve a ela; a oferta fica escrita nas premissas, para outra sessão não repeti-la; o rascunho diz de qual parte depende; as partes são Missões, não uma Campanha, e não têm índice; o nome sozinho aceita também o modo recomendado para a Missão inteira; os dois números saíram das quatro primeiras Missões reais e podem mudar — aprovado pelo usuário em 2026-12-29 (nome não informado), com os ajustes da revisão, aprovados no mesmo dia
 - Q78 — 2026-12-29, versão 1.2.8: no Resultado, uma execução que prova vários critérios é escrita uma vez, acima da tabela, como `E1`, com o comando, o commit e o que imprimiu; cada linha cita `E1` e diz o próprio teste; o PR leva também as linhas citadas — aprovado pelo usuário em 2026-12-29 (nome não informado)
 - Q79 — 2026-12-29, versão 1.2.8: fechar uma brecha por onde alguém alcança o que não é seu não pode travar o que pessoas ou outro sistema já usam, nem quebrar um contrato escrito que seguem, enquanto houver outro jeito de fechá-la, mesmo fora do projeto e sem como conferir daqui; a recomendação passa a ser esse outro jeito, o que está em uso fica como está, e o pedido de Visto e a entrega dizem quem precisa fazer, como conferir e o que qualquer um consegue até lá, e os três ficam nas premissas, de onde a entrega os lê; só sem outro jeito se recomenda o que trava — aprovado pelo usuário em 2026-12-29 (nome não informado), com os ajustes da revisão, aprovados no mesmo dia; completa a Q67
+- Q80 — 2026-12-29, versão 1.3.0: rumo a não depender de modelo nem de ambiente, começando pelo OpenCode, no mesmo repositório e com as mesmas skills; muda a Q2. Modelos chineses do Go: leve `deepseek-v4.1-flash`, padrão `glm-5.3`, forte `kimi-k3.1-pro`. A proteção pergunta mesmo com `--auto`. Ficam de fora o desenho de abertura e o OpenCode 1.x — sim, Gabriel Cesario
 
 ## Requisitos funcionais (Histórias com Cenários)
 
@@ -179,7 +180,7 @@ nenhuma
 
 ## Fora de escopo
 
-- Suporte a OpenCode, Cursor e outros harnesses
+- Suporte a Cursor e outros harnesses; o OpenCode entrou na 1.3.0 (Q80)
 - Merge, deploy e publicação sem autorização humana
 - Meta de cobertura de código
 - Migrar dossiês antigos do Fredo

@@ -1,0 +1,4 @@
+| ID | trigger | action | evidence | date | seen |
+|---|---|---|---|---|---|
+| L1 | Um teste imita um programa que o projeto não controla | Antes de dar a tarefa por pronta, confirmar no programa real cada comportamento que a imitação supõe, também com a configuração do usuário por cima | opencode-port: três suposições erradas com os testes passando. `existsSync` dentro do executável, a negação do agente que vale antes do gancho, e as permissões do usuário que vêm depois das do agente | 2026-12-29 | 1 |
+| L2 | Um script chama uma ferramenta de linha de comando que também lê a entrada padrão | Fechar a entrada (`< /dev/null`) antes de procurar a causa de um travamento em outro lugar | opencode-port: `opencode run` travou em várias sessões, e o plugin foi suspeito sem culpa | 2026-12-29 | 1 |

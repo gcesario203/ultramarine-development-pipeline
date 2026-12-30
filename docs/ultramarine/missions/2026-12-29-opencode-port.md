@@ -7,7 +7,7 @@ approved_at: 2026-12-29
 authorizes: commits em branch própria, push dela, abertura do PR, plugin ligado no OpenCode de D:\opencode, uso do Go nos testes sem limite e até US$ 16 da conta do Claude no comparativo; sem merge, publicação ou exclusão de dados
 mode: individual
 approved_plan: 525c81829001
-state: executing
+state: done
 ---
 # Ultramarine no OpenCode
 

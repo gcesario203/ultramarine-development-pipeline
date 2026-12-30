@@ -178,6 +178,14 @@ O juiz padrão das avaliações, Haiku, reprovou respostas certas; use o Sonnet.
 
 </details>
 
+O lado do OpenCode é um arquivo só, `plugins/ultramarine/opencode/index.js`, testado na 2.7.0, no Windows. O que decide a forma dele:
+
+- **Lê as skills e os agentes originais e os traduz ao abrir**, em vez de manter uma cópia. Fica preso à API de plugins do OpenCode 2. Mude quando um segundo ambiente precisar da mesma tradução.
+- **Tem três marines, um por nível de tarefa**, porque lá a chamada de um agente não aceita modelo. Mude quando aceitar.
+- **A proteção pergunta com o sinal `required`**, que nem o `--auto` responde. O sinal não está na documentação do OpenCode: [confira](docs/guia.md#opencode) a cada versão nova.
+
+O comparativo também roda lá: `node bench/run.mjs --on opencode --arm A,C --case small --max-usd 12`.
+
 As decisões de estrutura estão em [docs/adr](docs/adr), e os comparativos, em [docs/benchmarks](docs/benchmarks).
 
 ---

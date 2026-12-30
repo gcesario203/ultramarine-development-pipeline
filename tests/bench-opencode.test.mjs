@@ -102,7 +102,7 @@ test('--on opencode changes the model and refuses the arms it cannot run; withou
   assert.equal(parseOptions(['--max-usd', '1']).model, 'sonnet');
   assert.equal(parseOptions(['--max-usd', '1']).on, 'claude');
   const options = parseOptions(['--max-usd', '1', '--on', 'opencode', '--arm', 'A,C']);
-  assert.equal(options.model, 'opencode-go/glm-5.3');
+  assert.equal(options.model, 'opencode-go/deepseek-v4.1-flash');
   assert.throws(() => parseOptions(['--max-usd', '1', '--on', 'opencode', '--arm', 'B']), /only arms/);
   assert.throws(() => parseOptions(['--max-usd', '1', '--on', 'cursor']), /claude or opencode/);
   const [again] = rerunCommands([{ arm: 'A', case: 'small', status: 'incomplete', reason: REASON.error }], options);

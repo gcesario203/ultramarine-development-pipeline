@@ -5,9 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import plugin from '../plugins/ultramarine/opencode/index.js';
+import { DEFAULT_MODEL } from '../bench/opencode.mjs';
 
 const ROOT = fileURLToPath(new URL('../plugins/ultramarine/', import.meta.url));
-const GO = { light: 'opencode-go/deepseek-v4.1-flash', standard: 'opencode-go/glm-5.3', strong: 'opencode-go/kimi-k3.1-pro' };
+const GO = { light: 'opencode-go/deepseek-v4.1-flash', standard: 'opencode-go/deepseek-v4.1-flash', strong: 'opencode-go/kimi-k3.1-pro' };
 const offered = (...names) => names.map((name) => ({ providerID: name.slice(0, name.indexOf('/')), id: name.slice(name.indexOf('/') + 1), enabled: true }));
 
 // The part of the plugin API of OpenCode 2.7.0 that the adapter uses.
@@ -121,6 +122,7 @@ test('each role runs on the Go model chosen for it', async () => {
   const models = Object.fromEntries([...agents].map(([id, agent]) => [id.split(':')[1], modelOf(agent)]));
   assert.deepEqual(models, { marine: GO.standard, 'marine-light': GO.light, 'marine-strong': GO.strong, reviewer: GO.standard, 'security-auditor': GO.strong, 'security-reviewer': GO.strong });
   for (const name of Object.values(GO)) assert.ok(note.includes(name), name);
+  assert.doesNotMatch(note, /Tell the user/);
 });
 
 test('the options change the model of any role, with its variant', async () => {
@@ -136,7 +138,17 @@ test('without Go, a role runs on the model of the session, and the note says so'
     for (const [id, agent] of agents) assert.equal(agent.model, undefined, id);
     assert.equal(skills.size, 9);
     assert.match(note, /light: the model of this session, standard: the model of this session, strong: the model of this session/);
+    const told = note.slice(note.indexOf('Tell the user'));
+    for (const tier of Object.keys(GO)) assert.ok(told.includes(`${tier} (\`${GO[tier]}\`)`), tier);
+    for (const piece of ['review', 'opencode auth login', 'opencode models', '`models`', 'docs/guia.md']) assert.ok(told.includes(piece), piece);
   }
+});
+
+test('only the roles without their model are told, and naming models that exist ends the notice', async () => {
+  const some = await load({ models: offered(GO.light) });
+  assert.match(some.note, /recommended for strong \(`opencode-go\/kimi-k3\.1-pro`\), so/);
+  const own = await load({ models: offered('mine/a'), options: { models: { light: 'mine/a', standard: 'mine/a', strong: 'mine/a' } } });
+  assert.doesNotMatch(own.note, /Tell the user/);
 });
 
 test('a wrong option keeps the default and is told to the user with what was written and what is accepted', async () => {
@@ -247,6 +259,7 @@ test('the guide gives the models in use, the folder that OpenCode loads and how 
   const guide = readFileSync(join(ROOT, '../../docs/guia.md'), 'utf8').replace(/\r\n/g, '\n');
   const part = guide.slice(guide.indexOf('\n## OpenCode\n'), guide.indexOf('\n## Uso\n'));
   for (const [tier, name] of Object.entries(GO)) assert.match(part, new RegExp(`\\| \\\`${tier}\\\` \\|.*\\\`${name}\\\` \\|`), tier);
+  assert.match(part, new RegExp(`\\| Sessão \\|.*\\\`${DEFAULT_MODEL}\\\` \\|`), 'the session has its recommendation too');
   assert.ok(part.includes('plugins/ultramarine/opencode"'));
   for (const text of ['ultramarine_guard', '--auto', 'opencode service restart', 'opencode plugin list', 'git pull', '"models"']) assert.ok(part.includes(text), text);
   assert.match(readFileSync(join(ROOT, '../../README.md'), 'utf8'), /docs\/guia\.md#opencode/);

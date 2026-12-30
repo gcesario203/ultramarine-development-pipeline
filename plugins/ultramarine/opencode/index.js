@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { classify } from '../hooks/guard.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url)).replaceAll('\\', '/').replace(/\/$/, '');
-const DEFAULTS = { light: 'opencode-go/deepseek-v4.1-flash', standard: 'opencode-go/glm-5.3', strong: 'opencode-go/kimi-k3.1-pro' };
+const DEFAULTS = { light: 'opencode-go/deepseek-v4.1-flash', standard: 'opencode-go/deepseek-v4.1-flash', strong: 'opencode-go/kimi-k3.1-pro' };
 const TIERS = Object.keys(DEFAULTS);
 // The model that an agent declares for Claude Code gives its tier here.
 const TIER_OF = { haiku: 'light', sonnet: 'standard', opus: 'strong' };
@@ -35,7 +35,7 @@ function readPart(path) {
 const quote = (value) => { const text = JSON.stringify(value) ?? String(value); return text.length > 80 ? `${text.slice(0, 80)}...` : text; };
 const parse = (value) => { const [, providerID, id, variant] = (typeof value === 'string' && value.match(/^([^/\s#]+)\/([^\s#]+)(?:#([^\s#]+))?$/)) || []; return id && { providerID, id, ...(variant && { variant }) }; };
 
-// The model of each tier, undefined for the one of the session, and what is wrong in the options.
+// The model of each tier, undefined for the one of the session, the tiers that fell there, and what is wrong in the options.
 function chooseModels(given, available) {
   const isOffered = (ref) => available.some((model) => model.providerID === ref.providerID && model.id === ref.id && model.enabled !== false);
   const problems = [];
@@ -56,11 +56,11 @@ function chooseModels(given, available) {
     ref ??= parse(DEFAULTS[tier]);
     models[tier] = isOffered(ref) ? ref : undefined;
   }
-  return { models, problems };
+  return { models, problems, missing: TIERS.filter((tier) => !models[tier]) };
 }
 
 const nameOf = (ref) => (ref ? `${ref.providerID}/${ref.id}${ref.variant ? `#${ref.variant}` : ''}` : SESSION);
-const noteFor = ({ models, problems }) => [
+const noteFor = ({ models, problems, missing }) => [
   '**You are on OpenCode.** The text below was written for Claude Code. Where it differs, this note wins:',
   '',
   `- **Plugin folder**: \`${ROOT}\`. It is what \`\${CLAUDE_PLUGIN_ROOT}\` means in any file you read.`,
@@ -71,6 +71,7 @@ const noteFor = ({ models, problems }) => [
   `- **Names of models**: where the text says haiku, sonnet or opus, read light, standard or strong. Here they are: ${TIERS.map((tier) => `${tier}: ${nameOf(models[tier])}`).join(', ')}. Write these in \`models\`; the ones in \`recon.md\` do not apply.`,
   '- **Project instructions**: `AGENTS.md`, or `CLAUDE.md` in a folder without one.',
   ...(problems.length ? [`- **Tell the user**, once, in your first message: the options of the Ultramarine plugin have a mistake, and the default was used. ${problems.join('; ')}.`] : []),
+  ...(missing.length ? [`- **Tell the user**, once, in your first message: OpenCode does not offer here the model recommended for ${missing.map((tier) => `${tier} (\`${DEFAULTS[tier]}\`)`).join(', ')}, so what depends on it runs on ${SESSION}. What is lost: the same model may write the code and review it, also for security. To solve it, connect OpenCode Go with \`opencode auth login\`, or name for each of these roles a model that \`opencode models\` lists, in the \`models\` option of the plugin; the section *Modelos* of \`docs/guia.md\`, in the Ultramarine repository, says how to choose. Then \`opencode service restart\`.`] : []),
 ].join('\n');
 
 // On Claude Code this agent counts matches of a secret without printing them.

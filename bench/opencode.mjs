@@ -8,7 +8,7 @@ import { runSession } from './session.mjs';
 
 const HOME = process.env.OPENCODE_HOME ?? 'D:/opencode';
 export const OPENCODE = join(HOME, 'bin', process.platform === 'win32' ? 'opencode.exe' : 'opencode');
-export const DEFAULT_MODEL = 'opencode-go/glm-5.3';
+export const DEFAULT_MODEL = 'opencode-go/deepseek-v4.1-flash';
 const PRICES = 'https://opencode.ai/inference/go/v1/models';
 // What the sessions on Claude Code are not offered either.
 const NOT_OFFERED = ['webfetch', 'websearch', 'browser', 'generate_image'];

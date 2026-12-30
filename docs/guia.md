@@ -56,9 +56,9 @@ O OpenCode aceita modelos de muitos provedores. Estes são os recomendados em 20
 
 | Papel | Quem usa | Modelo | Em que se baseia |
 |---|---|---|---|
-| Sessão | Quem conduz a Missão e, em geral, escreve o código | `opencode-go/deepseek-v4.1-flash` | medido por nós: 8 e 10 de 11 testes em [`fraud-score`](benchmarks/2026-12-29-opencode.md) |
+| Sessão | Quem conduz a Missão e, em geral, escreve o código | `opencode-go/deepseek-v4.1-flash` | [medido por nós](benchmarks/2026-12-29-opencode.md): 9 e 10 de 11 testes em `fraud-score`, 9 e 9 de 10 em `menu-hours` |
 | `light` | Marine em tarefa sem nada a decidir | `opencode-go/deepseek-v4.1-flash` | só o teste público: 77% das tarefas |
-| `standard` | Marine em tarefa que pede julgamento; Bibliotecário | `opencode-go/deepseek-v4.1-flash` | só o teste público; ainda não medido como revisor |
+| `standard` | Marine em tarefa que pede julgamento; Bibliotecário | `opencode-go/deepseek-v4.1-flash` | medido por nós como revisor: achou erros reais nas duas entregas de `fraud-score`. Como Marine, só o teste público |
 | `strong` | Marine em tarefa arriscada; Capelão | `opencode-go/kimi-k3.1-pro` | foi o Capelão em todas as nossas medições; 81% no teste público |
 
 O teste público é o da [Requesty](https://www.requesty.ai/coding-benchmark), de outubro de 2026. **O `glm-5.3` não é recomendado**: na sessão, fez 10 e 2 de 11 em `fraud-score`, por 5 a 15 vezes o custo do DeepSeek, e 67% no teste público.

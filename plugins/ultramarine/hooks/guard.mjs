@@ -349,4 +349,4 @@ async function main() {
   }));
 }
 
-if (process.argv[1] && pathToFileURL(realpathSync(process.argv[1])).href === import.meta.url) await main();
+if (existsSync(process.argv[1] ?? '') && pathToFileURL(realpathSync(process.argv[1])).href === import.meta.url) await main();

@@ -100,3 +100,4 @@ O `guard.mjs` hoje quebra ao ser carregado pelo OpenCode, porque resolve o camin
 ## Log
 - 2026-12-29 questions: round 1
 - 2026-12-29 sign-off: Gabriel Cesario, individual
+- 2026-12-29 T1 done (Opus 5.6): guard.mjs can be imported by a program whose argv[1] is not a file. `node --test tests/guard.test.mjs`: 15 of 15; the new test failed before the fix, with 14 of 15.

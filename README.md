@@ -4,7 +4,7 @@
 
 **Nenhuma ação sem reflexão. Nenhuma reflexão sem ação.**
 
-Um plugin do Claude Code que leva uma mudança de software do pedido à entrega:<br>
+Um plugin do Claude Code e do OpenCode que leva uma mudança de software do pedido à entrega:<br>
 pergunta antes de supor, espera a sua aprovação e prova o que entregou.
 
 [Começar](#-começar) · [Como funciona](#-como-funciona) · [Vale a pena?](#-vale-a-pena) · [Guia completo](docs/guia.md) · [Termos](CONTEXT.md)
@@ -43,6 +43,8 @@ Abra uma sessão nova na raiz do projeto e peça:
 ```
 
 É a única entrada de que você precisa para mudar o software. Para retomar um trabalho aberto, chame de novo. Atualização e teste da instalação estão no [guia](docs/guia.md#instalação).
+
+Usa o **OpenCode**, com os modelos do Go ou outros? O pedido é o mesmo, e a instalação está no [guia](docs/guia.md#opencode).
 
 ## 🧭 Como funciona
 
@@ -126,6 +128,8 @@ Depende do pedido. Medimos a 1.2.8 contra o Claude puro em quatro casos, conduzi
 
 > São só duas a quatro execuções por caso, e as versões foram ajustadas olhando para estes mesmos casos. Leia como indício, não como garantia. Em "Horários de cardápio", valem as quatro execuções feitas depois de corrigir um defeito que, antes, deixou uma entrega com 1 de 10. O texto da versão ainda mudou depois dessas medições. O [registro completo](docs/benchmarks/2026-12-29-versao-1.2.8.md) conta isso e o que não melhorou: ele ainda escreve código a mais com frequência.
 
+**No OpenCode**, com os [modelos recomendados](docs/guia.md#modelos), o Ultramarine passou em 9 e 9 de 10 testes em "Horários de cardápio" e em 9 e 10 de 11 em "Pontuação de fraude", por US$ 0,41 a 0,76 cada, a preço de tabela. O DeepSeek sozinho fez 7 e 7 de 11. Com o `glm-5.3`, oscilou entre 10 e **2** de 11. Em três das seis entregas de "Pontuação de fraude", uma proteção que ele mesmo acrescentou recusava o uso normal. O [registro](docs/benchmarks/2026-12-29-opencode.md) tem os custos e os detalhes.
+
 ## 🎭 Roleplay
 
 Em uma Missão, quem fala com você é Guilliman, o Primarca: uma frase na abertura, outra no fechamento. Ele propõe e nunca aprova.
@@ -173,6 +177,14 @@ node bench/run.mjs --case small --max-usd 20         # comparativo com o Claude 
 O juiz padrão das avaliações, Haiku, reprovou respostas certas; use o Sonnet. Os casos que rodam comandos ficam em `tests/live.mjs`, porque `claude plugin eval` não libera Bash no Windows nativo.
 
 </details>
+
+O lado do OpenCode é um arquivo só, `plugins/ultramarine/opencode/index.js`, testado na 2.7.0, no Windows. O que decide a forma dele:
+
+- **Lê as skills e os agentes originais e os traduz ao abrir**, em vez de manter uma cópia. Fica preso à API de plugins do OpenCode 2. Mude quando um segundo ambiente precisar da mesma tradução.
+- **Tem três marines, um por nível de tarefa**, porque lá a chamada de um agente não aceita modelo. Mude quando aceitar.
+- **A proteção pergunta com o sinal `required`**, que nem o `--auto` responde. O sinal não está na documentação do OpenCode: [confira](docs/guia.md#opencode) a cada versão nova.
+
+O comparativo também roda lá: `node bench/run.mjs --on opencode --arm A,C --case small --max-usd 12`.
 
 As decisões de estrutura estão em [docs/adr](docs/adr), e os comparativos, em [docs/benchmarks](docs/benchmarks).
 

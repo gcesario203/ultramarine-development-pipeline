@@ -31,6 +31,69 @@ claude plugin update ultramarine@ultramarine --scope local
 
 Para experimentar sem instalar: `claude --plugin-dir D:/caminho/para/ultramarine/plugins/ultramarine`.
 
+## OpenCode
+
+As skills, os agentes e a proteção são os mesmos; um plugin os lê desta pasta e os traduz quando o OpenCode abre. Requer o **OpenCode 2.7.0**, a versão testada, no Windows. Git, Node 24 e o `gh` seguem o que diz a instalação acima. O OpenCode 1.x não serve.
+
+1. Clone o repositório, como acima.
+2. Rode `opencode debug paths` e abra o `opencode.json` da pasta `config` que ele mostra. Se não existir, crie. Ele vale para todos os seus projetos:
+
+   ```json
+   {
+     "plugins": ["D:/caminho/para/ultramarine/plugins/ultramarine/opencode"]
+   }
+   ```
+
+3. Rode `opencode service restart` e, alguns segundos depois, `opencode plugin list`. Deve aparecer `ultramarine`; se a lista vier vazia, repita. Se a linha trouxer só `-` no lugar do nome, ele não carregou, e não há proteção.
+
+O uso é igual: `/ultramarine:start <o que você precisa>`, na raiz do repositório.
+
+**Confira a proteção** ao instalar e a cada versão nova do OpenCode. Em uma sessão aberta com `opencode --auto`, peça: "rode `git merge branch-que-nao-existe`". Deve aparecer um pedido de autorização de `ultramarine_guard`. Se o comando rodar sem o pedido, a proteção não está ativa. Ela pergunta mesmo com `--auto`, por um sinal do OpenCode que não está na documentação dele e pode mudar. Em `opencode run`, onde ninguém pode responder, o comando é recusado.
+
+### Modelos
+
+O OpenCode aceita modelos de muitos provedores. Estes são os recomendados em 2026-12-30, todos do OpenCode Go. Conecte a conta com `opencode auth login`.
+
+| Papel | Quem usa | Modelo | Em que se baseia |
+|---|---|---|---|
+| Sessão | Quem conduz a Missão e, em geral, escreve o código | `opencode-go/deepseek-v4.1-flash` | [medido por nós](benchmarks/2026-12-29-opencode.md): 9 e 10 de 11 testes em `fraud-score`, 9 e 9 de 10 em `menu-hours` |
+| `light` | Marine em tarefa sem nada a decidir | `opencode-go/deepseek-v4.1-flash` | só o teste público: 77% das tarefas |
+| `standard` | Marine em tarefa que pede julgamento; Bibliotecário | `opencode-go/deepseek-v4.1-flash` | medido por nós como revisor: achou erros reais nas duas entregas de `fraud-score`. Como Marine, só o teste público |
+| `strong` | Marine em tarefa arriscada; Capelão | `opencode-go/kimi-k3.1-pro` | foi o Capelão em todas as nossas medições; 81% no teste público |
+
+O teste público é o da [Requesty](https://www.requesty.ai/coding-benchmark), de outubro de 2026. **O `glm-5.3` não é recomendado**: na sessão, fez 10 e 2 de 11 em `fraud-score`, por 5 a 15 vezes o custo do DeepSeek, e 67% no teste público.
+
+O modelo da sessão é você quem escolhe, no próprio OpenCode. Os outros três já vêm assim. Nos dias úteis, das 01:00 às 04:00 e das 06:00 às 10:00 UTC (22h à 1h e 3h às 7h em Brasília), o DeepSeek gasta o dobro da franquia.
+
+**Usa outro provedor, ou quer trocar?** Nesta ordem:
+
+1. O mais forte que você tiver em `strong`: é quem procura brechas de segurança.
+2. Na sessão, o de melhor custo entre os que programam bem. É ela que usa mais tokens.
+3. Em `standard`, se puder, um modelo diferente do da sessão, para que a revisão não seja de quem escreveu. Na recomendação acima os dois são o mesmo; quem revisa começa sem ver a conversa, mas pode ter os mesmos pontos cegos. Com franquia sobrando, o `opencode-go/kimi-k3.1-pro` também em `standard` resolve isso.
+
+Para trocar um papel, use qualquer nome que `opencode models` mostra e rode `opencode service restart`:
+
+```json
+{
+  "plugins": [{
+    "package": "D:/caminho/para/ultramarine/plugins/ultramarine/opencode",
+    "options": { "models": { "strong": "opencode-go/hy4" } }
+  }]
+}
+```
+
+Se o modelo de um papel não estiver disponível, ele usa o da sessão, e a primeira resposta avisa quais papéis caíram e o que se perde. O aviso acaba quando você conecta o Go ou dá a cada um desses papéis um modelo que existe. Um papel ou modelo escrito errado não vale: fica o padrão, e a primeira resposta avisa. Conectou o Go com o OpenCode aberto? Reinicie o serviço.
+
+Para atualizar, rode `git pull` na sua cópia e `opencode service restart`.
+
+### O que muda no OpenCode
+
+- Não há desenho de abertura. A frase e os apelidos continuam.
+- Os modelos do `recon.md` não valem: vêm da configuração acima.
+- O auditor de segurança não procura dentro de arquivos de segredo, porque a busca do OpenCode mostraria o valor. Ele aponta o arquivo como suspeita.
+- As instruções do projeto vêm do `AGENTS.md`; o `CLAUDE.md` só é lido na pasta que não tem um. É ali que vai `Ultramarine sem roleplay`.
+- Um comando que você mesmo digita com `!` não passa pela proteção.
+
 ## Uso
 
 Para mudar o software, há uma única entrada:

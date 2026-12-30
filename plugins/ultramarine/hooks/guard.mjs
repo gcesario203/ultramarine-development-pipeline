@@ -349,4 +349,8 @@ async function main() {
   }));
 }
 
-if (process.argv[1] && pathToFileURL(realpathSync(process.argv[1])).href === import.meta.url) await main();
+// Imported by OpenCode, whose argv[1] is a path inside its own executable, realpathSync fails.
+function startedDirectly() {
+  try { return pathToFileURL(realpathSync(process.argv[1])).href === import.meta.url; } catch { return false; }
+}
+if (startedDirectly()) await main();

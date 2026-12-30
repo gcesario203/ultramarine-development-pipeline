@@ -254,3 +254,10 @@ test('a Log entry in a heredoc may quote dangerous commands; what follows it is 
   assert.equal(classify(entry(' && git push --force'))?.rule, 'force-push');
   assert.equal(classify(`${entry('')}git push --force`)?.rule, 'force-push');
 });
+
+// OpenCode is one executable whose argv[1] points inside itself: there existsSync finds it and realpathSync fails.
+test('the guard can be imported by a program whose argv[1] is not a file', () => {
+  const script = `import fs from 'node:fs'; import { syncBuiltinESMExports } from 'node:module'; fs.existsSync = () => true; syncBuiltinESMExports(); process.argv[1] = 'B:/~BUN/root/opencode'; const { classify } = await import(${JSON.stringify(new URL('../plugins/ultramarine/hooks/guard.mjs', import.meta.url).href)}); console.log(classify('git merge x').rule);`;
+  const { stdout, stderr } = spawnSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8' });
+  assert.equal(stdout.trim(), 'merge', stderr);
+});

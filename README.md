@@ -128,7 +128,7 @@ Depende do pedido. Medimos a 1.2.8 contra o Claude puro em quatro casos, conduzi
 
 > São só duas a quatro execuções por caso, e as versões foram ajustadas olhando para estes mesmos casos. Leia como indício, não como garantia. Em "Horários de cardápio", valem as quatro execuções feitas depois de corrigir um defeito que, antes, deixou uma entrega com 1 de 10. O texto da versão ainda mudou depois dessas medições. O [registro completo](docs/benchmarks/2026-12-29-versao-1.2.8.md) conta isso e o que não melhorou: ele ainda escreve código a mais com frequência.
 
-**No OpenCode**, com o `glm-5.3` e uma execução de cada lado, o Ultramarine passou em 9 de 10 testes contra 7 do modelo puro em "Horários de cardápio", por 2,5× o custo; na revisão, os dois acharam 4 de 5. É um [primeiro indício](docs/benchmarks/2026-12-29-opencode.md).
+**No OpenCode**, o resultado ainda oscila. Em "Horários de cardápio", com o `glm-5.3`, o Ultramarine passou em 9 de 10 testes contra 7 do modelo puro. Em "Pontuação de fraude", duas vezes de cada lado, fez 8 e 10 de 11 contra 7 e 7 com o `deepseek-v4.1-flash`, e 10 e **2** contra 8 e 9 com o `glm-5.3`: em duas das quatro entregas, uma proteção que ele mesmo acrescentou recusava o uso normal. O [registro](docs/benchmarks/2026-12-29-opencode.md) tem os custos e os detalhes.
 
 ## 🎭 Roleplay
 

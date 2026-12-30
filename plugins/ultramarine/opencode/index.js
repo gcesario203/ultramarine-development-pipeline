@@ -23,6 +23,9 @@ const permissionsFor = (tools) => [
   rule('external_directory', `${ROOT}/*`, 'allow'), // its checklist
 ];
 
+const matches = (pattern, text) => new RegExp(`^${pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replaceAll('*', '[^]*')}$`, 'i').test(text.replaceAll('\\', '/'));
+const denies = (rules, action, resource) => rules.findLast((one) => matches(one.action, action) && matches(one.resource, resource))?.effect === 'deny';
+
 function readPart(path) {
   const [, front, body] = readFileSync(join(ROOT, path), 'utf8').replace(/\r\n/g, '\n').match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
   const field = (key) => front.match(new RegExp(`^${key}: *(.+)$`, 'm'))?.[1].trim();
@@ -90,11 +93,14 @@ function agentsFrom(models) {
 const POWERSHELL = /(^|[\\/])(pwsh|powershell|cmd)(\.exe)?$/i;
 
 // Asks a human before the commands that hooks/guard.mjs knows, in the main session and in subagents.
-async function guard(ctx) {
+// Also keeps each agent inside `limits`, its own rules: OpenCode puts the ones of the user after them, and the last one wins.
+async function guard(ctx, limits) {
   let shell; // known after the first command; until then a command is read as both kinds of shell would
   await ctx.shell.hook('create.before', (event) => { shell = event.shell; });
   await ctx.permission.hook('evaluate', (event) => {
-    if (event.action === GUARD) Object.assign(event, { effect: 'ask', message: event.metadata?.reason });
+    const rules = limits.get(event.agent) ?? [];
+    if (event.resources.some((resource) => denies(rules, event.action, resource))) event.effect = 'deny';
+    else if (event.action === GUARD) Object.assign(event, { effect: 'ask', message: event.metadata?.reason });
   });
   await ctx.tool.hook('execute.before', async ({ tool, input, sessionID, agent, messageID, id }) => {
     if (tool !== 'shell') return;
@@ -115,7 +121,7 @@ async function guard(ctx) {
   });
 }
 
-async function register(ctx) {
+async function register(ctx, limits) {
   const available = await ctx.model.list().then(({ data }) => data, () => []);
   const chosen = chooseModels(ctx.options?.models, available);
   const note = noteFor(chosen);
@@ -124,9 +130,11 @@ async function register(ctx) {
     return { id: `ultramarine:${name}`, name: `ultramarine:${name}`, description: field('description'), path: join(ROOT, 'skills', name, 'SKILL.md'), content: `${note}\n\n---\n\n${body}` };
   });
   const agents = agentsFrom(chosen.models);
+  const own = (permissions = []) => [...permissions, rule('question', '*', 'deny')];
+  for (const { id, permissions } of agents) limits.set(id, own(permissions));
   await ctx.skill.transform((editor) => skills.forEach((skill) => editor.add(skill)));
   await ctx.agent.transform((editor) => agents.forEach(({ id, permissions, ...rest }) => editor.update(id, (agent) => {
-    Object.assign(agent, rest, { mode: 'subagent', permissions: [...(permissions ?? agent.permissions), rule('question', '*', 'deny')] });
+    Object.assign(agent, rest, { mode: 'subagent', permissions: own(permissions ?? agent.permissions) });
     if (!rest.model) delete agent.model;
   })));
 }
@@ -134,9 +142,10 @@ async function register(ctx) {
 export default {
   id: 'ultramarine',
   async setup(ctx) {
-    await guard(ctx); // first, so that nothing below can keep it from being on
+    const limits = new Map();
+    await guard(ctx, limits); // first, so that nothing below can keep it from being on
     try {
-      await register(ctx);
+      await register(ctx, limits);
     } catch (error) {
       console.error('ultramarine:', error);
       const content = `Tell the user that Ultramarine could not read its own files (${error.message}), so its skills are not available, and that updating or cloning its folder again, ${ROOT}, should solve it. The guard against dangerous commands is on. Do nothing else.`;

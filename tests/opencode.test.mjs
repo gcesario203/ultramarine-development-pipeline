@@ -86,6 +86,36 @@ test('the agents are subagents, with one marine for each tier, and each can do o
   assert.match(agents.get('ultramarine:security-auditor').system, /no count mode[\s\S]*suspicion/);
 });
 
+test('the permissions of the user, which OpenCode puts after the ones of the agents, give no agent more than its role', async () => {
+  const { agents, hooks } = await load();
+  // As OpenCode does: the last rule wins, and the hook may change anything but a deny.
+  const decide = (name, action, resource, user) => {
+    const agent = agents.get(`ultramarine:${name}`);
+    const event = { agent: agent.id, action, resources: [resource], effect: effect({ permissions: [...agent.permissions, ...user] }, action, resource) };
+    if (event.effect !== 'deny') hooks.evaluate(event);
+    return event.effect;
+  };
+  for (const user of [[{ action: '*', resource: '*', effect: 'allow' }], ['edit', 'shell', 'read', 'question', 'some_mcp_tool', 'webfetch'].map((action) => ({ action, resource: '*', effect: 'allow' })), [{ action: '*', resource: '*', effect: 'ask' }]]) {
+    for (const name of ['reviewer', 'security-reviewer', 'security-auditor']) {
+      for (const action of ['edit', 'question', 'some_mcp_tool', 'webfetch', 'subagent']) assert.equal(decide(name, action, 'src/a.mjs', user), 'deny', `${name} ${action}`);
+      for (const secret of ['.env', 'api/.env', 'api\\\\.ENV', '.env.local']) assert.equal(decide(name, 'read', secret, user), 'deny', `${name} ${secret}`);
+      for (const [action, resource] of [['read', 'src/a.mjs'], ['read', '.env.example'], ['grep', 'x']]) assert.notEqual(decide(name, action, resource, user), 'deny', `${name} ${action} ${resource}`);
+    }
+    assert.equal(decide('security-auditor', 'shell', 'ls', user), 'deny');
+    assert.notEqual(decide('reviewer', 'shell', 'git diff', user), 'deny');
+    assert.equal(decide('marine', 'question', '*', user), 'deny');
+    assert.notEqual(decide('marine', 'edit', 'src/a.mjs', user), 'deny');
+  }
+  // One file out of several is enough to refuse, and a stricter rule of the user stays.
+  const several = { agent: 'ultramarine:reviewer', action: 'read', resources: ['src/a.mjs', '.env'], effect: 'allow' };
+  hooks.evaluate(several);
+  assert.equal(several.effect, 'deny');
+  assert.equal(decide('reviewer', 'shell', 'ls', [{ action: 'shell', resource: '*', effect: 'ask' }]), 'ask');
+  const main = { agent: 'build', action: 'edit', resources: ['src/a.mjs'], effect: 'allow' };
+  hooks.evaluate(main);
+  assert.equal(main.effect, 'allow');
+});
+
 test('each role runs on the Go model chosen for it', async () => {
   const { agents, note } = await load();
   const models = Object.fromEntries([...agents].map(([id, agent]) => [id.split(':')[1], modelOf(agent)]));
@@ -168,9 +198,9 @@ test('a common command, another tool and the permission of anything else pass un
   for (const command of ['git status', 'git push origin feat/x', 'npm test', 'rm -rf dist', 'node --test']) await run({ command });
   await run({ command: 'git merge x' }, 'read');
   assert.deepEqual(asked, []);
-  const other = { action: 'shell', effect: 'allow' };
+  const other = { action: 'shell', resources: ['git status'], effect: 'allow' };
   hooks.evaluate(other);
-  assert.deepEqual(other, { action: 'shell', effect: 'allow' });
+  assert.deepEqual(other, { action: 'shell', resources: ['git status'], effect: 'allow' });
 });
 
 test('a command that the guard cannot read asks instead of passing', async () => {

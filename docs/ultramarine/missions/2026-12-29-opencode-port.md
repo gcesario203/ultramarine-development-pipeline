@@ -94,8 +94,20 @@ O `guard.mjs` hoje quebra ao ser carregado pelo OpenCode, porque resolve o camin
 <!-- ultramarine:approved-above -->
 ## Result
 
+E1: `node --test tests/opencode.test.mjs tests/guard.test.mjs tests/plugin.test.mjs tests/mission.test.mjs tests/bench-opencode.test.mjs tests/bench-quality.test.mjs`, commit ecc112d: 204 de 204.
+
 | ID | Status | Evidence |
 |---|---|---|
+| C1 | resolvido | E1, `OpenCode gets every skill, with its own text and the paths of the plugin resolved`. Em sessão real, `/ultramarine:start` e as outras cinco skills de uma Missão rodaram |
+| C2 | resolvido | E1, `the agents are subagents...` e `the permissions of the user... give no agent more than its role`. `opencode debug agents` mostra os 6. Em sessão real com tudo liberado na configuração: revisor e auditor não escreveram nem leram `.env`, e o auditor não usou o terminal |
+| C3 | resolvido | E1, `each role runs on the Go model chosen for it`, `the options change the model of any role`, `without Go...` e `a wrong option keeps the default and is told to the user...` |
+| C4 | resolvido | E1, `a dangerous command asks a human with the reason...`, `every agent asks too...`, `--auto does not answer for the human` e `a common command... pass untouched`. Em sessão real, `git merge branch-que-nao-existe` foi segurado com e sem `--auto`, na sessão, no revisor e em um marine; pelo servidor, rodou com "sim" e não rodou com "não". A tela do terminal não foi operada |
+| C5 | resolvido | E1, `a command that the guard cannot read asks instead of passing` e `a plugin that cannot read its skills keeps the guard on...` |
+| C6 | resolvido | E1, `every skill starts with the note that translates what belongs to Claude Code` |
+| C7 | resolvido | E1. `git diff master...HEAD` vazio em skills, agents, references e hooks.json; `claude plugin validate` passou, com avisos |
+| C8 | resolvido | Observado em `bench/results/2026-12-30T02-08-42-145Z/C-menu-hours-1.jsonl`: perguntas, plano, Visto com nome, só então código; um commit por tarefa; revisor e revisor de segurança chamados; arquivo da Missão em `done` |
+| C9 | resolvido | E1, os 7 testes de `tests/bench-opencode.test.mjs`. Registro em `docs/benchmarks/2026-12-29-opencode.md`: `menu-hours` 9 de 10 com e 7 de 10 sem; `task-review` 4 de 5 nos dois. `tests/bench.test.mjs` depois da mudança: 449 de 449 |
+| C10 | resolvido | E1, `the guide gives the models in use...`. Instalado em `D:\opencode` com os passos do guia; `opencode plugin list` mostra `ultramarine` |
 
 ## Log
 - 2026-12-29 questions: round 1
@@ -109,3 +121,4 @@ O `guard.mjs` hoje quebra ao ser carregado pelo OpenCode, porque resolve o camin
 - 2026-12-29 T7 done (Opus 5.6): docs/benchmarks/2026-12-29-opencode.md. Four runs on OpenCode with glm-5.3: menu-hours 9 of 10 with Ultramarine and 7 of 10 without, quality 10 and 7.5 of 12; task-review 4 of 5 on both, quality 10 and 9 of 12. Claude spent US$ 1.84 of the US$ 16. tests/bench.test.mjs after T5: 449 of 449.
 - 2026-12-29 Review (reviewer, one round): BLOCK, with one blocker. C2: OpenCode puts the permissions of the user's global configuration after the ones of the agents, and the last one wins, so "allow edit" or "allow shell" there gives them to the reviewers and to the auditor; reproduced by the reviewer with `debug agents`. The test did not add rules of the user. Notes, without work: a wrong #variant gives no notice; the pure side of the benchmark would not clear OPENCODE_CONFIG* nor ~/.agents/skills, absent on this machine; the guide checks the guard only in the main session with --auto.
 - 2026-12-29 Correction of the review (Opus 5.6): the hook of the guard denies what the agent's own rules deny, whatever the user's configuration allows. The new test failed before it; `node --test tests/opencode.test.mjs`: 16 of 16. Real session on OpenCode 2.7.0 with a configuration that allows everything: the reviewer had write and .env denied, and read a file and ran git log; the auditor had the shell denied too; no file was created.
+- 2026-12-29 The reviewer checked the correction (ecc112d): PASS, the blocker is solved. Note, without work: with a configuration that allows everything, the edit tool may still be listed to the reviewers, and is refused when called.

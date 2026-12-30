@@ -1,0 +1,102 @@
+---
+level: mission
+route: direct
+models: no OpenCode, light deepseek-v4.1-flash, standard glm-5.3, strong kimi-k3.1-pro; nesta Missão, Opus 5.6
+approved_by: Gabriel Cesario
+approved_at: 2026-12-29
+authorizes: commits em branch própria, push dela, abertura do PR, plugin ligado no OpenCode de D:\opencode, uso do Go nos testes sem limite e até US$ 16 da conta do Claude no comparativo; sem merge, publicação ou exclusão de dados
+mode: individual
+approved_plan: 525c81829001
+state: executing
+---
+# Ultramarine no OpenCode
+
+## Problem / Out of scope
+
+O Ultramarine só roda no Claude Code. O usuário quer torná-lo agnóstico a modelo e a ambiente, começando pelo OpenCode, com os modelos da assinatura Go.
+
+Fora:
+
+- Outros ambientes (Codex, Cursor) e uma camada genérica para eles: vêm depois do OpenCode.
+- Desenho de abertura no OpenCode. A frase de abertura e os apelidos continuam.
+- Comparativo completo no OpenCode: medimos dois casos, uma execução de cada lado. É indício, não prova de qualidade.
+- OpenCode 1.x: os plugins dele são incompatíveis com os da versão 2.
+- Publicação no npm: a instalação é pela pasta clonada.
+
+## Criteria
+
+| ID | Criterion | How it will be proven |
+|---|---|---|
+| C1 | No OpenCode aparecem as 9 skills, chamadas por `/ultramarine:<nome>`, com o texto original e os caminhos do plugin resolvidos | `tests/opencode.test.mjs`: 9 skills, nenhum `${CLAUDE_PLUGIN_ROOT}` no texto delas, todo caminho citado existe |
+| C2 | Os agentes aparecem como subagentes. Os revisores leem e rodam comandos, sem ferramenta de edição; o auditor só lê | `tests/opencode.test.mjs`: permissões de cada agente; `opencode debug agents` |
+| C3 | Cada papel usa o modelo do Go recomendado; a configuração do plugin troca qualquer um; sem o Go conectado, o papel usa o modelo da sessão. Papel ou modelo inválido na configuração não derruba o plugin: vale o padrão, e a nota das skills manda avisar o usuário, com o trecho errado e o formato aceito | `tests/opencode.test.mjs`: os quatro casos, o último procurando o trecho errado no aviso |
+| C4 | Merge, push forçado, deploy, mutação de banco e exclusão que a proteção reconhece pedem autorização, também em subagente e com `--auto`; comando comum passa sem pedido | `tests/opencode.test.mjs` e sessão real com `git merge branch-que-nao-existe`, nos dois modos e em subagente |
+| C5 | Se a proteção não consegue ler um comando, pede autorização em vez de deixar passar. Ela é ligada antes do resto, e uma falha ao ler skills ou agentes não a desliga | `tests/opencode.test.mjs`: entrada sem comando; pasta de skills ausente |
+| C6 | Cada skill recebe uma nota curta que traduz o que é do Claude Code: ferramentas, agente de cada nível de tarefa, espera pelo subagente e `AGENTS.md` | `tests/opencode.test.mjs`: a nota cita cada item e os agentes que cita existem |
+| C7 | No Claude Code nada muda: skills, agentes, referências e `hooks.json` ficam idênticos, e a proteção decide o mesmo | `git diff` vazio nesses caminhos; `tests/guard.test.mjs`, `tests/plugin.test.mjs`, `tests/mission.test.mjs`; `claude plugin validate` |
+| C8 | No caso `menu-hours` do comparativo, com os modelos do Go, a Missão no OpenCode vai do pedido ao fim: pergunta e pede o Visto antes do código, chama o revisor e fecha o arquivo | Observação da sessão gravada pelo comparativo: ordem das mensagens, revisor chamado e estado final do arquivo da Missão |
+| C9 | Os casos `menu-hours` e `task-review` rodam no OpenCode com e sem o Ultramarine, ambos com `glm-5.3` na sessão, e um registro traz testes escondidos, qualidade, custo e tempo ao lado dos números da 1.2.8 no Claude Code. O lado sem Ultramarine não carrega o plugin nem as skills do usuário | `tests/bench-opencode.test.mjs`: a tradução dos eventos e a configuração de cada lado; `docs/benchmarks/2026-12-29-opencode.md` com os resultados, bons ou ruins |
+| C10 | O README e o guia dizem como instalar, conferir a proteção, trocar os modelos e atualizar no OpenCode, e o que não existe lá | Instalação feita em `D:\opencode` só com os comandos do guia; `tests/opencode.test.mjs` confere os modelos citados |
+
+## Assumptions
+
+Escolhas em aberto:
+
+- Decision: (yes only) um repositório só, com as mesmas skills para Claude Code e OpenCode. Se for migrar de vez, sobra a manutenção do lado do Claude.
+- O usuário quer prioridade para modelos chineses (2026-12-29). Os três papéis já são: leve `deepseek-v4.1-flash` (DeepSeek), padrão `glm-5.3` (Zhipu), forte `kimi-k3.1-pro` (Moonshot).
+- O usuário escolheu esses três depois de ver a lista dos chineses do Go (2026-12-29). A qualidade deles não foi medida. O `glm-5.3` não lê imagem: para analisar uma tela por foto, a sessão precisa de outro modelo.
+- Decision: (yes only) a primeira versão tem skills, agentes e proteção; o desenho fica para depois.
+- Decision: (new) o comparativo entrou a pedido do usuário, com dois casos: `menu-hours`, que entrega código, e `task-review`, que é barato. São dos quatro medidos na 1.2.8, então dá para comparar. Mais casos ou repetições custam mais e reduzem o acaso.
+- Decision: (new) o usuário simulado e os juízes continuam no Claude, para as notas serem comparáveis. Isso gasta a conta do Claude, não o Go: no máximo US$ 16 nas quatro execuções.
+- Decision: (yes only) `--auto` não aprova comando perigoso. O meio mudou: em vez de bloquear, o plugin pergunta mesmo nesse modo. Em `opencode run`, onde ninguém pode responder, o comando é recusado.
+- Decision: (new) a versão mínima passa de 2.4.3 para 2.7.0, a instalada em `D:\opencode` e a única testada. Outra versão 2.x pode funcionar, sem garantia.
+- Decision: (new) as conferências da proteção usam modelos gratuitos do OpenCode, em pasta de brinquedo.
+- Decision: (new) sem o Go conectado, o plugin usa o modelo da sessão em vez de falhar. O custo é o revisor poder ser o mesmo modelo que escreveu o código.
+
+Fatos:
+
+- Unanswered: quem mais vai usar no OpenCode. Suposto: só o usuário agora. Com mais gente, a instalação por pasta clonada serve, mas cada pessoa precisa de login próprio.
+- Unanswered: se o usuário usa `--auto`. Suposto: pode usar; a proteção vale nos dois casos.
+- O Go está conectado no OpenCode do D: e oferece os três modelos escolhidos.
+- O usuário liberou o uso do Go nos testes, sem limite. O previsto são quatro execuções do comparativo; o gasto será dito na entrega.
+- O OpenCode 2.7.0 está em `D:\opencode`, com configuração, dados e cache lá, e `opencode` no terminal abre esse. O 2.4.3 antigo do C: foi removido a pedido do usuário em 2026-12-29; guardava só testes de outra sessão do Claude.
+
+Decisões técnicas:
+
+- Technical decision: um adaptador que lê as skills e os agentes originais quando o OpenCode abre e os traduz — instead of gerar uma cópia dos arquivos para o OpenCode — costs um arquivo preso à API de plugins do OpenCode 2, a rever quando ela mudar — change when um segundo ambiente precisar da mesma tradução.
+- Technical decision: três agentes marine, um por nível — instead of um só com o modelo da sessão — costs dois agentes a mais na lista; é preciso porque a chamada de subagente do OpenCode não aceita modelo — change when ela aceitar.
+- Technical decision: a proteção pergunta com o sinal `required` do OpenCode — instead of negar sempre — costs depender de um sinal que não está na documentação, visto no programa e confirmado em teste na 2.7.0 — change when a conferência do guia falhar em uma versão nova.
+
+Limites e riscos aceitos:
+
+- Escala: uso pessoal, em uma máquina Windows. Linux e macOS não são testados.
+- O PR é aberto pelo `gh`, instalado fora do PATH e com login feito.
+- A proteção continua sendo uma rede para comandos conhecidos. Se o plugin não carregar, não há proteção; o guia ensina a conferir.
+- Comando que a própria pessoa digita com `!` não passa pela proteção.
+- A linha de modelos de `docs/ultramarine/recon.md` não vale no OpenCode: lá os modelos vêm da configuração do plugin. A troca exige reiniciar o serviço do OpenCode, assim como conectar o Go depois de aberto.
+- Modelos diferentes podem seguir as skills pior que o Sonnet e o Opus. A medição pode mostrar isso, e um resultado ruim é registrado sem mudar as skills nesta Missão.
+- Os dois casos só existem na branch `bench/baseline`. A medição roda em uma cópia temporária dela com esta Missão por cima, sem commit nem push naquela branch.
+
+## Plan (approach, rejected alternative, tasks)
+
+Um plugin do OpenCode em `plugins/ultramarine/opencode/index.js` lê `skills/` e `agents/`, resolve os caminhos, acrescenta a nota de tradução, define modelo e permissões, e reaproveita `classify` de `hooks/guard.mjs` antes de cada comando. Nenhum pacote novo. O comparativo já aceita trocar quem roda a sessão (`send`, em `bench/run.mjs`): T5 acrescenta o OpenCode ali, sem mudar o caminho do Claude. A cópia gerada foi rejeitada porque as duas versões se afastariam a cada mudança das skills.
+
+O `guard.mjs` hoje quebra ao ser carregado pelo OpenCode, porque resolve o caminho do programa em um disco virtual (`ENOENT, lstat 'B:\'`); T1 corrige sem mudar o que ele decide.
+
+- T1 | plugins/ultramarine/hooks/guard.mjs, tests/guard.test.mjs | depends on: none | tier: light | proves C7
+- T2 | plugins/ultramarine/opencode/index.js, tests/opencode.test.mjs | depends on: none | tier: strong | proves C1, C2, C3, C6
+- T3 | plugins/ultramarine/opencode/index.js, tests/opencode.test.mjs | depends on: T1, T2 | tier: strong | proves C4, C5
+- T4 | README.md, docs/guia.md, docs/fredo/ultramarine-pipeline/requirements.md, plugins/ultramarine/.claude-plugin/plugin.json (1.3.0), tests/opencode.test.mjs | depends on: T3 | tier: standard | proves C10
+- T5 | bench/opencode.mjs, bench/run.mjs, tests/bench-opencode.test.mjs | depends on: T3 | tier: strong | proves C9
+- T6 | sessões reais da proteção em pasta temporária, sem arquivo no projeto | depends on: T4 | tier: standard | proves C4
+- T7 | docs/benchmarks/2026-12-29-opencode.md, README.md | depends on: T5, T6 | tier: standard | proves C8, C9
+
+<!-- ultramarine:approved-above -->
+## Result
+
+| ID | Status | Evidence |
+|---|---|---|
+
+## Log
+- 2026-12-29 questions: round 1
+- 2026-12-29 sign-off: Gabriel Cesario, individual

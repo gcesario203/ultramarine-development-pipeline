@@ -128,6 +128,8 @@ Depende do pedido. Medimos a 1.2.8 contra o Claude puro em quatro casos, conduzi
 
 > São só duas a quatro execuções por caso, e as versões foram ajustadas olhando para estes mesmos casos. Leia como indício, não como garantia. Em "Horários de cardápio", valem as quatro execuções feitas depois de corrigir um defeito que, antes, deixou uma entrega com 1 de 10. O texto da versão ainda mudou depois dessas medições. O [registro completo](docs/benchmarks/2026-12-29-versao-1.2.8.md) conta isso e o que não melhorou: ele ainda escreve código a mais com frequência.
 
+**No OpenCode**, com o `glm-5.3` e uma execução de cada lado, o Ultramarine passou em 9 de 10 testes contra 7 do modelo puro em "Horários de cardápio", por 2,5× o custo; na revisão, os dois acharam 4 de 5. É um [primeiro indício](docs/benchmarks/2026-12-29-opencode.md).
+
 ## 🎭 Roleplay
 
 Em uma Missão, quem fala com você é Guilliman, o Primarca: uma frase na abertura, outra no fechamento. Ele propõe e nunca aprova.

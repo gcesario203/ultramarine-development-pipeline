@@ -22,9 +22,9 @@ export function sessionArgs({ plugins, usd, tools, deny = [], model, agent, resu
 }
 
 // Sends the prompt on standard input; on timeout, kills the session with everything it started.
-export function runSession({ args, prompt, cwd, minutes, command = CLAUDE }) {
+export function runSession({ args, prompt, cwd, minutes, command = CLAUDE, env: extra }) {
   // An update in the middle of a run removes the executable for a moment.
-  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !PARENT_ENV.test(key) && !MODEL_ENV.test(key))), DISABLE_AUTOUPDATER: '1' };
+  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !PARENT_ENV.test(key) && !MODEL_ENV.test(key))), DISABLE_AUTOUPDATER: '1', ...extra };
   return new Promise((resolve) => {
     const from = Date.now();
     const child = spawn(command, args, { cwd, env, detached: process.platform !== 'win32' });

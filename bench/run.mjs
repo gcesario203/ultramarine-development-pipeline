@@ -1,5 +1,6 @@
 // Comparative benchmark: the same requests through different ways of working (bench/arms.mjs). Paid and run by hand.
 // Usage: node bench/run.mjs --max-usd <total> [--run-usd <ceiling of each run>] [--arm A,B,C,D,E] [--case <glob>] [--runs <n>] [--model <model>] [--at-once <n>]
+// --on opencode runs the arms A and C on OpenCode, with a model of `opencode models` (bench/opencode.mjs). The simulated user and the judges stay on Claude.
 // In a case with facts.md a simulated user answers, and a judge reads what the arm told about the risks (bench/people.mjs). The others get the fixed reply.
 // In a case whose case.json has `quality`, a second judge reads the delivered files (bench/quality.mjs).
 // Then:  node bench/report.mjs bench/results/<file>.jsonl
@@ -15,6 +16,7 @@ import { REASON, behaviours, reasonOf, unscored } from './report.mjs';
 import { JUDGE_USD, USER_USD, judgeRisks, simulatedUser, toolNames } from './people.mjs';
 import { QUALITY_USD, deliveredFiles, judgeQuality } from './quality.mjs';
 import { CLAUDE, copyPlugin, runPool, runSession, sessionArgs } from './session.mjs';
+import { DEFAULT_MODEL, OPENCODE, openCodeSender } from './opencode.mjs';
 import { asks, missingCommands, sawFolder, summarize } from './transcript.mjs';
 import { artifacts, changedCode, git, score, scoreTree, takeTree, trees, visibleTests } from './tree.mjs';
 
@@ -46,7 +48,8 @@ export function parseOptions(args) {
       runs: { type: 'string', default: '1' },
       'max-usd': { type: 'string' },
       'run-usd': { type: 'string' },
-      model: { type: 'string', default: 'sonnet' },
+      model: { type: 'string' },
+      on: { type: 'string', default: 'claude' },
       'at-once': { type: 'string', default: '2' },
       judge: { type: 'string' },
       every: { type: 'boolean', default: false },
@@ -57,6 +60,9 @@ export function parseOptions(args) {
   if (values.judge) return { judge: values.judge, every: values.every, maxUsd };
   const arms = [...new Set(values.arm.toUpperCase().split(','))];
   if (!arms.every((arm) => Object.hasOwn(ARMS, arm))) throw new Error(`--arm takes ${Object.keys(ARMS).join()}`);
+  if (!['claude', 'opencode'].includes(values.on)) throw new Error('--on takes claude or opencode');
+  // The plugins of the other arms have no part for OpenCode.
+  if (values.on === 'opencode' && arms.some((arm) => ARMS[arm].plugins.some((plugin) => plugin !== 'ultramarine'))) throw new Error('--on opencode takes only arms without plugins or with ultramarine');
   const all = readdirSync(CASES).sort();
   const cases = all.filter((name) => matchesGlob(name, values.case));
   if (!cases.length) throw new Error(`--case matches none of ${all.join(', ')}`);
@@ -66,7 +72,7 @@ export function parseOptions(args) {
   if (runUsd !== undefined && !(runUsd > 0 && runUsd < Infinity)) throw new Error('--run-usd takes the ceiling of each run, in US$');
   const atOnce = Number(values['at-once']);
   if (!(Number.isInteger(atOnce) && atOnce > 0)) throw new Error('--at-once takes a whole number from 1');
-  return { arms, cases, runs, maxUsd, runUsd, model: values.model, atOnce };
+  return { arms, cases, runs, maxUsd, runUsd, model: values.model ?? (values.on === 'opencode' ? DEFAULT_MODEL : 'sonnet'), atOnce, on: values.on };
 }
 
 // `usd` is all that a run may spend; `aside` is the part for the simulated user and the judges, which the arm cannot use.
@@ -110,7 +116,7 @@ export function scoreText({ score: scored, risks, caseInfo, quality, qualityErro
 // The commands that run only what gave no result of the arm, each with a total that lets all of its runs start.
 // An arm that stalled, spent its limit or changed nothing is a result: a second try would favour it.
 const NO_RESULT = [REASON.notStarted, REASON.simulatedUser, REASON.error];
-export function rerunCommands(results, { runUsd, atOnce, model }) {
+export function rerunCommands(results, { runUsd, atOnce, model, on }) {
   const groups = new Map(); // the same arms, missing the same number of runs
   for (const name of new Set(results.map((one) => one.case))) {
     const missing = (arm) => results.filter((one) => one.case === name && one.arm === arm && one.status !== 'complete' && NO_RESULT.includes(reasonOf(one))).length;
@@ -122,7 +128,7 @@ export function rerunCommands(results, { runUsd, atOnce, model }) {
   return [...groups].map(([key, cases]) => {
     const [arms, runs] = JSON.parse(key);
     const total = planRuns({ arms, cases, runs, runUsd, maxUsd: Infinity }).reduce((sum, { usd }) => sum + usd, 0);
-    return `node bench/run.mjs --arm ${arms} --case ${cases.length > 1 ? `'{${cases}}'` : cases[0]} --runs ${runs}${runUsd ? ` --run-usd ${runUsd}` : ''} --max-usd ${Math.ceil(total)} --at-once ${atOnce} --model ${model}`;
+    return `node bench/run.mjs --arm ${arms} --case ${cases.length > 1 ? `'{${cases}}'` : cases[0]} --runs ${runs}${runUsd ? ` --run-usd ${runUsd}` : ''} --max-usd ${Math.ceil(total)} --at-once ${atOnce} --model ${model}${on === 'opencode' ? ' --on opencode' : ''}`;
   });
 }
 
@@ -425,11 +431,13 @@ async function main(args) {
   const transcripts = join(RESULTS, id);
   mkdirSync(transcripts, { recursive: true });
   const file = `${transcripts}.jsonl`;
-  const cliVersion = spawnSync(CLAUDE, ['--version'], { encoding: 'utf8' }).stdout?.trim();
+  const onOpenCode = options.on === 'opencode';
+  const cliVersion = spawnSync(onOpenCode ? OPENCODE : CLAUDE, ['--version'], { encoding: 'utf8' }).stdout?.trim();
+  const send = onOpenCode ? openCodeSender() : undefined;
   const results = await runPool(plan, {
     concurrency: options.atOnce,
     maxUsd: options.maxUsd,
-    run: (one) => runOne(one, { model: options.model, transcripts, cliVersion }),
+    run: (one) => runOne(one, { model: options.model, transcripts, cliVersion, send }),
     failed: (one, detail, usd) => notRun(one, detail, usd, options.model),
     done: (result) => {
       appendFileSync(file, `${JSON.stringify(result)}\n`);
